@@ -9,7 +9,7 @@ let [days,fixed]=config(d.slice(0,7)),k=working(d)?1:0
 salary[0]+=pay(d)[0];salary[1]+=pay(d)[1];if(!pl)salary[2]+=pay(d)[2]
 salary[3]+=k*(data[wk(d)]||[79000000])[0]/5
 const plan=monthlyCosts(d.slice(0,7)),share=allocation(d,plan)
-salary[4]+=share*plan[4];cost[1]+=share*fixed;cost[2]+=share*plan[5];cost[3]+=data['meal'+d]?.[0]??data['other'+d]?.[1]??(k*(26+Math.cos(index(d)*.23)*4)*1e6)
+salary[4]+=share*plan[4];cost[1]+=share*fixed;cost[2]+=share*plan[5];cost[3]+=plan[6]!==''?share*plan[6]:data['meal'+d]?.[0]??data['other'+d]?.[1]??(k*(26+Math.cos(index(d)*.23)*4)*1e6)
 rev+=k*(916+((Date.parse(d)/86400000*37)%187))*1e6;n+=k
 }
 if(pl)for(let d=day(a,-6);d<=b;d=day(d,1))if(period(d)===a.slice(0,7))salary[2]+=pay(d)[2]
@@ -178,15 +178,39 @@ document.onfullscreenchange=()=>{if(!document.fullscreenElement)stopTV()}
 window.onresize=()=>{if(!$('screen').hidden)showTV()}
 document.onkeydown=e=>{if(!$('screen').hidden){if(e.key==='Escape')stopTV();if(e.key==='ArrowRight')showTV(1);if(e.key==='ArrowLeft')showTV(-1)}}
 setInterval(()=>$('tick').textContent=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),1000)
-function form(k,labels,values){return '<form onsubmit="event.preventDefault();data[\''+k+'\']=Array.from(this.querySelectorAll(\'input\'),e=>+e.value);saveLocal(\'cost\',data);draw();if(document.getElementById(\'msg\'))document.getElementById(\'msg\').textContent=\'Đã lưu '+k+' trên trình duyệt này\'">'+each(labels,(x,i)=>'<label>'+x+'<input type=number required '+(x.startsWith('Số ngày')?'min=1 max=31':x.startsWith('Lợi')?'':'min=0')+' value="'+values[i]+'"></label>')+'<button class=primary>Lưu thay đổi</button></form>'}
+function moneyInput(n,negative=false){
+ const value=n===''?'':n.toLocaleString('en-US',{maximumFractionDigits:0})
+ return '<input type=text inputmode=numeric required data-money pattern="'+(negative?'-?':'')+'[0-9]{1,3}(,[0-9]{3})*" oninput="groupMoney(this)" value="'+value+'">'
+}
+function groupMoney(el){
+ const raw=el.value, pos=el.selectionStart
+ if(!/^-?[\d,]*$/.test(raw))return
+ const left=raw.slice(0,pos).replaceAll(',','').length
+ el.value=raw.replaceAll(',','').replace(/\B(?=(\d{3})+(?!\d))/g,',')
+ let cursor=0,count=0
+ while(cursor<el.value.length&&count<left)if(el.value[cursor++]!==',')count++
+ el.setSelectionRange(cursor,cursor)
+}
+const amountValue=input=>Number(input.value.replaceAll(',',''))
+function form(k,labels,values){
+ return '<form onsubmit="event.preventDefault();saveAmounts(this)" data-key="'+k+'">'+each(labels,(x,i)=>'<label>'+x+(x.startsWith('Số ngày')?'<input type=number required min=1 max=31 value="'+values[i]+'">':moneyInput(values[i],x.startsWith('Lợi')))+'</label>')+'<button class=primary>Lưu thay đổi</button></form>'
+}
+function saveAmounts(f){
+ const k=f.dataset.key,v=Array.from(f.querySelectorAll('input'),amountValue)
+ if(!v.every(Number.isSafeInteger))return alert('Kiểm tra số tiền nhập.')
+ const next={...data,[k]:v}
+ saveLocal('cost',next);data=next;resetOverview();draw()
+ if($('msg'))$('msg').textContent='Đã lưu '+k+' trên trình duyệt này'
+}
+
 function manualPay(d){
  const existing=data[d]
  const values=[...(existing||['','','']),...(data['hours'+d]||['',''])]
  const dialog=$('pop')
- dialog.innerHTML=title('Nhập tay lương và giờ công')+'<form id=manual><label>Ngày làm việc<input type=date required value="'+d+'" onchange="if(this.value)manualPay(this.value)"></label>'+each([...wages,'Giờ không OT','Giờ OT'],(n,i)=>'<label>'+n+'<input type=number step=any min=0 required value="'+values[i]+'"></label>')+'<button class=primary>Lưu ngày '+short(d)+'</button> <button type=button onclick="document.getElementById(&quot;pop&quot;).close()">Hủy</button></form>'
+ dialog.innerHTML=title('Nhập tay lương và giờ công')+'<form id=manual><label>Ngày làm việc<input type=date required value="'+d+'" onchange="if(this.value)manualPay(this.value)"></label>'+each([...wages,'Giờ không OT','Giờ OT'],(n,i)=>'<label>'+n+(i<3?moneyInput(values[i]):'<input type=number step=any min=0 required value="'+values[i]+'">')+'</label>')+'<button class=primary>Lưu ngày '+short(d)+'</button> <button type=button onclick="document.getElementById(&quot;pop&quot;).close()">Hủy</button></form>'
  $('manual').onsubmit=e=>{
  e.preventDefault()
- const v=Array.from(e.target.querySelectorAll('input[type=number]'),x=>x.valueAsNumber)
+ const v=Array.from(e.target.querySelectorAll('input:not([type=date])'),amountValue)
  if(existing&&!confirm('Thay dữ liệu lương và giờ công ngày '+short(d)+'?'))return
  const next={...data,[d]:v.slice(0,3),['hours'+d]:v.slice(3)}
  saveLocal('cost',next);data=next;date=d;week=wk(d);month=d.slice(0,7);dialog.close();resetOverview();draw()
@@ -196,7 +220,7 @@ function manualPay(d){
 }
 function monthlyCosts(m){
  const a=data[m]||[21,'','',''],old=data['adjust'+m]
- return [...a.slice(0,4),a[4]??old?.[3]??'',a[5]??old?.[4]??'']
+ return [...a.slice(0,4),a[4]??old?.[3]??'',a[5]??old?.[4]??'',a[6]??'']
 }
 function allocation(d,plan){
  if(!working(d))return 0
@@ -205,12 +229,11 @@ function allocation(d,plan){
  return i===days.length-1?Math.max(0,plan[0]-i)/plan[0]:i<plan[0]?1/plan[0]:0
 }
 function entry(){
- const meals=data['meal'+date]||[data['other'+date]?.[1]??'']
+
  return upload()+'<p class=sub id=msg>Đơn vị VND · Lưu trên trình duyệt này.</p><div class=grid>'+
  box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+' · Kỳ TV '+period(date)+'</p>'+paySummary(date)+'<button onclick="manualPay(date)">Nhập tay lương và giờ công</button>')+
  box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech'],data[week]||[''])+'<p class=sub>Chia đều từ thứ Hai đến thứ Sáu.</p>')+
- box('Thiết lập tháng',picker('month','month',month)+'<p class=sub>Phân bổ chi phí cố định, lương người nước ngoài và bảo hiểm theo số ngày làm việc từ thứ Hai đến thứ Sáu. Phần còn lại tính vào ngày làm việc cuối tháng.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm'],monthlyCosts(month)))+
- box('Suất ăn · '+short(date),form('meal'+date,['Chi phí suất ăn'],meals))+'</div>'
+ box('Thiết lập tháng',picker('month','month',month)+'<p class=sub>Phân bổ chi phí cố định, lương người nước ngoài, bảo hiểm và suất ăn theo số ngày làm việc từ thứ Hai đến thứ Sáu. Phần còn lại tính vào ngày làm việc cuối tháng.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm','Chi phí suất ăn cả tháng'],monthlyCosts(month)))+'</div>'
 }
 
 let qa=today,lossDate=today,onlyIdle=false
@@ -670,10 +693,10 @@ function costsFor(a,b){
  for(const d of dates(a,b)){
  const salaryDay=data[d],other=data['meal'+d]?.[0]??data['other'+d]?.[1],plan=monthlyCosts(d.slice(0,7)),agency=data[wk(d)]
  if(!working(d)&&!salaryDay&&other==null&&!snapshot.days.get(d)?.kpi?.output&&!snapshot.cur?.daily.some(x=>x.date===d&&x.amount))continue
- if(!salaryDay||other==null||working(d)&&(plan.includes('')||!agency)){missing++;continue}
+ if(!salaryDay||(plan[6]===''&&other==null)||working(d)&&(plan.slice(0,6).includes('')||!agency)){missing++;continue}
  salaryDay.forEach((x,i)=>salary[i]+=x)
  if(working(d)){const f=allocation(d,plan);salary[3]+=agency[0]/5;salary[4]+=plan[4]*f;cost[1]+=plan[1]*f;cost[2]+=plan[5]*f}
- cost[3]+=other
+ cost[3]+=plan[6]!==''?allocation(d,plan)*plan[6]:other
  }
  cost[0]=sum(salary)
  return {cost,salary,missing,total:missing||!dates(a,b).some(d=>data[d])?null:sum(cost)}
