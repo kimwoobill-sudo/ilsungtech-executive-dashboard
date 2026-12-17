@@ -66,9 +66,16 @@ function render(data,old,current,read,valid){
  function card(title,value,note){
  let c=add(cards,'article','');add(c,'b',title);add(c,'strong',value);add(c,'small',note);return c
  }
- card('Sản lượng · EA',num(k?.output),p?'Ngày trước '+num(p.output)+' EA':'Chưa có số ngày trước')
- card('Hiệu suất ST tổng',pct(k?.eff_st),'Chuẩn 95% · Trước '+pct(p?.eff_st))
- card('Hôm nay · EA',num(current?.kpi?.output),vn(today()))
+ const sorted=h=>[...h].sort((a,b)=>rank(a.label)-rank(b.label))
+ const cum=h=>{let sum=0;return new Map(sorted(h).map(r=>[r.label,sum+=r.output]))}
+ let A=cum(hours),B=cum(old?.hours||[]),labels=[...A.keys()]
+ const slot=k&&p?labels.filter(i=>B.has(i)).pop():null
+ const last=labels.at(-1),match=slot&&slot===last&&k.output===A.get(slot)
+ const delta=slot?A.get(slot)-B.get(slot):null
+ card(d===today()?'Hôm nay · EA':'Sản lượng · EA',num(k?.output),match?'Cùng mốc '+slot+' ngày trước · '+num(B.get(slot))+' EA':vn(d)+(last?' · Đến '+last:''))
+ card('Hiệu suất ST tổng',pct(k?.eff_st),'Chuẩn 95% · Theo NextERP')
+ if(d===today())card('Chênh lệch · EA',delta==null?'–':(delta>0?'+':'')+num(delta),slot?'Mốc '+slot+' · '+change(diff(A.get(slot),B.get(slot))):'Chưa có mốc giờ chung')
+ else card('Hôm nay · EA',num(current?.kpi?.output),vn(today()))
  const total=card('Lũy kế tháng · EA','–','Từ 01/'+vn(d).slice(3)+' đến '+vn(d))
  const m=panel(out,'Sản lượng lũy kế theo giờ · EA','hour')
  function key(box){
@@ -76,11 +83,8 @@ function render(data,old,current,read,valid){
  return key
  }
  add(key(m),'span','Ca 08h → 07h · ⚠ Giảm từ 10% so với ngày trước')
- const sorted=h=>[...h].sort((a,b)=>rank(a.label)-rank(b.label))
- const cum=h=>{let sum=0;return new Map(sorted(h).map(r=>[r.label,sum+=r.output]))}
- let A=cum(hours),B=cum(old?.hours||[]),labels=[...A.keys()]
  plot(m,labels,[labels.map(i=>A.get(i)),labels.map(i=>B.get(i))])
- let slot=labels.filter(i=>B.has(i)).pop()
+
  if(slot)add(m,'b','Đến '+slot+'  ·  '+num(A.get(slot))+' / '+num(B.get(slot))+' EA  ·  '+change(diff(A.get(slot),B.get(slot))))
  if(data.version===2){
  const filter=add(m,'div','','key'),fields={}
