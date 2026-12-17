@@ -18,7 +18,9 @@ Deno.serve(async req=>{
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
  const query=new URL(req.url).searchParams
  const start=query.get('period')==='month'?date.slice(0,8)+'01':date
- const params=new URLSearchParams({shift:'All',plan_date:start,to_date:date})
+ const shift=query.get('shift')??'All'
+ if(!['All','Day','Night'].includes(shift))return reply(400,{})
+ const params=new URLSearchParams({shift,team:shift==='All'?'All':'Auto',plan_date:start,to_date:date})
  for(const field of ['model','line']){
   const value=query.get(field)
   if(value){
@@ -29,8 +31,8 @@ Deno.serve(async req=>{
  const res=await fetch('https://next.il-sungtech.com/api/method/ilsungtech_erp.api.production_progress.get_report?'+params,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(20000)})
  if(!res.ok)return reply(502,{})
  const {message:m}=await res.json()
- if(m?.plan_date!==start||(start!==date&&m.to_date!==date)||!Number.isFinite(m.kpi?.output)||!Array.isArray(m.hourly)||!Array.isArray(m.line_models))return reply(502,{})
+ if((shift!=='All'&&m?.shift!==shift)||m?.plan_date!==start||(start!==date&&m.to_date!==date)||!Number.isFinite(m.kpi?.output)||!Array.isArray(m.hourly)||!Array.isArray(m.line_models))return reply(502,{})
  const {output,eff_st,lines_running,models_running,last_update}=m.kpi
- return reply(200,{date,version:2,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
+ return reply(200,{date,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
  }catch{return reply(502,{})}
 })

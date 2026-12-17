@@ -4,7 +4,11 @@ const iso=t=>new Date(t).toISOString().slice(0,10)
 const today=()=>iso(Date.now()+7*3600000)
 const previous=d=>iso(Date.parse(d)-86400000)
 const vn=d=>d.split('-').reverse().join('/')
-date.max=date.value=today()
+const productionDay=()=>iso(Date.now()-3600000)
+const liveShift=()=>new Date(Date.now()-3600000).getUTCHours()<12?'Day':'Night'
+date.max=today()
+date.value=productionDay()
+let stMode='Auto'
 const num=v=>Number.isFinite(v)&&v?v.toLocaleString('vi-VN',{maximumFractionDigits:1}):'–'
 const pct=v=>v?num(v)+'%':'–'
 const diff=(a,b)=>b>0&&a!=null?(a/b-1)*100:null
@@ -73,7 +77,34 @@ function render(data,old,current,read,valid){
  const last=labels.at(-1),match=slot&&slot===last&&k.output===A.get(slot)
  const delta=slot?A.get(slot)-B.get(slot):null
  card(d===today()?'Hôm nay · EA':'Sản lượng · EA',num(k?.output),match?'Cùng mốc '+slot+' ngày trước · '+num(B.get(slot))+' EA':vn(d)+(last?' · Đến '+last:''))
- card('Hiệu suất ST tổng',pct(k?.eff_st),'Chuẩn 95% · Theo NextERP')
+ const st=card('Hiệu suất ST','–','')
+ const mode=add(st,'select','')
+ mode.ariaLabel='Chế độ riêng cho hiệu suất ST'
+ for(const [v,title] of [['Auto','Tự động'],['Day','Day'],['Night','Night'],['All','Final']])mode.add(new Option(title,v))
+ mode.value=stMode
+ let serial=0
+ async function refreshST(){
+ const ticket=++serial
+ stMode=mode.value
+ const shift=stMode==='Auto'?(d===productionDay()?liveShift():'All'):stMode
+ const value=st.querySelector('strong'),note=st.querySelector('small')
+ value.textContent='–'
+ if(shift==='All'){
+ value.textContent=pct(k?.eff_st)
+ note.textContent='Final · Cả ngày'+(d>=productionDay()?' · Chưa chốt':'')
+ return
+ }
+ note.textContent=shift+' · Đang đọc NextERP…'
+ try{
+ const r=await read(d,true,{shift})
+ if(!valid()||ticket!==serial)return
+ if(r.shift!==shift){note.textContent='Cần cập nhật API để xem ST theo ca';return}
+ value.textContent=pct(r.kpi?.eff_st)
+ note.textContent=shift+' · '+(r.team==='All'?'Tất cả tổ':r.team||'Tự chọn')+' · '+(r.kpi?num(r.kpi.output)+' EA':'Chưa có dữ liệu')
+ }catch{if(ticket===serial)note.textContent='Không đọc được ST '+shift+'. Kiểm tra API.'}
+ }
+ mode.onchange=refreshST
+ refreshST()
  if(d===today())card('Chênh lệch · EA',delta==null?'–':(delta>0?'+':'')+num(delta),slot?'Mốc '+slot+' · '+change(diff(A.get(slot),B.get(slot))):'Chưa có mốc giờ chung')
  else card('Hôm nay · EA',num(current?.kpi?.output),vn(today()))
  const total=card('Lũy kế tháng · EA','–','Từ 01/'+vn(d).slice(3)+' đến '+vn(d))
@@ -102,7 +133,7 @@ function render(data,old,current,read,valid){
  if(!valid())return
  area.replaceChildren()
  if(!a.kpi){add(area,'b','Chưa có dữ liệu cho bộ lọc này');return}
- add(area,'b',[f.model,f.line].filter(Boolean).join(' · ')+'  |  ST '+pct(a.kpi.eff_st)+' / '+pct(b.kpi?.eff_st)+'  |  Mục tiêu '+num(a.kpi.target)+' EA')
+ add(area,'b',[f.model,f.line].filter(Boolean).join(' · ')+'  |  ST Final '+pct(a.kpi.eff_st)+' / '+pct(b.kpi?.eff_st)+'  |  Mục tiêu '+num(a.kpi.target)+' EA')
  let aa=cum(a.hours),bb=cum(b.hours),ls=[...aa.keys()]
  plot(area,ls,[ls.map(i=>aa.get(i)),ls.map(i=>bb.get(i))])
  }catch{area.textContent='Không tải được chi tiết.'}finally{run.disabled=false}
@@ -149,9 +180,10 @@ function render(data,old,current,read,valid){
  msg.textContent=active.length+' ngày có dữ liệu · Bỏ qua ngày trống'
  let dates=active.map(r=>vn(r.date).slice(0,5))
  add(month,'b','Sản lượng lũy kế · EA');plot(month,dates,[values])
- add(month,'b','Hiệu suất ST từng ngày · Chuẩn 95%');plot(month,dates,[active.map(r=>r.kpi.eff_st)],'%')
+ add(month,'b','ST Final · Ngày đã kết thúc · Chuẩn 95%');const closed=active.filter(r=>r.date<productionDay())
+ plot(month,closed.map(r=>vn(r.date).slice(0,5)),[closed.map(r=>r.kpi.eff_st)],'%')
  if(data.version===2){
- let rankBox=panel(out,'Hiệu suất ST theo model · Lũy kế tháng','st')
+ let rankBox=panel(out,'ST Final theo model · Lũy kế tháng, gồm cả ngày đang chọn','st')
  let btn=add(rankBox,'button','Tải xếp hạng ST'),list=add(rankBox,'div','')
  let models=[...new Set(active.flatMap(day=>day.rows.map(r=>r.model)).filter(Boolean))]
  btn.onclick=async()=>{
@@ -229,7 +261,7 @@ async function main(){
  const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
  if(!res.ok)throw Object.assign(Error(),{status:res.status})
  const value=await res.json()
- if(filter&&value.version!==2||value.date!==day||!Array.isArray(value.hours)||!Array.isArray(value.rows))throw Error()
+ if(filter&&!filter.shift&&value.version!==2||value.date!==day||!Array.isArray(value.hours)||!Array.isArray(value.rows))throw Error()
  if(valid()&&!filter)cache.set(day,{time:Date.now(),value})
  return value
  }
@@ -256,6 +288,6 @@ async function main(){
  el('today').onclick=()=>{date.value=today();load()}
  date.onchange=load
  el('refresh').onclick=()=>{cache.clear();load()}
- await load();setInterval(()=>{if(date.max!==today())date.max=today();if(!document.hidden&&!document.fullscreenElement&&!document.querySelector('.focus,details[open],#st button:disabled')&&date.value===today())load()},300000)
+ await load();setInterval(()=>{if(date.max!==today())date.max=today();if(!document.hidden&&!document.fullscreenElement&&!document.querySelector('.focus,details[open],#st button:disabled')&&[today(),productionDay()].includes(date.value))load()},300000)
 }
 main().catch(()=>status.textContent='Cần kiểm tra cấu hình đăng nhập.')
