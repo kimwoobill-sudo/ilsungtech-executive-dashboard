@@ -17,6 +17,32 @@ Deno.serve(async req=>{
  if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return reply(400,{})
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
  const query=new URL(req.url).searchParams
+ if(query.get('report')==='forecast'){
+  const get=async(path:string)=>{
+   const response=await fetch('https://next.il-sungtech.com/api/method/ilsungtech_erp.api.sales_forecast_board.'+path,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(14000)})
+   if(!response.ok)throw Error()
+   return (await response.json()).message
+  }
+  const {weeks}=await get('get_weeks')
+  const matches=weeks.filter((w:any)=>/^\d{4}-\d\d-\d\d$/.test(w.week_start)&&w.week_start<=date&&Date.parse(date)-Date.parse(w.week_start)<7*86400000)
+  if(!matches.length)return reply(200,{date,forecast:null})
+  if(matches.length!==1)return reply(409,{})
+  const week=await get('get_week_data?week_start='+matches[0].week_start)
+  if(!week.exists||week.name!==matches[0].name||week.dates.length!==7||!week.dates.includes(date)||![0,1].includes(week.docstatus))return reply(502,{})
+  const days=week.dates.map((day:string)=>{
+   let qty=0,seen=false
+   for(const row of week.rows){
+    const cell=row.days[day]
+    if(!cell)continue
+    if(!Number.isFinite(cell.qty))throw Error()
+    qty+=cell.qty;seen=true
+   }
+   return {day,qty:seen?qty:null}
+  })
+  const total=days.reduce((a:number,r:any)=>a+(r.qty??0),0)
+  if(!Number.isFinite(week.total_demand)||Math.abs(total-week.total_demand)>.01)return reply(502,{})
+  return reply(200,{date,forecast:{days,total,draft:week.docstatus===0}})
+ }
  const start=query.get('period')==='month'?date.slice(0,8)+'01':date
  const shift=query.get('shift')??'All'
  if(!['All','Day','Night'].includes(shift))return reply(400,{})
@@ -33,6 +59,6 @@ Deno.serve(async req=>{
  const {message:m}=await res.json()
  if((shift!=='All'&&m?.shift!==shift)||m?.plan_date!==start||(start!==date&&m.to_date!==date)||!Number.isFinite(m.kpi?.output)||!Array.isArray(m.hourly)||!Array.isArray(m.line_models))return reply(502,{})
  const {output,eff_st,lines_running,models_running,last_update}=m.kpi
- return reply(200,{date,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
+ return reply(200,{date,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
  }catch{return reply(502,{})}
 })
