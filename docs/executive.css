@@ -60,3 +60,11 @@ aside{overflow-y:auto}
 .costChart .row{flex-wrap:wrap}
 .costChart .row small{margin-left:auto;white-space:nowrap;font-size:13px}
 .costShare{display:inline-block;min-width:68px;margin-left:10px;padding:3px 7px;border-radius:7px;text-align:center;color:#103978;background:#eaf2ff;font-variant-numeric:tabular-nums}
+.workCalendar>div{display:flex;align-items:center;gap:4px;margin:8px 0}
+.workCalendar>div>b{font-size:12px;min-width:22px}
+.workCalendar label{position:relative;flex:1;margin:0;max-width:48px;cursor:pointer}
+.workCalendar input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.workCalendar span{display:block;background:#edf2f8;color:#576981;border-radius:7px;font-size:12px;text-align:center;padding:6px 0}
+.workCalendar input:checked+span{background:#103873;color:white}
+.workCalendar input:focus-visible+span{outline:3px solid #1eb479}
+.workCalendar output{font-size:13px;color:#087750}
