@@ -300,19 +300,19 @@ async function loadPay(input){
  try{
  await excelReady()
  const b=await XlsxPopulate.fromDataAsync(await file.arrayBuffer(),pwd?{password:pwd}:{})
- const sheets=b.sheets().filter(x=>x.cell('M1').value()==='Tổng giờ không OT'&&x.cell('R1').value()==='Tổng giờ OT'&&x.cell('U1').value()==='Tổng chi phí'&&x.cell('I1').value()==='Nhóm')
- if(sheets.length!==1)throw Error('Cần đúng một sheet lương có cột I/M/R/U')
- const s=sheets[0],a=fileDay(file.name.slice(0,-5),base),z=fileDay(s.name(),base)
+ const a=fileDay(file.name.slice(0,-5),base)
+ const {sheet:s,i,cols}=payrollSheet(b,a||base,base)
+ const z=fileDay(s.name(),base)
  if(a&&z&&a!==z)throw Error('Ngày trong tên tệp và sheet khác nhau')
  const d=a||z||(files.length===1?base:null)
  if(!d)throw Error('Thiếu ngày trong tên tệp hoặc sheet')
  row[1]=short(d)
- const v=sheetTotals(s)
+ const v=sheetTotals(s,i,cols)
  if(batch.has(d)){
  batch.get(d).row[2]=row[2]='Trùng ngày trong đợt nhập · bỏ qua'
  batch.get(d).skip=true
  }else batch.set(d,{v,row})
- }catch(e){row[2]=/^(Ngày |Cần đúng|Thiếu ngày|Kiểm tra mã)/.test(e.message)?esc(e.message):'Không đọc được · kiểm tra tệp và mật khẩu'}
+ }catch(e){row[2]=/^(Ngày |Cần đúng|Thiếu ngày|Thiếu hoặc|Kiểm tra mã)/.test(e.message)?esc(e.message):'Không đọc được · kiểm tra tệp và mật khẩu'}
  }
  if(!input.isConnected||!authorized)return
  const next={...data},saved=[]
@@ -332,18 +332,49 @@ async function loadPay(input){
  payResult='<b>Đã lưu '+saved.length+' / '+files.length+' tệp</b>'+table('Tệp|Ngày|Kết quả',rows)
  draw()
 }
-function sheetTotals(s){
+function payrollSheet(book,expected,base){
+ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d').replace(/[^a-z0-9]/g,'')
+ const fields=[
+ ['manv','manhanvien','macbnv','employeeid','employeecode','msnv','id'],
+ ['nhom','nhomnv','nhomnhanvien','nhomlaodong'],
+ ['tonggiokhongot','tonggiokhongtangca','tonggiothuong','giokhongot','tonggiokhongtc'],
+ ['tonggioot','tonggiotangca','tonggiotc','tongot'],
+ ['tongchiphi','tongchiphivnd','tongchiphivndngay','tongchiphingay']
+ ]
+ const choices=[]
+ let best=0,missing=''
+ for(const sheet of book.sheets()){
+ for(let i=1;i<=30;i++){
+ const r=sheet._rows[i]
+ if(!r)continue
+ const cols=fields.map(()=>[])
+ for(let c=1;c<=80;c++){
+ const key=norm(r.cell(c).value())
+ fields.forEach((names,j)=>{if(names.includes(key))cols[j].push(c)})
+ }
+ const score=cols.filter(a=>a.length===1).length
+ if(score>best){best=score;missing=['Mã NV','Nhóm','Giờ không OT','Giờ OT','Tổng chi phí'].filter((_,j)=>cols[j].length!==1).join(', ')}
+ if(score===5){choices.push({sheet,i,cols:cols.flat()});break}
+ }
+ }
+ if(!choices.length)throw Error('Thiếu hoặc trùng tiêu đề · '+(missing||'Kiểm tra hàng tiêu đề lương'))
+ if(choices.length===1)return choices[0]
+ const matches=choices.filter(({sheet})=>{try{return fileDay(sheet.name(),base)===expected}catch{return false}})
+ if(matches.length!==1)throw Error('Cần đúng một sheet lương khớp ngày trong tên tệp')
+ return matches[0]
+}
+function sheetTotals(s,header,[idCol,groupCol,regular,ot,cost]){
 let ids=new Set(),v=[0,0,0,0,0]
 s._rows.forEach((row,i)=>{
-if(!row||i<2)return
-let get=c=>row.cell(c).value(),id=get(2),g=String(get(9)||'').trim().toLowerCase()
+if(!row||i<=header)return
+let get=c=>row.cell(c).value(),id=get(idCol),g=String(get(groupCol)||'').trim().toLowerCase()
 if(!id&&!g)return
-if(!id||!g||ids.has(String(id)))throw Error('Kiểm tra mã nhân viên, nhóm và số liệu M/R/U')
+if(!id||!g||ids.has(String(id)))throw Error('Kiểm tra mã nhân viên, nhóm và giờ công và tổng chi phí')
 ids.add(String(id))
-let nums=[get(21),get(13),get(18)]
-if(!nums.every(x=>Number.isFinite(x)&&x>=0))throw Error('Kiểm tra mã nhân viên, nhóm và số liệu M/R/U')
+let nums=[get(cost),get(regular),get(ot)]
+if(!nums.every(x=>Number.isFinite(x)&&x>=0))throw Error('Kiểm tra mã nhân viên, nhóm và giờ công và tổng chi phí')
 v[g==='chính thức'?0:g==='sinh viên'?1:2]+=nums[0];v[3]+=nums[1];v[4]+=nums[2]})
-if(!ids.size)throw Error('Kiểm tra mã nhân viên, nhóm và số liệu M/R/U')
+if(!ids.size)throw Error('Kiểm tra mã nhân viên, nhóm và giờ công và tổng chi phí')
 return v
 }
 function labor(d){
