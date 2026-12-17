@@ -10,3 +10,10 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 body:not([data-view=production]) #links,body:not([data-view=production]) #results>:not(.cards,.overview,.action),body:not([data-view=action]) .action,body:not([data-view=overview]) .overview{display:none}
 .overview,.action{display:grid;gap:16px;min-width:0}.alertGrid,.revMetrics{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}.revMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}.alertGrid section,.revMetrics>div{background:#f4f8fd;border-radius:12px;padding:15px}.alertGrid h3{margin:0}.issue{margin-top:10px;padding-top:8px;border-top:1px solid #dde5ed}.revMetrics strong{display:block;font-size:22px}.variance{display:grid;grid-template-columns:45px 1fr 160px;align-items:center;margin:8px 0}.variance>b:last-child{text-align:right}.variance>div{background:linear-gradient(to right,transparent 49.8%,#c2cfde 50%,transparent 50.2%);position:relative;height:15px}.variance i{position:absolute;height:100%;border-radius:4px}#revenue select{margin:8px 0}
 @media(max-width:1200px){.alertGrid,.revMetrics{grid-template-columns:1fr 1fr}}@media(max-width:600px){.alertGrid{grid-template-columns:1fr}.revMetrics strong{font-size:16px}.variance{grid-template-columns:36px 1fr 119px;font-size:12px}}
+.stSettings,.stSettings label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.stSettings{margin-top:8px;font-size:13px}
+.stSettings select,.stSettings input{margin:0;padding:4px 6px;font-size:13px}
+.stSettings input{width:66px;cursor:text}
+#month .heading{margin:8px 0}
+.cards article{overflow-wrap:anywhere}
+@media(max-width:480px){.stSettings,.stSettings label{font-size:12px;gap:3px}.cards b{font-size:13px}.cards strong{font-size:22px}.stSettings input{width:58px}}

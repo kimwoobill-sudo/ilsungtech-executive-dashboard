@@ -26,7 +26,7 @@ Deno.serve(async req=>{
   const c=m?.cur
   if(c?.from!==start||c?.to!==date||!Number.isFinite(c.revenue)||!Array.isArray(m.models))return reply(502,{})
   return reply(200,{date,revenue:{amount:c.revenue,qty:c.qty,price:c.price,missing:c.no_price_qty,
-   models:m.models.filter((x:any)=>x.qty).map((x:any)=>({model:x.model,output:x.revenue/1000000})),
+   models:m.models.filter((x:any)=>x.qty).map((x:any)=>({model:x.model,group:x.group,output:x.revenue/1000000})),
    daily:m.trend.filter((x:any)=>x.from===x.to&&x.from>=start&&x.to<=date&&x.qty).map((x:any)=>({date:x.from,amount:x.revenue}))}})
  }
  if(query.get('report')==='forecast'){

@@ -1,0 +1,38 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {cumulative, previousPeriod, priorOutput, byST, validTarget, groupOutput} from '../src/production.mjs'
+
+test('production day crosses midnight and ends at 07h', () => {
+  const totals = cumulative([{label:'00h',output:2},{label:'07h',output:5},{label:'08h',output:10},{label:'23h',output:8}])
+  assert.deepEqual([...totals], [['08h',10],['23h',18],['00h',20],['07h',25]])
+})
+
+test('month end is clamped without overflowing into the current month', () => {
+  assert.equal(previousPeriod('2025-01-01'),'2024-12-01')
+  assert.equal(previousPeriod('2024-03-31'),'2024-02-29')
+  assert.equal(previousPeriod('2025-03-29'),'2025-02-28')
+  assert.equal(previousPeriod('2025-12-16'),'2025-11-16')
+})
+
+test('subtract only later hours of the last day of the comparison month', () => {
+  const date='2025-02-16'
+  const month={date,start:'2025-02-01',kpi:{output:500}}
+  const end={date,kpi:{output:80},hours:[{label:'08h',output:20},{label:'11h',output:10},{label:'00h',output:50}]}
+  assert.equal(priorOutput(month,end,'11h'),450)
+  assert.equal(priorOutput(month,end,'00h'),500)
+  assert.equal(priorOutput(month,null,null),500)
+  assert.equal(priorOutput(month,null,'11h'),null)
+  assert.equal(priorOutput(month,{...end,hours:[]},'11h'),null)
+  assert.equal(priorOutput({...month,start:date},end,'11h'),null)
+})
+
+test('group by ERP parent, retain production quantities and unknown models', () => {
+  const rows=[{model:'X1',output:5},{model:'X1 AUTO',output:7},{model:'X1 Block 3',output:3},{model:'A2',output:8},{model:'A3',output:6}]
+  const labels=[{model:'x1',group:'Smart',output:400},{model:'A2',group:'Tablet'}]
+  assert.deepEqual(groupOutput(rows,labels),{totals:{Smart:12,Block:3,Tab:8,'Khác':6},unknown:['A3']})
+})
+
+test('ST descending with missing values last and target validation', () => {
+  assert.deepEqual([0,46.4,null,72,55].map(v=>({v})).sort(byST).map(x=>x.v),[72,55,46.4,0,null])
+  assert.deepEqual([0,NaN,65,70.5,100,101].map(validTarget),[false,false,true,true,true,false])
+})
