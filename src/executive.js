@@ -38,7 +38,8 @@ function metrics(a,b){
 let r=calc(a,b),n=r.n,z=Math.sin(index(b)*.75+n),qty=(r.rev+(a<=today&&today<=b?liveRev(today)-calc(today,today).rev:0))/14500
 return [rate(stats(a,b).st),rate(stats(a,b).oq),rate(stats(a,b).lr),dec(b===today?100*sum(present)/sum(active):97+z)+'%',fmt(b===today?sum(present):1164+z*12),fmt(balance(b)[0]),fmt(qty)].map((x,i)=>!n&&i!==5&&i!==6?'—':x)}
 function overview(){
-if(!sample&&mode!==1&&mode!==2)return liveOverview()
+if(mode===1)return forecastOverview()
+if(!sample&&mode!==2)return liveOverview()
 let a=[first(today),first(today),first(today),today,day(today,-1),start][mode],b=[today,last(today),last(today),today,day(today,-1),end][mode],u=a===b?day(a,-1):first(a)===a?first(prior(a)):prior(a),w=a===b?u:prior(b)
 if(u>w)u=w
 let r=calc(a,b),old=calc(u,w),c=r.cost,v=r.rev+(a<=today&&today<=b?liveRev(today)-calc(today,today).rev:0)
@@ -47,10 +48,10 @@ let total=sum(c),p=mode===2?config(today.slice(0,7))[3]:v-total
 window.parts=c;window.sal=r.salary;window.oldData=old
 let comp='So với '+range(u,w),legend='<div class=legend><span>'+dot(0)+'Kỳ chọn</span><span>'+dot(1)+comp+'</span></div>'
 let actual=metrics(a,b),mtd=metrics(first(b),b),goals=[rate(targetST()),'≤ 0,3%','≤ 1%','97%','1.200 · Định biên','≤ 10.000','1.500.000']
-return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. Lương/EA chỉ gồm CT, SV và TV.</p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd,goals)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
+return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. Lương/EA chỉ gồm CT, SV và TV.</p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd,goals)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
 function detail(i){
 if(!isSample()){
- const {a,b}=selected(),r=costsFor(a,b)
+ const {a,b}=selected(),r=mode===1?snapshot.projected:costsFor(a,b)
  const rows=i===0?[...wages,'Viettech','Lương người nước ngoài'].map((k,j)=>[k,fmt(r.salary[j])]):[[groups[i],fmt(r.cost[i])]]
  $('pop').innerHTML=title(groups[i])+table('Khoản mục|VND',rows)+'<button onclick="pop.close()">Đóng</button>'
  $('pop').showModal();return
@@ -169,7 +170,7 @@ slide=(slide+n+3)%3
 let el=$('screen'),tmp=document.createElement('div')
 tmp.innerHTML=overview()
 let selected=s=>tmp.querySelector(s).outerHTML
-el.innerHTML='<div class=row><b>IL-SUNG TECH　 /　 '+['Tổng quan điều hành','Chỉ số vận hành','Revenue Simulation'][slide]+'</b><span class=tag>'+(slide===2||sample||mode===1||mode===2?'Mô phỏng':'NextERP')+' · '+(slide===2?month:tmp.querySelector('.sub').innerText.split('　')[0])+'</span><div><button onclick="showTV(-1)">‹</button> <button onclick="playing=!playing;showTV()">'+(playing?'Tạm dừng':'Phát')+'</button> <button onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div></div><div id=stage>'+(slide===2?box('Biến động theo tuần · '+month,hist(weekly().weeks)):selected('.cards')+(slide===0?selected('.grid:not(.labor)'):selected('.ops')))+'</div>'
+el.innerHTML='<div class=row><b>IL-SUNG TECH　 /　 '+['Tổng quan điều hành','Chỉ số vận hành','Revenue Simulation'][slide]+'</b><span class=tag>'+(slide===2||sample||mode===2?'Mô phỏng':'NextERP')+' · '+(slide===2?month:tmp.querySelector('.sub').innerText.split('　')[0])+'</span><div><button onclick="showTV(-1)">‹</button> <button onclick="playing=!playing;showTV()">'+(playing?'Tạm dừng':'Phát')+'</button> <button onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div></div><div id=stage>'+(slide===2?box('Biến động theo tuần · '+month,hist(weekly().weeks)):selected('.cards')+(slide===0?selected('.grid:not(.labor)'):selected('.ops')))+'</div>'
 let st=$('stage');st.style.zoom=Math.min(1.4,(innerHeight*.91-70)/st.scrollHeight,innerWidth/1270)
 clearTimeout(rotation);if(playing)rotation=setTimeout(()=>showTV(1),15000)}
 function startTV(){if(!authorized)return;ensureOverview();slide=page===1?2:0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
@@ -565,7 +566,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pop').open)leav
 // The approved layout is shared by the live dashboard and the explicitly marked simulator.
 let authorized=false, sample=false, realModels=[], userKey='', api, showProduction, sameHourGrowth, targetST=()=>65
 const routes=['overview','simulation','top','quality','pending','people','costs','standards','action']
-const isSample=()=>[1,3,4,5].includes(page)||([0,2,8].includes(page)&&sample)||(page===0&&[1,2].includes(mode))
+const isSample=()=>[1,3,4,5].includes(page)||([0,2,8].includes(page)&&sample)||(page===0&&mode===2)
 function readLocal(key,fallback){
  try{
  const value=JSON.parse(localStorage.getItem(userKey+key))
@@ -653,7 +654,7 @@ function selected(){
  return {a,b,u:a===b?w:first(a)===a?first(w):prior(a),w}
 }
 function periodTabs(){
- const row='<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';draw()">'+t+'</button>')+'</div>'
+ const row='<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1)sample=false;draw()">'+t+'</button>')+'</div>'
  return row+(mode!==5?'':'<form class=row onsubmit="event.preventDefault();applyRange(this)"><label>Từ ngày<input type=date name=from min="2020-01-01" max="'+today+'" required value="'+start+'"></label><label>Đến ngày<input type=date name=until min="2020-01-01" max="'+today+'" required value="'+end+'"></label><button class=primary>Áp dụng</button></form>')
 }
 function applyRange(f){
@@ -713,14 +714,93 @@ async function ensureOverview(){
  if(page===0&&!sample&&focusPanel<0&&!$('pop').open&&!document.activeElement.matches('#app form input'))draw()
 }
 // Never use a sample payroll, price, or budget to calculate a live result.
-function costsFor(a,b){
+function projectDays(a,b,weeks,outputs){
+ const available=weeks.filter(w=>w?.days.some(x=>Number.isFinite(x.qty)))
+ const cells=available.flatMap(w=>w.days.map(x=>({...x,draft:w.draft})))
+ const refs=Object.keys(outputs).filter(d=>outputs[d]>0&&data[d]?.every(Number.isFinite)).sort()
+ return dates(a,b).map(d=>{
+ const distance=x=>Math.abs(index(d)-index(x.day))
+ const source=cells.filter(x=>distance(x)%7===0).sort((x,y)=>distance(x)-distance(y)||x.day.localeCompare(y.day))[0]
+ const qty=source?(source.qty??0):null
+ const candidate=refs.filter(x=>x<d).at(-1)
+ const ref=Object.keys(outputs).some(x=>x<d&&(!candidate||x>candidate)&&outputs[x]===null)?null:candidate
+ const base=data[d]??(qty===0?[0,0,0]:qty>0&&ref?data[ref].map(v=>Math.round(v*qty/outputs[ref])):null)
+ return {d,source,qty,base,ref:data[d]?d:qty?ref:null}
+ })
+}
+async function loadForecast(a,b){
+ const id=++revision
+ snapshot={key:'fc'+today,days:new Map(),loading:true}
+ try{
+ const ds=dates(a,b)
+ // Seven-day strides plus the final day cover both partial weeks regardless of ERP week boundaries.
+ const probes=[...new Set([...ds.filter((_,i)=>i%7===0),b])]
+ const getWeek=async d=>(await api(d,true,{report:'forecast'})).forecast
+ const [weeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),api(today,true,{report:'revenue',period:'month'}).catch(()=>null)])
+ if(id!==revision)return
+ if(!weeks.some(w=>w?.days.some(x=>Number.isFinite(x.qty)))){
+ for(let i=1;i<=4;i++){
+ const priorWeek=await getWeek(day(a,-7*i))
+ if(id!==revision)return
+ if(priorWeek?.days.some(x=>Number.isFinite(x.qty))){weeks.push(priorWeek);break}
+ }
+ }
+ const outputs={}
+ const paidDays=Object.keys(data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=today).sort().reverse()
+ const needed=new Set(ds.filter(d=>!data[d]).map(d=>paidDays.find(x=>x<d)).filter(Boolean))
+ for(const start of needed){
+ for(const d of paidDays.filter(x=>x<=start)){
+ if(id!==revision)return
+ if(!(d in outputs)){
+ const daily=await api(d,true,{report:'revenue',period:'day'}).catch(()=>null)
+ outputs[d]=daily?.revenue?.qty
+ if(!Number.isFinite(outputs[d]))outputs[d]=null
+ }
+ if(outputs[d]===null)break
+ if(outputs[d]>0)break
+ }
+ }
+ if(id!==revision)return
+ const r=report?.revenue
+ snapshot.fc={weeks,outputs,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
+ }catch{if(id===revision)snapshot.error=true}
+ if(id!==revision)return
+ snapshot.loading=false
+ if(page===0&&mode===1&&!sample)draw()
+ if(!$('screen').hidden)showTV()
+}
+function forecastOverview(){
+ const {a,b}=selected()
+ data=readLocal('cost',data)
+ if(snapshot?.key!=='fc'+today)loadForecast(a,b)
+ const fc=snapshot.fc
+ const rows=fc?projectDays(a,b,fc.weeks,fc.outputs):[]
+ const bases=new Map(rows.map(r=>[r.d,r.base]))
+ const costs=costsFor(a,b,bases)
+ snapshot.projected=costs
+ const qty=rows.length&&rows.every(r=>r.qty!=null)?sum(rows.map(r=>r.qty)):null
+ const rev=qty!=null&&fc.price!=null?Math.round(qty*fc.price):null
+ const cost=qty==null?null:costs.total
+ const profit=cost!=null&&rev!=null&&!costs.missing?rev-cost:null
+ const notes=[qty==null?'Chờ sản lượng':fmt(qty)+' EA · NextERP',costs.missing?'Chưa đủ chi phí':'Gồm lương dự báo','Sau chi phí','Trên doanh thu']
+ const amounts=[rev,cost,profit,profit!=null&&rev?profit/rev*100:null]
+ let html=periodTabs()+'<p class=sub>'+range(a,b)+'　·　Sales Forecast · VND</p>'
+ html+='<div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><b>'+t+'</b><strong>'+(amounts[i]==null?'—':i===3?rate(amounts[i]):money(amounts[i]))+'</strong><small>'+notes[i]+'</small></article>')+'</div>'
+ const status=snapshot.loading?'Đang tải dự báo NextERP…':snapshot.error?'Không tải được dữ liệu NextERP. Bấm Cập nhật để thử lại.':qty==null?'Không tìm thấy tuần dự báo trong tháng và 4 tuần trước.':null
+ if(status)return html+'<div class="grid ops">'+box('Sales Forecast',status)+'</div>'
+ const info=fc.price==null?'Chưa đủ đơn giá GMES':('Đơn giá bình quân GMES từ '+short(a)+' đến '+short(today)+' · '+fmt(fc.price)+' VND/EA')
+ const costsInfo=costs.missing?'<p>Chưa đủ dữ liệu · '+costs.gaps.map(esc).join(' · ')+'</p>':''
+ html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo',costsInfo+(cost==null?'Chưa nhập chi phí':bars(groups,costs.cost,[],true)))+'</div>'
+ return html+'<div class=ops>'+box('Đối chiếu dự báo theo ngày','<p>Lương CT, SV, TV chưa nhập = lương ngày gốc × EA dự báo / EA thực tế ngày gốc. Lương phát sinh cộng riêng theo tháng.</p>'+table('Ngày|Nguồn NextERP|EA|Doanh thu (VND)|Ngày gốc lương|EA gốc|Lương CT + SV + TV',rows.map(({d,source,qty,base,ref})=>[short(d),short(source.day)+(source.draft?' · Nháp':'')+(source.day!==d?' · Bù tuần':''),fmt(qty),fc.price==null?'—':fmt(Math.round(qty*fc.price)),ref===d?'Đã nhập':ref?short(ref):'—',ref&&ref!==d?fmt(fc.outputs[ref]):'—',base?fmt(sum(base)):'Thiếu dữ liệu'])))+'</div>'
+}
+function costsFor(a,b,bases=null){
  const salary=[0,0,0,0,0],cost=[0,0,0,0]
  const gaps=new Set()
  let recorded=false
  for(const d of dates(a,b)){
- const m=d.slice(0,7),plan=monthlyCosts(m),agency=data[wk(d)]?.[0],base=data[d]
+ const m=d.slice(0,7),plan=monthlyCosts(m),agency=data[wk(d)]?.[0],base=bases?bases.get(d):data[d]
  const other=data['meal'+d]?.[0]??data['other'+d]?.[1],work=working(d)
- const active=work||snapshot?.days?.get(d)?.kpi?.output||snapshot?.cur?.daily?.some(x=>x.date===d&&x.amount)
+ const active=work||(bases&&!base)||snapshot?.days?.get(d)?.kpi?.output||snapshot?.cur?.daily?.some(x=>x.date===d&&x.amount)
  if(active&&![0,1,2].every(i=>Number.isFinite(base?.[i])))gaps.add('Lương '+short(d))
  const value=x=>{if(!Number.isFinite(x))return 0;recorded=true;return x}
  const f=allocation(d,plan)
