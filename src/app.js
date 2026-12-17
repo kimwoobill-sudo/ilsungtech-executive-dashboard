@@ -1,18 +1,176 @@
 import {createClient} from '@supabase/supabase-js'
 const el=x=>document.getElementById(x),status=el('status'),out=el('results'),date=el('date')
-date.value=new Date(Date.now()-3600000).toISOString().slice(0,10)
-const num=v=>Number.isFinite(v)?v.toLocaleString('vi-VN'):'—'
+const iso=t=>new Date(t).toISOString().slice(0,10)
+const today=()=>iso(Date.now()+7*3600000)
+const previous=d=>iso(Date.parse(d)-86400000)
+const vn=d=>d.split('-').reverse().join('/')
+date.max=date.value=today()
+const num=v=>Number.isFinite(v)&&v?v.toLocaleString('vi-VN',{maximumFractionDigits:1}):'–'
+const pct=v=>v?num(v)+'%':'–'
+const diff=(a,b)=>b>0&&a!=null?(a/b-1)*100:null
+const change=v=>v==null?'Chưa có cơ sở so sánh':Math.abs(v)<.05?'Không đổi':(v>0?'▲ ':'▼ ')+pct(Math.abs(v))
 function add(root,tag,text,css=''){let n=document.createElement(tag);n.className=css;n.textContent=text;root.append(n);return n}
-function render({kpi,rows,hours}){
- if(!kpi){status.textContent='Chưa có dữ liệu ngày đã chọn';return}
- status.textContent='ERPNext · Cập nhật '+kpi.last_update
- let cards=add(out,'div','','cards')
- for(let [title,val] of [['Sản lượng (EA)',num(kpi.output)],['Hiệu suất ST',kpi.eff_st==null?'—':num(kpi.eff_st)+'%'],['Line hoạt động',num(kpi.lines_running)],['Model',num(kpi.models_running)]]){
- let c=add(cards,'article','');add(c,'b',title);add(c,'strong',val)}
- let g=add(out,'div','','grid')
- for(let [title,data] of [['Sản lượng theo giờ',hours],['Line và model',rows.sort((a,b)=>b.output-a.output)]]){
- let card=add(g,'article','');add(card,'h2',title);let max=Math.max(1,...data.map(x=>x.output))
- for(let x of data){let r=add(card,'div','','pairbar'),l=add(r,'div','','row');add(l,'b',x.label||[x.line,x.model].join(' · '));add(l,'span',num(x.output)+' EA');let bar=add(add(r,'div','','split'),'div','');bar.style.background='#0e9773';bar.style.width=100*x.output/max+'%'}}
+el('collapse').onclick=()=>document.body.classList.toggle('compact')
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.focus')?.classList.remove('focus')})
+function panel(root,title,id){
+ const box=add(root,'article',''),head=add(box,'div','','heading')
+ box.id=id;add(head,'h2',title)
+ let full=add(head,'button','⛶')
+ full.title=full.ariaLabel='Bật hoặc thoát toàn màn hình'
+ full.onclick=async()=>{
+ if(document.fullscreenElement)return document.exitFullscreen()
+ if(box.classList.contains('focus'))return box.classList.remove('focus')
+ try{await box.requestFullscreen()}catch{box.classList.add('focus')}
+ }
+ return box
+}
+const rank=h=>(parseInt(h)+16)%24
+function plot(box,labels,series,unit=''){
+ if(!labels.length)return add(box,'small','Chưa có dữ liệu')
+ let scroll=add(box,'div','','scroll'),w=Math.max(900,labels.length*79),max=Math.max(unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>258-210*v/max
+ let svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 '+w+' 312');svg.style.minWidth=w+'px';svg.classList.add('plot');scroll.append(svg)
+ function draw(tag,props,txt=''){let n=document.createElementNS(svg.namespaceURI,tag);for(let k in props)n.setAttribute(k,props[k]);n.textContent=txt;svg.append(n);return n}
+ const label=(i,h,t,color='#546c88')=>draw('text',{x:x(i),y:h,'text-anchor':'middle','font-size':13,'font-weight':600,fill:color,stroke:'white','stroke-width':3,'paint-order':'stroke'},t)
+ for(let i=0;i<=4;i++)draw('path',{d:'M25 '+y(max*i/4)+' H'+(w-20),stroke:'#dde7f2','stroke-dasharray':'5 4'})
+ if(unit)draw('path',{d:'M25 '+y(95)+' H'+(w-20),stroke:'#e48228','stroke-width':2,'stroke-dasharray':'6 4'})
+ labels.forEach((l,i)=>label(i,302,l))
+ series.forEach((s,j)=>{
+ let color=['#164eaa','#008561'][j],points=[]
+ s.forEach((v,i)=>{if(v!=null)points.push(x(i)+','+y(v))})
+ draw('polyline',{points:points.join(' '),fill:'none',stroke:color,'stroke-width':3.5,'stroke-linejoin':'round','stroke-dasharray':j?'7 4':'none'})
+ })
+ series.forEach((s,j)=>s.forEach((v,i)=>{
+ if(v==null)return
+ let other=series[1-j]?.[i],above=other==null||v>other||v===other&&!j,color=['#164eaa','#008561'][j]
+ draw('circle',{cx:x(i),cy:y(v),r:5,fill:color,stroke:'white','stroke-width':2})
+ label(i,y(v)+(above?-12:21),v?num(v)+unit:'–',color)
+ if(!j&&diff(v,other)<=-9.999)label(i,y(v)-10,'⚠','#c93928').classList.add('warn')
+ }))
+}
+function bars(box,a,b,field,compare){
+ const group=data=>{let g=new Map();for(let r of data){let k=r[field]||'Khác';g.set(k,(g.get(k)||0)+r.output)}return g}
+ let A=group(a),B=group(b),names=[...new Set([...A.keys(),...B.keys()])].sort((i,j)=>(A.get(j)||0)-(A.get(i)||0)),max=Math.max(1,...A.values(),...B.values())
+ for(let name of names){
+ let v=A.get(name)||0,p=B.get(name)||0,d=diff(v,p),line=add(box,'div','','pair')
+ add(line,'b',name);add(line,'span',num(v)+(compare?' / '+num(p):'')+' EA')
+ if(compare){let t=add(line,'b',p?change(d):v?'Mới':'–',d<0?'down':'up');if(d<=-9.999&&date.value<today())add(t,'span',' ⚠','warn')}
+ for(let n of (compare?[v,p]:[v]).entries()){let bar=add(add(box,'div','',n[0]?'track prev':'track'),'i','');bar.style.width=100*n[1]/max+'%'}
+ }
+ if(!names.length)add(box,'small','Chưa có dữ liệu')
+}
+function render(data,old,current,read,valid){
+ const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=previous(d)
+ status.textContent='NextERP · '+vn(d)+(k?' · Cập nhật '+String(k.last_update).split('.')[0]:' · Chưa có dữ liệu')
+ const cards=add(out,'div','','cards')
+ function card(title,value,note){
+ let c=add(cards,'article','');add(c,'b',title);add(c,'strong',value);add(c,'small',note);return c
+ }
+ card('Sản lượng · EA',num(k?.output),p?'Ngày trước '+num(p.output)+' EA':'Chưa có số ngày trước')
+ card('Hiệu suất ST tổng',pct(k?.eff_st),'Chuẩn 95% · Trước '+pct(p?.eff_st))
+ card('Hôm nay · EA',num(current?.kpi?.output),vn(today()))
+ const total=card('Lũy kế tháng · EA','–','Từ 01/'+vn(d).slice(3)+' đến '+vn(d))
+ const m=panel(out,'Sản lượng lũy kế theo giờ · EA','hour')
+ function key(box){
+ let key=add(box,'div','','key');add(key,'b','● '+vn(d));if(p)add(key,'b','● '+vn(prev));else add(key,'span',old?'Ngày trước chưa có dữ liệu':'Không tải được ngày trước')
+ return key
+ }
+ add(key(m),'span','Ca 08h → 07h · ⚠ Giảm từ 10% so với ngày trước')
+ const sorted=h=>[...h].sort((a,b)=>rank(a.label)-rank(b.label))
+ const cum=h=>{let sum=0;return new Map(sorted(h).map(r=>[r.label,sum+=r.output]))}
+ let A=cum(hours),B=cum(old?.hours||[]),labels=[...A.keys()]
+ plot(m,labels,[labels.map(i=>A.get(i)),labels.map(i=>B.get(i))])
+ let slot=labels.filter(i=>B.has(i)).pop()
+ if(slot)add(m,'b','Đến '+slot+'  ·  '+num(A.get(slot))+' / '+num(B.get(slot))+' EA  ·  '+change(diff(A.get(slot),B.get(slot))))
+ if(data.version===2){
+ const filter=add(m,'div','','key'),fields={}
+ for(let field of ['model','line']){
+ let sel=fields[field]=add(filter,'select','');sel.ariaLabel='Theo giờ · '+field
+ sel.add(new Option('Tất cả '+field,''))
+ for(let value of new Set([...rows,...(old?.rows||[])].map(r=>r[field]).filter(Boolean)))sel.add(new Option(value,value))
+ }
+ const run=add(filter,'button','So sánh chi tiết'),area=add(m,'div','')
+ run.onclick=async()=>{
+ run.disabled=true;area.textContent='Đang đọc NextERP…'
+ try{
+ const f={line:fields.line.value,model:fields.model.value}
+ const [a,b]=await Promise.all([read(d,true,f),read(prev,true,f)])
+ if(!valid())return
+ area.replaceChildren()
+ if(!a.kpi){add(area,'b','Chưa có dữ liệu cho bộ lọc này');return}
+ add(area,'b',[f.model,f.line].filter(Boolean).join(' · ')+'  |  ST '+pct(a.kpi.eff_st)+' / '+pct(b.kpi?.eff_st)+'  |  Mục tiêu '+num(a.kpi.target)+' EA')
+ let aa=cum(a.hours),bb=cum(b.hours),ls=[...aa.keys()]
+ plot(area,ls,[ls.map(i=>aa.get(i)),ls.map(i=>bb.get(i))])
+ }catch{area.textContent='Không tải được chi tiết.'}finally{run.disabled=false}
+ }
+ }
+ let detail=add(m,'details','');add(detail,'summary','Sản lượng từng giờ');bars(detail,hours,(old?.hours||[]).filter(r=>A.has(r.label)),'label',!!p)
+ let grid=add(out,'div','','panels')
+ for(let [field,title] of [['model','model'],['line','line']]){
+ let box=panel(grid,'Sản lượng theo '+title+' · '+num(field==='line'?k?.lines_running:k?.models_running),field+'s')
+ add(key(box),'span','Tổng đã ghi nhận từng ngày · Có thể khác giờ chốt')
+ bars(box,rows,old?.rows||[],field,!!p&&!!k)
+ }
+ let mix=panel(grid,'Cơ cấu sản lượng · EA','mix'),groups=[0,0,0]
+ for(let r of rows)groups[/block\s*3/i.test(r.model)?0:/smart/i.test(r.model)?1:2]+=r.output
+ let sum=groups.reduce((a,b)=>a+b,0),colors=['#164eaa','#13a477','#aab9cb'],offset=0
+ if(sum){
+ const ring=add(mix,'div','','ring')
+ ring.style.background='conic-gradient('+groups.map((v,i)=>colors[i]+' '+offset+'% '+(offset+=100*v/sum)+'%').join(',')+')'
+ add(ring,'b',num(sum)+' EA')
+ ;['Block 3','Smart','Khác / chưa rõ'].forEach((n,i)=>{let r=add(mix,'div','','pair');add(r,'b','● '+n).style.color=i===2?'#64758d':colors[i];add(r,'span',num(groups[i])+' EA · '+pct(groups[i]*100/sum))})
+ }
+ add(mix,'small','Phân nhóm theo tên model do NextERP trả về.')
+ let pairs=panel(grid,'Chi tiết line và model','pairs')
+ let select=add(pairs,'select','');select.ariaLabel='Lọc line';select.add(new Option('Tất cả line',''))
+ for(let l of new Set(rows.map(r=>r.line)))select.add(new Option(l,l))
+ let target=add(pairs,'div','');target.style='max-height:335px;overflow:auto'
+ select.onchange=()=>{target.replaceChildren();bars(target,rows.filter(r=>!select.value||r.line===select.value).map(r=>({...r,name:r.line+' · '+r.model})),[],'name',false)}
+ select.onchange()
+ let month=panel(out,'Sản lượng và hiệu suất ST · '+vn(d).slice(3),'month'),msg=add(month,'p','Đang tổng hợp…')
+ let days=[data],cursor=d,failed=false
+ async function collect(){
+ while(cursor.slice(-2)!=='01'&&valid()){
+ cursor=previous(cursor)
+ let r=cursor===prev?old:await read(cursor).catch(()=>null)
+ if(!valid())return
+ if(!r){failed=true;break}
+ days.unshift(r)
+ msg.textContent='Đang tổng hợp · '+days.length+' / '+Number(d.slice(-2))+' ngày'
+ }
+ if(!valid())return
+ if(failed){msg.textContent='Chưa tải đủ dữ liệu tháng. Nhấn Cập nhật để thử lại.';return}
+ let active=days.filter(r=>r.kpi),acc=0,values=active.map(r=>acc+=r.kpi.output)
+ total.querySelector('strong').textContent=num(acc)
+ msg.textContent=active.length+' ngày có dữ liệu · Bỏ qua ngày trống'
+ let dates=active.map(r=>vn(r.date).slice(0,5))
+ add(month,'b','Sản lượng lũy kế · EA');plot(month,dates,[values])
+ add(month,'b','Hiệu suất ST từng ngày · Chuẩn 95%');plot(month,dates,[active.map(r=>r.kpi.eff_st)],'%')
+ if(data.version===2){
+ let rankBox=panel(out,'Hiệu suất ST theo model · Lũy kế tháng','st')
+ let btn=add(rankBox,'button','Tải xếp hạng ST'),list=add(rankBox,'div','')
+ let models=[...new Set(active.flatMap(day=>day.rows.map(r=>r.model)).filter(Boolean))]
+ btn.onclick=async()=>{
+ btn.disabled=true
+ let results=[]
+ for(let model of models){
+ if(!valid())return
+ btn.textContent='Đang tải '+(results.length+1)+' / '+models.length
+ let r=await read(d,true,{model,period:'month'}).catch(()=>null)
+ results.push({model,v:r?.kpi?.eff_st,err:!r})
+ }
+ list.replaceChildren()
+ let max=Math.max(100,...results.map(r=>r.v||0))
+ for(let {model,v,err} of results.sort((a,b)=>(b.v??-1)-(a.v??-1))){
+ let row=add(list,'div','','pair');add(row,'b',model);add(row,'b',err?'Lỗi tải':pct(v))
+ let bar=add(add(list,'div','','track'),'i','')
+ bar.style.width=(v||0)*100/max+'%';bar.style.background=v>=95?'#008561':'#df7928'
+ }
+ btn.textContent='Cập nhật ST · Chuẩn 95%';btn.disabled=false
+ }
+ }
+ }
+ collect()
 }
 async function main(){
  let {url,publishableKey}=await (await fetch('./config.json',{cache:'no-store'})).json()
@@ -34,9 +192,14 @@ async function main(){
  }catch{notice='Không kết nối được Supabase khi xác nhận đăng nhập.'}
  }
  }
- let seq=0
+ let seq=0,cache=new Map(),controller
  async function load(){
  let id=++seq
+ controller?.abort()
+ controller=new AbortController()
+ const signal=controller.signal
+ date.max=today()
+ el('links').hidden=true
  out.replaceChildren();status.textContent='Đang đọc ERPNext…'
  try{
  const {data:{session}}=await client.auth.getSession()
@@ -53,11 +216,27 @@ async function main(){
  el('login').disabled=false
  status.textContent=notice||'Dành cho tài khoản Google đã được phê duyệt';return}
  status.textContent='Đã đăng nhập · Đang kiểm tra quyền xem báo cáo…'
- const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(date.value),{headers:{apikey:publishableKey,Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.timeout(32000)})
- if(id!==seq)return
- if(!res.ok){status.textContent=res.status===404?'Đã đăng nhập · API sản xuất chưa sẵn sàng':res.status===403?'Tài khoản chưa được cấp quyền':res.status===401?'Phiên đăng nhập đã hết hạn':'Chưa đọc được báo cáo ERPNext';return}
- const data=await res.json();if(id===seq&&data.date===date.value)render(data)
- }catch{if(id===seq){out.replaceChildren();status.textContent='Lỗi kết nối. Vui lòng thử lại.'}}
+ const d=date.value
+ if(!d||d>today()||!date.validity.valid){status.textContent='Chọn ngày hợp lệ đến hôm nay';return}
+ const valid=()=>id===seq&&date.value===d
+ async function read(day,force=false,filter=null){
+ const cached=cache.get(day)
+ if(!force&&cached&&Date.now()-cached.time<600000)return cached.value
+ const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
+ if(!res.ok)throw Object.assign(Error(),{status:res.status})
+ const value=await res.json()
+ if(filter&&value.version!==2||value.date!==day||!Array.isArray(value.hours)||!Array.isArray(value.rows))throw Error()
+ if(valid()&&!filter)cache.set(day,{time:Date.now(),value})
+ return value
+ }
+ const data=await read(d,true)
+ if(!valid())return
+ const [old,current]=await Promise.all([read(previous(d),true).catch(()=>null),d===today()?data:read(today(),true).catch(()=>null)])
+ if(!valid())return
+ el('links').hidden=false
+ render(data,old,current,read,valid)
+ }catch(e){if(id===seq){out.replaceChildren();cache.clear();status.textContent=({401:'Phiên đăng nhập đã hết hạn',403:'Tài khoản chưa được cấp quyền',404:'Đã đăng nhập · API sản xuất chưa sẵn sàng',502:'NextERP chưa trả về báo cáo hợp lệ. Kiểm tra quyền đọc và khóa ERP.',503:'Chưa cấu hình đủ khóa ERP'})[e.status]||'Không tải được báo cáo. Vui lòng thử lại.'}}
+
  }
  el('login').onclick=async()=>{
  el('login').disabled=true
@@ -69,8 +248,10 @@ async function main(){
  }catch{el('login').disabled=false;status.textContent='Không mở được Google. Hãy kiểm tra quyền lưu dữ liệu của trình duyệt.'}
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
- el('logout').onclick=async()=>{seq++;out.replaceChildren();await client.auth.signOut({scope:'local'});location.reload()}
- date.onchange=el('refresh').onclick=load
- await load();setInterval(load,300000)
+ el('logout').onclick=async()=>{seq++;controller?.abort();cache.clear();out.replaceChildren();await client.auth.signOut({scope:'local'});location.reload()}
+ el('today').onclick=()=>{date.value=today();load()}
+ date.onchange=load
+ el('refresh').onclick=()=>{cache.clear();load()}
+ await load();setInterval(()=>{if(date.max!==today())date.max=today();if(!document.hidden&&!document.fullscreenElement&&!document.querySelector('.focus,details[open],#st button:disabled')&&date.value===today())load()},300000)
 }
 main().catch(()=>status.textContent='Cần kiểm tra cấu hình đăng nhập.')
