@@ -37,18 +37,33 @@ return '<button class="bar '+(cost?'click':'')+'" '+(cost?'onclick="detail('+i+'
 function metrics(a,b){
 let r=calc(a,b),n=r.n,z=Math.sin(index(b)*.75+n),qty=(r.rev+(a<=today&&today<=b?liveRev(today)-calc(today,today).rev:0))/14500
 return [rate(stats(a,b).st),rate(stats(a,b).oq),rate(stats(a,b).lr),dec(b===today?100*sum(present)/sum(active):97+z)+'%',fmt(b===today?sum(present):1164+z*12),fmt(balance(b)[0]),fmt(qty)].map((x,i)=>!n&&i!==5&&i!==6?'—':x)}
+function planOverview(){
+ const {a,b}=selected()
+ data=readLocal('cost',data)
+ const [,,cost,profit]=monthlyCosts(a.slice(0,7))
+ const revenue=Number.isFinite(cost)&&Number.isFinite(profit)?cost+profit:null
+ const margin=revenue?100*profit/revenue:null
+ const values=[revenue,cost,profit,margin]
+ const cards=each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(label,i)=>{
+ const v=values[i],valid=Number.isFinite(v)
+ const note=valid?(i===3?'Lợi nhuận / Doanh thu':v.toLocaleString('vi-VN')+' VND'):i===3&&revenue===0?'Doanh thu bằng 0':i===1||i===2?'Chưa nhập':'Chờ đủ kế hoạch'
+ return '<article><b>'+label+'</b><strong>'+(valid?(i===3?rate(v):money(v)):'—')+'</strong><small>'+note+'</small></article>'
+ })
+ const explanation=revenue==null?'Nhập đủ kế hoạch chi phí và lợi nhuận trong Thiết lập tháng.':'Doanh thu kế hoạch = Chi phí kế hoạch + Lợi nhuận kế hoạch'
+ return periodTabs()+'<p class=sub>'+range(a,b)+'　·　Kế hoạch tháng · VND</p><div class=cards>'+cards+'</div><div class="grid ops"><article>'+explanation+'</article></div>'
+}
 function overview(){
+if(mode===2)return planOverview()
 if(mode===1)return forecastOverview()
-if(!sample&&mode!==2)return liveOverview()
+if(!sample)return liveOverview()
 let a=[first(today),first(today),first(today),today,day(today,-1),start][mode],b=[today,last(today),last(today),today,day(today,-1),end][mode],u=a===b?day(a,-1):first(a)===a?first(prior(a)):prior(a),w=a===b?u:prior(b)
 if(u>w)u=w
 let r=calc(a,b),old=calc(u,w),c=r.cost,v=r.rev+(a<=today&&today<=b?liveRev(today)-calc(today,today).rev:0)
-if(mode===2){v=21200000000;c=c.map(x=>x/sum(c)*config(today.slice(0,7))[2])}
-let total=sum(c),p=mode===2?config(today.slice(0,7))[3]:v-total
+let total=sum(c),p=v-total
 window.parts=c;window.sal=r.salary;window.oldData=old
 let comp='So với '+range(u,w),legend='<div class=legend><span>'+dot(0)+'Kỳ chọn</span><span>'+dot(1)+comp+'</span></div>'
 let actual=metrics(a,b),mtd=metrics(first(b),b),goals=[rate(targetST()),'≤ 0,3%','≤ 1%','97%','1.200 · Định biên','≤ 10.000','1.500.000']
-return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. Lương/EA chỉ gồm CT, SV và TV.</p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd,goals)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
+return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. Lương/EA chỉ gồm CT, SV và TV.</p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd,goals)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
 function detail(i){
 if(!isSample()){
  const {a,b}=selected(),r=mode===1?snapshot.projected:costsFor(a,b)
@@ -170,7 +185,7 @@ slide=(slide+n+3)%3
 let el=$('screen'),tmp=document.createElement('div')
 tmp.innerHTML=overview()
 let selected=s=>tmp.querySelector(s).outerHTML
-el.innerHTML='<div class=row><b>IL-SUNG TECH　 /　 '+['Tổng quan điều hành','Chỉ số vận hành','Revenue Simulation'][slide]+'</b><span class=tag>'+(slide===2||sample||mode===2?'Mô phỏng':'NextERP')+' · '+(slide===2?month:tmp.querySelector('.sub').innerText.split('　')[0])+'</span><div><button onclick="showTV(-1)">‹</button> <button onclick="playing=!playing;showTV()">'+(playing?'Tạm dừng':'Phát')+'</button> <button onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div></div><div id=stage>'+(slide===2?box('Biến động theo tuần · '+month,hist(weekly().weeks)):selected('.cards')+(slide===0?selected('.grid:not(.labor)'):selected('.ops')))+'</div>'
+el.innerHTML='<div class=row><b>IL-SUNG TECH　 /　 '+['Tổng quan điều hành','Chỉ số vận hành','Revenue Simulation'][slide]+'</b><span class=tag>'+(slide===2||sample?'Mô phỏng':mode===2?'Kế hoạch':'NextERP')+' · '+(slide===2?month:tmp.querySelector('.sub').innerText.split('　')[0])+'</span><div><button onclick="showTV(-1)">‹</button> <button onclick="playing=!playing;showTV()">'+(playing?'Tạm dừng':'Phát')+'</button> <button onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div></div><div id=stage>'+(slide===2?box('Biến động theo tuần · '+month,hist(weekly().weeks)):selected('.cards')+(slide===0?selected('.grid:not(.labor)'):selected('.ops')))+'</div>'
 let st=$('stage');st.style.zoom=Math.min(1.4,(innerHeight*.91-70)/st.scrollHeight,innerWidth/1270)
 clearTimeout(rotation);if(playing)rotation=setTimeout(()=>showTV(1),15000)}
 function startTV(){if(!authorized)return;ensureOverview();slide=page===1?2:0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
@@ -566,7 +581,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pop').open)leav
 // The approved layout is shared by the live dashboard and the explicitly marked simulator.
 let authorized=false, sample=false, realModels=[], userKey='', api, showProduction, sameHourGrowth, targetST=()=>65
 const routes=['overview','simulation','top','quality','pending','people','costs','standards','action']
-const isSample=()=>[1,3,4,5].includes(page)||([0,2,8].includes(page)&&sample)||(page===0&&mode===2)
+const isSample=()=>[1,3,4,5].includes(page)||([0,2,8].includes(page)&&sample)
 function readLocal(key,fallback){
  try{
  const value=JSON.parse(localStorage.getItem(userKey+key))
@@ -638,7 +653,7 @@ function drawSection(){
  $('live').hidden=!liveArea
  const sim=isSample()
  $('source').classList.toggle('simulation',sim)
- $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[6,7].includes(page)?'Lưu trên trình duyệt':page===0?'NextERP · Chi phí nhập tay':'NextERP'
+ $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'NextERP · Chi phí nhập tay':'NextERP'
  const toggle=[0,2,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
  $('app').innerHTML=head+(liveArea?'':[overview,report,production,quality,pending,people,entry,master,actions][page]())
@@ -654,7 +669,7 @@ function selected(){
  return {a,b,u:a===b?w:first(a)===a?first(w):prior(a),w}
 }
 function periodTabs(){
- const row='<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1)sample=false;draw()">'+t+'</button>')+'</div>'
+ const row='<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'
  return row+(mode!==5?'':'<form class=row onsubmit="event.preventDefault();applyRange(this)"><label>Từ ngày<input type=date name=from min="2020-01-01" max="'+today+'" required value="'+start+'"></label><label>Đến ngày<input type=date name=until min="2020-01-01" max="'+today+'" required value="'+end+'"></label><button class=primary>Áp dụng</button></form>')
 }
 function applyRange(f){
