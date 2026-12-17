@@ -607,7 +607,7 @@ function liveOverview(){
  const notes=[!ready?'Đang đọc NextERP…':cur?cur.missing?fmt(cur.missing)+' EA thiếu giá':'Theo sản lượng · GMES':'Chưa đọc được GMES',c==null?'Chưa đủ chi phí':'Tổng 4 nhóm',p==null?'Chờ đủ dữ liệu':'Sau chi phí','Trên doanh thu']
  let html=periodTabs()+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p>'
  html+='<div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(amounts[i]==null?'—':i===3?rate(amounts[i]):money(amounts[i]))+'</strong><small>'+notes[i]+'</small></article>')+'</div>'
- html+='<div class=liveNote>'+(ready&&!cur?'Chưa có báo cáo doanh thu. Kiểm tra hàm production và quyền GMES. ':'')+(c==null?'Cần lương, Viettech, chi phí cố định, mua hàng và suất ăn cho kỳ chọn. <button onclick="go(6)">Nhập chi phí</button>':'Chi phí nhập trên trình duyệt này. Phân bổ cố định và Viettech từ thứ Hai đến thứ Sáu.')+'</div>'
+ if(ready&&!cur)html+='<div class=liveNote>Chưa có báo cáo doanh thu. Kiểm tra hàm production và quyền GMES.</div>'
  html+='<div class="grid labor">'+liveAlerts(a,b,u,w,current,past,cur,old)+mhCharts(a,b,laborRows(a,b))+'</div>'
  const metrics=(k,n)=>[rate(k?.eff_st),'—','—','—','—','—',n==null?'—':fmt(n)]
  html+=gauges(a,b,metrics(actual,actual?.output??cur?.qty),metrics(acc,acc?.output),[rate(targetST()),'≤ 0,3%','≤ 1%','97%','1.200','≤ 10.000','1.500.000'])
