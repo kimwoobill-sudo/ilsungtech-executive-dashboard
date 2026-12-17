@@ -177,7 +177,7 @@ window.onresize=()=>{if(!$('screen').hidden)showTV()}
 document.onkeydown=e=>{if(!$('screen').hidden){if(e.key==='Escape')stopTV();if(e.key==='ArrowRight')showTV(1);if(e.key==='ArrowLeft')showTV(-1)}}
 setInterval(()=>$('tick').textContent=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),1000)
 function form(k,labels,values){return '<form onsubmit="event.preventDefault();data[\''+k+'\']=Array.from(this.querySelectorAll(\'input\'),e=>+e.value);saveLocal(\'cost\',data);draw();if(document.getElementById(\'msg\'))document.getElementById(\'msg\').textContent=\'Đã lưu '+k+' trên trình duyệt này\'">'+each(labels,(x,i)=>'<label>'+x+'<input type=number required '+(x.startsWith('Số ngày')?'min=1 max=31':x.startsWith('Lợi')?'':'min=0')+' value="'+values[i]+'"></label>')+'<button class=primary>Lưu thay đổi</button></form>'}
-function entry(){return upload()+'<p class=sub id=msg>Đơn vị VND · Lưu cục bộ trên trình duyệt.</p><div class=grid>'+box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+'　·　Kỳ TV '+period(date)+'</p>'+form(date,wages,data[date]||['','','']))+box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech'],data[week]||[''])+'<p class=sub>Chia đều cho 5 ngày từ thứ Hai đến thứ Sáu.</p>')+box('Thiết lập tháng',picker('month','month',month)+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định','Kế hoạch chi phí','Lợi nhuận kế hoạch'],data[month]||[21,'','','']))+box('Mua hàng và suất ăn · '+short(date),form('other'+date,['Mua hàng','Suất ăn'],data['other'+date]||['','']))+'</div>'}
+function entry(){return upload()+'<p class=sub id=msg>Đơn vị VND · Lưu cục bộ trên trình duyệt.</p><div class=grid>'+box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+'　·　Kỳ TV '+period(date)+'</p>'+paySummary(date))+box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech'],data[week]||[''])+'<p class=sub>Chia đều cho 5 ngày từ thứ Hai đến thứ Sáu.</p>')+box('Thiết lập tháng',picker('month','month',month)+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định','Kế hoạch chi phí','Lợi nhuận kế hoạch'],data[month]||[21,'','','']))+box('Mua hàng và suất ăn · '+short(date),form('other'+date,['Mua hàng','Suất ăn'],data['other'+date]||['','']))+'</div>'}
 let qa=today,lossDate=today,onlyIdle=false
 function stats(a,b){
 let out=models.map(()=>0),scrapped=out.slice(),bad=out.slice(),loss=out.slice(),capacity=0
@@ -248,7 +248,7 @@ let a=sum(active),p=sum(present),buckets=[[12,18,45,125,400],[10,25,70,95,0],[55
 let bars=(names,values,max)=>each(names,(s,i)=>'<div class=pairbar><div class=row><b>'+s+'</b><b>'+fmt(values[i])+'</b></div><div class=split><div style="background:#1b598f;width:'+100*values[i]/max+'%"></div></div></div>')
 return '<p class=sub>'+short(today)+' · Tỷ lệ đi làm = Working / Active</p><div class="cards staff">'+each([['Working hiện tại',fmt(p),'Người đang làm việc'],['Active hiện tại',fmt(a),'Nhân lực đang hoạt động'],['Tỷ lệ đi làm tổng',rate(100*p/a),fmt(a-p)+' người chưa đi làm']],r=>'<article><b>'+r[0]+'</b><strong>'+r[1]+'</strong><small>'+r[2]+'</small></article>')+'</div><div class=cards>'+each(staffNames,(s,i)=>'<article><b>'+s+'</b><strong>'+rate(100*present[i]/active[i])+'</strong><small>'+present[i]+' Working / '+active[i]+' Active</small><div class=split><div style="background:#5ebe81;width:'+100*present[i]/active[i]+'%"></div></div></article>')+'</div>'+shortage()+'<div class=grid>'+box('Cơ cấu nhân lực','<div class=legend><span>'+dot(0)+'Working</span><span>'+dot(1)+'Active</span> · Δ Active so với tháng trước</div>'+each(staffNames,(s,i)=>'<div class=pairbar><div class=row><b>'+s+'</b><small>'+['+12','−5','+20','+2'][i]+' người</small></div>'+each([present[i],active[i]],(v,j)=>'<div class=lane><div><div style="background:'+colors[j]+';width:'+v/6+'%"></div></div><b>'+v+'</b></div>')+'</div>'))+box('Thâm niên · Active','<select aria-label="Nhóm nhân lực" onchange="tenure=this.selectedIndex;draw()">'+each(['Tất cả nhóm',...staffNames],(n,i)=>'<option '+(i===tenure?'selected':'')+'>'+n+'</option>')+'</select>'+bars(['Dưới 7 ngày','7 ngày – dưới 1 tháng','1 – dưới 3 tháng','3 – dưới 12 tháng','Từ 1 năm'],counts,sum(counts)))+box('Chính thức mới vào',bars(['Hôm nay','Tuần này','Tháng này'],[2,6,30],30))+box('Thời vụ ngắn ngày',bars(['Hôm nay','Tuần này','Tháng này'],[7,35,140],140))+'</div>'}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-let historyST=[],draft=null,hrDate=today,actionDate=today,standardDate=first(today)
+let historyST=[],hrDate=today,actionDate=today,standardDate=first(today)
 function lookup(m,d){
 return historyST.filter(x=>x.m===m&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).at(-1)?.v??null}
 function commitST(rows,d){
@@ -271,30 +271,81 @@ let list=[...new Set([...realModels,...historyST.map(x=>x.m)])].sort()
 return '<p id=stmsg class=sub>Phút công/EA · Lưu lịch sử trên trình duyệt này. Chỉ nhập ST đã được phê duyệt.</p><div class=grid>'+box('Danh mục ST','<label>Ngày hiệu lực<input id=effective type=date value="'+standardDate+'" onchange="if(this.value){standardDate=this.value;refreshList()}"></label><label>Excel · Model / Standard ST<input id=stfile type=file accept=".xlsx"></label><button class=primary onclick="importST()">Nhập Excel</button><hr><form onsubmit="event.preventDefault();if(effective.value&&modelKey.value.trim())commitST([[modelKey.value.trim(),+minutes.value]],effective.value)"><label>Model · chọn hoặc thêm<input required id=modelKey list=items onchange="minutes.value=lookup(this.value,effective.value)??&quot;&quot;"></label><datalist id=items>'+each(list,m=>'<option value="'+esc(m)+'">')+'</datalist><label>ST (phút/EA)<input required type=number id=minutes min=.000001 step=any></label><button class=primary>Lưu phiên bản</button></form>')+box('ST theo ngày hiệu lực','<div id=standards style="max-height:460px;overflow:auto">'+stTable(list)+'</div>')+'</div>'+box('Lịch sử cập nhật',table('Thời điểm|Model|Hiệu lực|Trước|Sau',historyST.slice().reverse().map(x=>[new Date(x.at).toLocaleString('vi-VN'),esc(x.m),short(x.d),x.old??'—',x.v])))}
 function stTable(list){return table('Model|Phút/EA',list.map(m=>[esc(m),lookup(m,standardDate)??'—']))}
 function refreshList(){$('standards').innerHTML=stTable([...new Set([...realModels,...historyST.map(x=>x.m)])].sort())}
-function upload(){return box('Nhập lương & giờ công · Excel','<div class=row><label>Ngày làm việc<input type=date value="'+date+'" id=payday></label><label>File lương<input id=payfile onchange="draft=null;document.getElementById(&quot;result&quot;).textContent=&quot;&quot;" type=file accept=".xlsx"></label><label>Mật khẩu<input id=pw type=password autocomplete=off></label><button class=primary onclick="loadPay()">Đọc & kiểm tra</button></div><div id=result class=sub>File xử lý trong trình duyệt. Chỉ lưu tổng lương và giờ sau khi xác nhận.</div>')+'<br>'}
-async function loadPay(){
-let d=$('payday').value,out=$('result')
-out.textContent='Đang đọc…';draft=null
-try{
-let b=await book($('payfile'),$('pw').value),s=b.sheets().find(x=>x.cell('M1').value()==='Tổng giờ không OT'&&x.cell('R1').value()==='Tổng giờ OT'&&x.cell('U1').value()==='Tổng chi phí'&&x.cell('I1').value()==='Nhóm')
-if(!d||!s)throw Error()
-let match=s.name().match(/^(\d{1,2})[.\/-](\d{1,2})$/)
-if(match&&(+match[1]!==+d.slice(-2)||+match[2]!==+d.slice(5,7))){out.textContent='Ngày chọn khác ngày trên sheet '+s.name()+'. Kiểm tra lại ngày.';return}
+let payResult=''
+function paySummary(d){
+ if(!data[d])return '<p class=sub>Chưa nhập Excel ngày này.</p>'
+ const v=data[d],h=data['hours'+d]
+ return table('Khoản mục|Số tiền (VND)',[...wages.map((label,i)=>[label,fmt(v[i])]),['Tổng lương',fmt(sum(v))]])+(h?'<p>Giờ thường '+dec(h[0])+' · OT '+dec(h[1])+'</p>':'')
+}
+function upload(){
+ const days=Object.keys(data).filter(k=>k.startsWith(date.slice(0,7)+'-')&&k.length===10).sort()
+ return box('Nhập lương & giờ công · Excel','<p class=sub>Chọn ngày trong tháng cần nhập. Đặt tên tệp hoặc sheet theo ngày.tháng, ví dụ 01.12.xlsx. Nhập mật khẩu chung trước khi chọn tệp nếu có.</p><div class=row><label>Ngày làm việc<input id=payday type=date required value="'+date+'" onchange="if(this.value){date=this.value;payResult=\'\';draw()}"></label><label>Mật khẩu Excel<input id=pw type=password autocomplete=off></label><label>Chọn một hoặc nhiều tệp<input id=payfile type=file multiple accept=".xlsx" onchange="loadPay(this)"></label></div><div id=result aria-live=polite class=sub>'+payResult+'</div><details><summary>'+date.slice(0,7)+' · '+days.length+' ngày đã lưu</summary>'+table('Ngày|Tổng lương (VND)|Tổng MH',days.map(d=>[short(d),fmt(sum(data[d])),data['hours'+d]?dec(sum(data['hours'+d])):'—']))+'</details>')+'<br>'
+}
+function fileDay(name,base){
+ const m=name.match(/(?:^|[^0-9])(\d{1,2})[._-](\d{1,2})(?:[._-](\d{4}))?(?![0-9])/)
+ if(!m)return null
+ const d=(m[3]||base.slice(0,4))+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')
+ if(d.slice(0,7)!==base.slice(0,7)||!Number.isFinite(Date.parse(d))||day(d,0)!==d)throw Error('Ngày sai hoặc ngoài tháng đã chọn')
+ return d
+}
+async function loadPay(input){
+ const files=Array.from(input.files),base=date,pwd=$('pw').value,out=$('result')
+ if(!files.length)return
+ $('pw').value='';input.disabled=true;$('payday').disabled=true
+ const rows=[],batch=new Map()
+ for(const file of files){
+ if(!input.isConnected||!authorized)return
+ out.textContent='Đang đọc '+(rows.length+1)+' / '+files.length
+ const row=[esc(file.name),'—',''];rows.push(row)
+ try{
+ await excelReady()
+ const b=await XlsxPopulate.fromDataAsync(await file.arrayBuffer(),pwd?{password:pwd}:{})
+ const sheets=b.sheets().filter(x=>x.cell('M1').value()==='Tổng giờ không OT'&&x.cell('R1').value()==='Tổng giờ OT'&&x.cell('U1').value()==='Tổng chi phí'&&x.cell('I1').value()==='Nhóm')
+ if(sheets.length!==1)throw Error('Cần đúng một sheet lương có cột I/M/R/U')
+ const s=sheets[0],a=fileDay(file.name.slice(0,-5),base),z=fileDay(s.name(),base)
+ if(a&&z&&a!==z)throw Error('Ngày trong tên tệp và sheet khác nhau')
+ const d=a||z||(files.length===1?base:null)
+ if(!d)throw Error('Thiếu ngày trong tên tệp hoặc sheet')
+ row[1]=short(d)
+ const v=sheetTotals(s)
+ if(batch.has(d)){
+ batch.get(d).row[2]=row[2]='Trùng ngày trong đợt nhập · bỏ qua'
+ batch.get(d).skip=true
+ }else batch.set(d,{v,row})
+ }catch(e){row[2]=/^(Ngày |Cần đúng|Thiếu ngày|Kiểm tra mã)/.test(e.message)?esc(e.message):'Không đọc được · kiểm tra tệp và mật khẩu'}
+ }
+ if(!input.isConnected||!authorized)return
+ const next={...data},saved=[]
+ for(const [d,{v,row,skip}] of batch){
+ if(skip)continue
+ if(data[d]){
+ if(JSON.stringify([...data[d],...(data['hours'+d]||[])])===JSON.stringify(v)){row[2]='Đã có · giữ nguyên';continue}
+ if(!confirm('Thay lương và giờ công ngày '+short(d)+'? Tổng lương từ '+fmt(sum(data[d]))+' thành '+fmt(sum(v.slice(0,3)))+' VND.')){row[2]='Giữ dữ liệu cũ';continue}
+ }
+ next[d]=v.slice(0,3);next['hours'+d]=v.slice(3)
+ row[2]='Đã lưu · '+fmt(sum(next[d]))+' VND';saved.push(d)
+ }
+ if(saved.length){
+ try{saveLocal('cost',next)}catch{out.textContent='Chưa lưu được dữ liệu';input.disabled=false;$('payday').disabled=false;input.value='';return}
+ data=next;date=saved.sort().at(-1);resetOverview()
+ }
+ payResult='<b>Đã lưu '+saved.length+' / '+files.length+' tệp</b>'+table('Tệp|Ngày|Kết quả',rows)
+ draw()
+}
+function sheetTotals(s){
 let ids=new Set(),v=[0,0,0,0,0]
 s._rows.forEach((row,i)=>{
 if(!row||i<2)return
 let get=c=>row.cell(c).value(),id=get(2),g=String(get(9)||'').trim().toLowerCase()
 if(!id&&!g)return
-if(!id||!g||ids.has(String(id)))throw Error()
+if(!id||!g||ids.has(String(id)))throw Error('Kiểm tra mã nhân viên, nhóm và số liệu M/R/U')
 ids.add(String(id))
 let nums=[get(21),get(13),get(18)]
-if(!nums.every(x=>Number.isFinite(x)&&x>=0))throw Error()
+if(!nums.every(x=>Number.isFinite(x)&&x>=0))throw Error('Kiểm tra mã nhân viên, nhóm và số liệu M/R/U')
 v[g==='chính thức'?0:g==='sinh viên'?1:2]+=nums[0];v[3]+=nums[1];v[4]+=nums[2]})
-if(!ids.size)throw Error()
-draft={d,v}
-out.innerHTML='<b>'+short(d)+' · '+ids.size+' nhân viên · TV gồm tất cả nhóm còn lại</b>'+table('CT|SV|TV|Tổng VND|Thường (M)|OT (R)|Tổng MH',[[...v.slice(0,3).map(fmt),fmt(sum(v.slice(0,3))),dec(v[3]),dec(v[4]),dec(v[3]+v[4])]])+'<button class=primary onclick="savePay()">'+(data[d]?'Thay thế dữ liệu ngày':'Xác nhận lưu')+'</button>'
-}catch{out.textContent='Không đọc được file. Kiểm tra mật khẩu, cột I/M/R/U, mã trùng và công thức đã tính trong Excel.'}finally{if($('pw'))$('pw').value=''}}
-function savePay(){if(!draft||draft.d!==$('payday').value)return;let {d,v}=draft;data[d]=v.slice(0,3);data['hours'+d]=v.slice(3);saveLocal('cost',data);date=d;draft=null;draw();$('msg').textContent='Đã lưu tổng lương và giờ công '+short(d)}
+if(!ids.size)throw Error('Kiểm tra mã nhân viên, nhóm và số liệu M/R/U')
+return v
+}
 function labor(d){
 let qty=x=>x===today?progress(x,(Date.now()-3600000-Date.parse(today))/3600000,0,0):Math.round(calc(x,x).rev/14500)
 let n=qty(d),prev=qty(day(d,-1)),h=data['hours'+d]||[8200,Math.round(950+430*Math.sin(index(d)))],total=sum(h),std=sum(models.map((m,i)=>progress(d,d===today?(Date.now()-3600000-Date.parse(today))/3600000:24,i+1,0)*(lookup(m,d)??[3,6,3.5,6.2,3.1][i])))/60
@@ -445,7 +496,7 @@ window.lockDashboard=()=>{
  $('live').hidden=false
  $('live').shadowRoot.getElementById('filters').hidden=true
  $('crumb').textContent='Executive Dashboard'
- data={};historyST=[];draft=null;realModels=[];daysView=[];datesView=[];window.parts=window.sal=window.oldData=null;userKey='';resetOverview()
+ data={};historyST=[];payResult='';realModels=[];daysView=[];datesView=[];window.parts=window.sal=window.oldData=null;userKey='';resetOverview()
 }
 window.openDashboard=(id,read,loaded,show,target,growth)=>{
  if(!id)throw Error('account')
