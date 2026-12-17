@@ -26,7 +26,16 @@ async function main(){
  const {data:{session}}=await client.auth.getSession()
  if(id!==seq)return
  el('login').hidden=!!session;el('logout').hidden=!session;el('filters').hidden=!session
- if(!session){status.textContent='Dành cho tài khoản Google đã được phê duyệt';return}
+ if(!session){
+ el('login').disabled=true
+ status.textContent='Đang kiểm tra đăng nhập Google…'
+ const settings=await fetch(url+'/auth/v1/settings',{headers:{apikey:publishableKey},cache:'no-store',signal:AbortSignal.timeout(10000)})
+ if(!settings.ok)throw Error()
+ const enabled=(await settings.json()).external?.google===true
+ if(id!==seq)return
+ if(!enabled){status.textContent='Đang thiết lập đăng nhập Google. Dữ liệu nội bộ chưa được mở.';return}
+ el('login').disabled=false
+ status.textContent='Dành cho tài khoản Google đã được phê duyệt';return}
  const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(date.value),{headers:{apikey:publishableKey,Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.timeout(32000)})
  if(id!==seq)return
  if(!res.ok){status.textContent=res.status===403?'Tài khoản chưa được cấp quyền':res.status===401?'Phiên đăng nhập đã hết hạn':'Chưa đọc được báo cáo ERPNext';return}
