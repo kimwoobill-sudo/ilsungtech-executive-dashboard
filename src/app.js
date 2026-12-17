@@ -38,6 +38,8 @@ try{
  const saved=Number(localStorage.getItem(targetKey))
  if(validTarget(saved))stTarget=saved
 }catch{}
+window.defaultST=stTarget
+let syncGoal=()=>{}
 const qty=v=>v===0?'0':num(v)
 const rate=v=>v===0?'0%':pct(v)
 const signed=v=>(v>0?'+':'')+qty(v)
@@ -105,6 +107,11 @@ function render(data,old,read,valid){
  field.append('%')
  field.title='Lưu trên trình duyệt này · Nhập từ 0,1 đến 100%'
  const updateTarget=[]
+ syncGoal=()=>{
+ stTarget=window.monthST(d.slice(0,7));input.value=stTarget
+ for(const paint of updateTarget)paint()
+ }
+ stTarget=window.monthST(d.slice(0,7));input.value=stTarget
  const savedNote=add(st,'small','')
  input.onkeydown=e=>{if(e.key==='Enter')input.blur()}
  input.onchange=()=>{
@@ -113,7 +120,7 @@ function render(data,old,read,valid){
  input.value=stTarget;savedNote.textContent='Nhập từ 0,1 đến 100%, tối đa một số lẻ.';return
  }
  stTarget=n
- try{localStorage.setItem(targetKey,String(n));savedNote.textContent='Đã lưu trên trình duyệt này'}
+ try{window.saveMonthST(d.slice(0,7),n);savedNote.textContent='Đã lưu trên trình duyệt này'}
  catch{savedNote.textContent='Chỉ áp dụng trong phiên này'}
  for(const paint of updateTarget)paint()
  }
@@ -582,7 +589,7 @@ async function main(){
  let started=false
  activate=async section=>{
  host.dataset.view=section
- if(started){showPage(section);return}
+ if(started){syncGoal();showPage(section);return}
  started=true
  const old=await read(previous(d),true).catch(()=>null)
  if(!valid())return
