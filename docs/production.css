@@ -29,7 +29,6 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 #results>.cards article{padding:15px 18px;border-radius:15px}
 #results>.cards strong{margin:4px 0}
 #results>.cards small{display:block;min-height:1.25em}
-#results>.compareTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .compareTools select,.compareTools button{padding:6px 10px}
 .ticker{overflow:hidden;display:flex;flex:1 1 260px;min-width:0;border-radius:9px;padding:9px;background:#fff5f0;white-space:nowrap}
 .ticker .tickerItem{display:block;flex:none;min-width:100%;padding-right:3em;font-weight:700;color:#b63824;animation:slideLoss var(--speed) linear infinite}
@@ -51,3 +50,5 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 #st:not(.focus)>div:last-child{max-height:236px;overflow:auto}
 #st .pair{margin-top:7px}
 #st .track{height:6px}
+#results>.ticker{width:100%;min-width:0;box-sizing:border-box}
+#hour .compareTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 8px;padding-top:10px;border-top:1px solid #e5ebf4}

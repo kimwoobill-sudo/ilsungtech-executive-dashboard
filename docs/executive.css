@@ -56,3 +56,7 @@ aside{overflow-y:auto}
 .lineTicker:is(:hover,:focus) span{animation-play-state:paused}
 @keyframes lineFlow{to{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){.lineTicker span{animation:none}.lineTicker span+span{display:none}.lineTicker>div{overflow:auto}}
+.costChart>small{display:block;text-align:right;color:#607696}
+.costChart .row{flex-wrap:wrap}
+.costChart .row small{margin-left:auto;white-space:nowrap;font-size:13px}
+.costShare{display:inline-block;min-width:68px;margin-left:10px;padding:3px 7px;border-radius:7px;text-align:center;color:#103978;background:#eaf2ff;font-variant-numeric:tabular-nums}

@@ -1,5 +1,5 @@
 
-const $=id=>document.getElementById(id),names=['Tổng quan','Revenue Simulation','Sản xuất','Chất lượng','Pending Loss','Nhân lực','Quản trị','ST model','Factory Action Center'],colors=['#123778','#5cbc80','#699aca','#16804e'],paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20h18M6 16V9m6 7V3m6 13v-5','M3 21V4h4v9l7-5v5l7-5v13z','M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 11l3 3 5-5','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21q0-6 8-6t8 6M17 4q6 4 0 8M19 15l3 5','M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4'],icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',fmt=n=>Math.round(n).toLocaleString('vi-VN'),dec=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2}),sum=a=>a.reduce((s,v)=>s+v,0),each=(a,f)=>a.map(f).join(''),seq=n=>Array.from({length:n},(_,i)=>i),title=t=>'<h2>'+t+'</h2>',table=(h,r)=>'<div class=scroll><table><tr>'+each(h.split('|'),v=>'<th>'+v+'</th>')+'</tr>'+each(r,row=>'<tr>'+each(row,v=>'<td>'+v+'</td>')+'</tr>')+'</table></div>',box=(t,s)=>'<article>'+title(t)+s+'</article>',dot=i=>'<i style="background:'+colors[i]+'"></i>',models=['M01 Block 3','M02','M03 Block 3','M04','M05 Block 3'],groups=['Lương và Viettech','Chi phí cố định','Bảo hiểm','Suất ăn'],wages=['Lương CT','Lương SV','Lương TV'],tabs=['Lũy kế tháng','Forecast tháng','Kế hoạch','Hôm nay','Hôm qua','Tùy chọn']
+const $=id=>document.getElementById(id),names=['Tổng quan','Revenue Simulation','Sản xuất','Chất lượng','Pending Loss','Nhân lực','Quản trị','ST model','Factory Action Center'],colors=['#123778','#5cbc80','#699aca','#16804e'],paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20h18M6 16V9m6 7V3m6 13v-5','M3 21V4h4v9l7-5v5l7-5v13z','M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 11l3 3 5-5','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21q0-6 8-6t8 6M17 4q6 4 0 8M19 15l3 5','M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4'],icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',fmt=n=>Math.round(n).toLocaleString('vi-VN'),dec=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2}),sum=a=>a.reduce((s,v)=>s+v,0),each=(a,f)=>a.map(f).join(''),seq=n=>Array.from({length:n},(_,i)=>i),title=t=>'<h2>'+t+'</h2>',table=(h,r)=>'<div class=scroll><table><tr>'+each(h.split('|'),v=>'<th>'+v+'</th>')+'</tr>'+each(r,row=>'<tr>'+each(row,v=>'<td>'+v+'</td>')+'</tr>')+'</table></div>',box=(t,s)=>'<article>'+title(t)+s+'</article>',dot=i=>'<i style="background:'+colors[i]+'"></i>',models=['M01 Block 3','M02','M03 Block 3','M04','M05 Block 3'],groups=['Chi phí lương','Chi phí cố định','Suất ăn'],wages=['Lương CT','Lương SV','Lương TV'],tabs=['Lũy kế tháng','Forecast tháng','Kế hoạch','Hôm nay','Hôm qua','Tùy chọn']
 let page=0,mode=0,start,end,date,week,month,data={}
 const day=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10),period=d=>day(d,+d.slice(-2)>=26?7:0).slice(0,7),working=d=>![0,6].includes(new Date(d).getUTCDay()),wk=d=>{let t=day(d,4-(new Date(d).getUTCDay()||7)),y=t.slice(0,4);return y+'-W'+String(Math.ceil(((Date.parse(t)-Date.parse(y+'-01-01'))/86400000+1)/7)).padStart(2,'0')},config=m=>data[m]||[21,2630000000,17500000000,3700000000],pay=d=>data[d]||(working(d)?[165000000,8500000,79000000]:[0,0,0])
 function calc(a,b,pl=false){
@@ -29,10 +29,20 @@ const ago=(x,y)=>!y?x?'Mới':'—':(x>y?'▲ ':x<y?'▼ ':'')+dec(Math.abs(x/y-
 function partsOf(d){let w=[32,26,19,14,9].map((x,i)=>x*(1+.24*Math.sin(index(d)*(i+1)*.17)));return w.map(x=>x/sum(w))}
 function liveRev(d){return (mode!==1&&mode!==2&&d===today)?progress(d,(Date.now()-3600000-Date.parse(today))/3600000,0,0)*14500:calc(d,d).rev}
 function split(a,b,total){let list=models.map(()=>0);for(let d=a;d<=b;d=day(d,1)){let v=liveRev(d);partsOf(d).forEach((f,i)=>list[i]+=v*f)}return list.map(x=>x*total/(sum(list)||1))}
-function bars(labels,values,old,cost=false){
+// Insurance stays separate in the ledger and is included once in the payroll bar.
+function costGroups(raw){
+ return raw.length?[raw[0]+raw[2],raw[1],raw[3]]:[]
+}
+function costShare(amount,revenue){
+ return Number.isFinite(revenue)&&revenue>0?rate(100*amount/revenue):'—'
+}
+function costChart(raw,previous,revenue){
+ return '<div class="costChart"><small>VND · % doanh thu</small>'+bars(groups,costGroups(raw),costGroups(previous),true,revenue)+'</div>'
+}
+function bars(labels,values,old,cost=false,revenue=null){
 return each(seq(labels.length).sort((i,j)=>values[j]-values[i]),i=>{
 let x=values[i],y=old[i],max=Math.max(...values,...old,1)
-return '<button class="bar '+(cost?'click':'')+'" '+(cost?'onclick="detail('+i+')"':'disabled')+'><div class=row><b>'+labels[i]+(cost?' ›':'')+'</b><small>'+(labels!==models?'':fmt(x/14500)+' EA　')+money(x)+'</small></div><div class=tracks><div><div style="width:'+100*x/max+'%"></div><div style="width:'+100*(y??0)/max+'%"></div></div><b style="color:'+(!y||x===y?'#677993':(x>y)!==cost?'#16804e':'#c44848')+'">'+ (y==null?'':ago(x,y))+'</b></div><small class=previous>'+(y==null?'':'Kỳ trước '+money(y))+'</small></button>'})
+return '<button class="bar '+(cost?'click':'')+'" '+(cost?'onclick="detail('+i+')"':'disabled')+'><div class=row><b>'+labels[i]+(cost?' ›':'')+'</b><small>'+(labels!==models?'':fmt(x/14500)+' EA　')+money(x)+(cost?'<b class="costShare">'+costShare(x,revenue)+'</b>':'')+'</small></div><div class=tracks><div><div style="width:'+100*x/max+'%"></div><div style="width:'+100*(y??0)/max+'%"></div></div><b style="color:'+(!y||x===y?'#677993':(x>y)!==cost?'#16804e':'#c44848')+'">'+ (y==null?'':ago(x,y))+'</b></div><small class=previous>'+(y==null?'':'Kỳ trước '+money(y))+'</small></button>'})
 }
 function metrics(a,b){
 let r=calc(a,b),n=r.n,z=Math.sin(index(b)*.75+n),qty=(r.rev+(a<=today&&today<=b?liveRev(today)-calc(today,today).rev:0))/14500
@@ -173,16 +183,16 @@ let total=sum(c),p=v-total
 window.parts=c;window.sal=r.salary;window.oldData=old
 let comp='So với '+range(u,w),legend='<div class=legend><span>'+dot(0)+'Kỳ chọn</span><span>'+dot(1)+comp+'</span></div>'
 let actual=metrics(a,b),mtd=metrics(first(b),b)
-return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. </p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
+return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 3 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. </p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+costChart(c,old.cost,v)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
 function detail(i){
-if(!isSample()){
- const {a,b}=selected(),r=mode===1?snapshot.projected:costsFor(a,b)
- const rows=i===0?[...wages,'Viettech','Lương người nước ngoài'].map((k,j)=>[k,fmt(r.salary[j])]):[[groups[i],fmt(r.cost[i])]]
- $('pop').innerHTML=title(groups[i])+table('Khoản mục|VND',rows)+'<button onclick="pop.close()">Đóng</button>'
- $('pop').showModal();return
+ const {a,b}=selected()
+ const r=isSample()?{salary:window.sal,cost:window.parts}:mode===1?snapshot.projected:costsFor(a,b)
+ const amount=costGroups(r.cost)[i]
+ const rows=i===0?[...wages,'Viettech','Lương người nước ngoài','Bảo hiểm'].map((k,j)=>[k,fmt(j===5?r.cost[2]:r.salary[j])]):[[groups[i],fmt(amount)]]
+ if(i===0)rows.push(['<b>Tổng chi phí lương</b>',fmt(amount)])
+ $('pop').innerHTML=title(groups[i])+table('Khoản mục|VND',rows)+(i===0?'<p class=sub>CT, SV và TV đã gồm lương phát sinh phân bổ.</p>':'')+'<button onclick="pop.close()">Đóng</button>'
+ $('pop').showModal()
 }
-let labels=[[...wages,'Viettech','Lương người nước ngoài'],['Cố định'],['Bảo hiểm'],['Suất ăn']][i],get=(x,s)=>i===0?s.map(z=>z*x/(sum(s)||1)):[x]
-$('pop').innerHTML=title(groups[i])+bars(labels,get(parts[i],sal),get(oldData.cost[i],oldData.salary))+'<p><button onclick="pop.close()">Đóng</button></p>';$('pop').showModal()}
 const lines=['Line 01','Line 02','Line 03'],share=(d,m,l)=>(m?partsOf(d)[m-1]:1)*(l?[.45,.33,.22][l-1]+[.04,-.04,0][l-1]*Math.sin(index(d)):1)
 function progress(d,h,m,l){let weights=seq(24).map(i=>1+.46*Math.sin(i*1.5+index(d)+m+l)),full=calc(d,d).rev/14500*share(d,m,l);return Math.round(full*(sum(weights.slice(0,Math.floor(h)))+(weights[Math.floor(h)]||0)*(h%1))/sum(weights))}
 const timeAt=h=>new Date(3600000*(8+h)+1).toISOString().slice(11,16)
@@ -941,7 +951,7 @@ function forecastOverview(){
  if(status)return html+'<div class="grid ops">'+box('Sales Forecast',status)+'</div>'
  const info=fc.price==null?'Chưa đủ đơn giá GMES':('Đơn giá bình quân GMES từ '+short(a)+' đến '+short(today)+' · '+fmt(fc.price)+' VND/EA')
  const costsInfo=costs.missing?'<p>Chưa đủ dữ liệu · '+costs.gaps.map(esc).join(' · ')+'</p>':''
- html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo',costsInfo+(cost==null?'Chưa nhập chi phí':bars(groups,costs.cost,[],true)))+'</div>'
+ html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo',costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
  return html
 }
 function costsFor(a,b,bases=null){
@@ -998,8 +1008,8 @@ function laborRows(a,b){
 let liveKpi=true
 function liveAlerts(a,b,u,w,current,old,cur,prev){
  let labels=liveKpi?['Sản lượng (EA)','Doanh thu','Đơn giá bình quân']:groups
- const x=liveKpi?[cur?.qty,revenueFor(a,b,cur?.amount).total,cur?.qty?cur.amount/cur.qty:null]:current.total==null?[]:current.cost
- const y=liveKpi?[prev?.qty,revenueFor(u,w,prev?.amount).total,prev?.qty?prev.amount/prev.qty:null]:old.total==null||old.missing||current.missing?[]:old.cost
+ const x=liveKpi?[cur?.qty,revenueFor(a,b,cur?.amount).total,cur?.qty?cur.amount/cur.qty:null]:current.total==null?[]:costGroups(current.cost)
+ const y=liveKpi?[prev?.qty,revenueFor(u,w,prev?.amount).total,prev?.qty?prev.amount/prev.qty:null]:old.total==null||old.missing||current.missing?[]:costGroups(old.cost)
  const options=each(['Chi phí','Chỉ số vận hành'],(t,i)=>'<button class="'+(+liveKpi===i?'primary':'')+'" onclick="liveKpi=!!'+i+';draw()">'+t+'</button>')
  const pick='<select aria-label="Ngưỡng cảnh báo" onchange="threshold=+this.value;draw()">'+each([0,5,10,20],v=>'<option value="'+v+'" '+(threshold===v?'selected':'')+'>Trên '+v+'%</option>')+'</select>'
  let rows=labels.map((n,i)=>({n,v:x[i],p:y[i]})).filter(r=>Number.isFinite(r.v)&&Number.isFinite(r.p))
@@ -1031,7 +1041,7 @@ function liveOverview(){
  const current=costsFor(a,b),past=costsFor(u,w)
  const adj=revenueFor(a,b,cur?.amount),v=adj.total,c=current.total,p=c!=null&&v!=null&&!cur.missing?v-c:null
  const amounts=[v,c,p,p!=null&&v?p/v*100:null]
- const notes=[!ready?'Đang đọc NextERP…':cur?cur.missing?fmt(cur.missing)+' EA thiếu giá':adj.html?'Sau điều chỉnh':'Theo sản lượng · GMES':'Chưa đọc được GMES',c==null?'Chưa có chi phí đã lưu':current.missing?'Tạm tính · Đã ghi nhận':'Tổng 4 nhóm',p==null?'Chờ đủ dữ liệu':current.missing?'Tạm tính':'Sau chi phí',p!=null&&current.missing?'Tạm tính':'Trên doanh thu']
+ const notes=[!ready?'Đang đọc NextERP…':cur?cur.missing?fmt(cur.missing)+' EA thiếu giá':adj.html?'Sau điều chỉnh':'Theo sản lượng · GMES':'Chưa đọc được GMES',c==null?'Chưa có chi phí đã lưu':current.missing?'Tạm tính · Đã ghi nhận':'Tổng 3 nhóm',p==null?'Chờ đủ dữ liệu':current.missing?'Tạm tính':'Sau chi phí',p!=null&&current.missing?'Tạm tính':'Trên doanh thu']
  let html=periodTabs()+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p>'
  html+='<div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(amounts[i]==null?'—':i===3?rate(amounts[i]):money(amounts[i]))+'</strong><small>'+notes[i]+'</small></article>')+'</div>'
  html+=lineTicker(b)
@@ -1042,7 +1052,7 @@ function liveOverview(){
  const labels=[...new Set([...(cur?.amounts.keys()||[]),...(old?.amounts.keys()||[])])]
  const legend='<div class=legend><span>'+dot(0)+'Kỳ chọn</span>'+(old?'<span>'+dot(1)+'So với '+range(u,w)+'</span>':'')+'</div>'
  const revenue=cur&&labels.length?bars(labels.map(esc),labels.map(m=>cur.amounts.get(m)||0),labels.map(m=>old?.amounts.get(m)||0)):'Chưa có doanh thu theo model.'
- const cost=c!=null?bars(groups,current.cost,past.total==null||past.missing||current.missing?[]:past.cost,true):'Chưa nhập đủ các nhóm chi phí.'
+ const cost=c!=null?costChart(current.cost,past.total==null||past.missing||current.missing?[]:past.cost,cur?.missing?null:v):'Chưa nhập đủ các nhóm chi phí.'
  html+='<div class=grid>'+box('Doanh thu theo model',legend+revenue)+box('Cơ cấu chi phí',c==null||past.total==null||past.missing||current.missing?cost:legend+cost)+'</div>'
  return html+liveDaily(cur,adj)
 }

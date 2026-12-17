@@ -317,15 +317,16 @@ function render(data,old,read,valid){
  }
  loadWeek()
  }
- const controls=add(out,'div','','tools compareTools')
- out.insertBefore(controls,m)
+ const controls=add(m,'div','','tools compareTools')
+ m.insertBefore(controls,detail)
  const pick=add(controls,'select','')
  pick.ariaLabel='Mốc so sánh model và line'
  for(const h of labels.filter(i=>B.has(i)))pick.add(new Option('Lũy kế đến '+h,h))
  pick.value=slot||''
  const compare=add(controls,'button','Đối chiếu lại')
  compare.disabled=pick.disabled=!slot||data.version!==2
- const ticker=add(controls,'div','','ticker')
+ const ticker=add(out,'div','','ticker')
+ out.insertBefore(ticker,m)
  ticker.tabIndex=0
  const summary=add(ticker,'small',!slot?'Không có mốc giờ chung':data.version!==2?'Cần cập nhật API để lọc theo giờ':'Chọn mốc để đối chiếu hai ngày')
  const grid=add(out,'div','','panels'),panels=[]
