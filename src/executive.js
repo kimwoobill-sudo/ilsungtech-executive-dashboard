@@ -108,7 +108,7 @@ let total=sum(c),p=v-total
 window.parts=c;window.sal=r.salary;window.oldData=old
 let comp='So với '+range(u,w),legend='<div class=legend><span>'+dot(0)+'Kỳ chọn</span><span>'+dot(1)+comp+'</span></div>'
 let actual=metrics(a,b),mtd=metrics(first(b),b)
-return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. Lương/EA chỉ gồm CT, SV và TV.</p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
+return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 4 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. </p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+bars(groups,c,old.cost,true)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
 function detail(i){
 if(!isSample()){
  const {a,b}=selected(),r=mode===1?snapshot.projected:costsFor(a,b)
@@ -535,7 +535,7 @@ return v
 function labor(d){
 let qty=x=>x===today?progress(x,(Date.now()-3600000-Date.parse(today))/3600000,0,0):Math.round(calc(x,x).rev/14500)
 let n=qty(d),prev=qty(day(d,-1)),h=data['hours'+d]||[8200,Math.round(950+430*Math.sin(index(d)))],total=sum(h),std=sum(models.map((m,i)=>progress(d,d===today?(Date.now()-3600000-Date.parse(today))/3600000:24,i+1,0)*(lookup(m,d)??[3,6,3.5,6.2,3.1][i])))/60
-return {d,n,h,total,std,mh:total?100*std/total:null,ot:total?100*h[1]/total:null,growth:prev?100*(n-prev)/prev:null,w:n?sum(paid(d,pay(d)))/n:null,price:n?(d===today?14500:calc(d,d).rev/n):null}}
+return {d,n,h,total,std,mh:total?100*std/total:null,ot:total?100*h[1]/total:null,growth:prev?100*(n-prev)/prev:null,w:n?(sum(calc(d,d).salary)+calc(d,d).cost[2])/n:null,price:n?(d===today?14500:calc(d,d).rev/n):null}}
 function mhCharts(a,b,actualRows){
 let list=actualRows||seq(index(b)-index(a)+1).map(i=>day(a,i)).filter(d=>working(d)||data['hours'+d]).map(labor)
 if(!list.length&&!actualRows)return box('Hiệu suất MH','Chưa có ngày làm việc')
@@ -551,7 +551,7 @@ return '<g text-anchor="middle" font-size="11"><title>'+short(r.d)+' · '+(r.std
 let v=r[k],x=cx+(j-(keys.length-1)/2)*40,y=zero-(v||0)*height
 return '<rect rx="3" fill="'+colors[j]+'" x="'+(x-13)+'" y="'+Math.min(y,zero)+'" width="26" height="'+Math.abs(y-zero)+'"/><text x="'+x+'" y="'+(v<0?y+13:y-6)+'" fill="#14365b">'+(v==null?'—':percent?dec(Math.round(v*10)/10)+'%':fmt(v))+'</text>'})+'<text x="'+cx+'" y="210">'+short(r.d).slice(0,5)+'</text></g>'})+'</svg></div>')}
 let lastRow=list.at(-1),m=sum(list.map(r=>r.total)),t=list.every(r=>r.std!=null&&r.total!=null)?sum(list.map(r=>r.std)):null
-return panel('Hiệu suất MH · '+(m&&t!=null?rate(100*t/m):'—'),['mh'],['Σ (EA × ST phút) ÷ 60 ÷ tổng MH','Giờ nhập Excel: '+list.filter(r=>data['hours'+r.d]).length+'/'+list.length+' ngày'])+'</div><div class="grid labor">'+panel('Lương và giá bán · VND/EA',['w','price'],['Lương CT + SV + TV','Giá bán bình quân'],false)+panel('OT và tăng trưởng sản lượng',['ot','growth'],['OT / (M + R)',actualRows?'Sản lượng cùng giờ ngày trước':'Sản lượng so với hôm trước'])}
+return panel('Hiệu suất MH · '+(m&&t!=null?rate(100*t/m):'—'),['mh'],['Σ (EA × ST phút) ÷ 60 ÷ tổng MH','Giờ nhập Excel: '+list.filter(r=>data['hours'+r.d]).length+'/'+list.length+' ngày'])+'</div><div class="grid labor">'+panel('Chi phí lương và giá bán · VND/EA',['w','price'],['Chi phí lương','Giá bán bình quân'],false)+panel('Tỷ lệ OT vs Tăng trưởng sản lượng',['ot','growth'],['OT / (M + R)','Tăng trưởng sản lượng'])}
 const warn='<span class=blink title="Chênh lệch lớn so với hôm trước">⚠</span> '
 function departments(d){
 let goal=[760,180,110,85,65],gap=[15,6,4,3,2],z=Math.round(5*Math.sin(index(d)))
@@ -706,7 +706,7 @@ function drawSection(){
  const sim=isSample()
  $('source').classList.toggle('simulation',sim)
  $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'NextERP · Chi phí nhập tay':'NextERP'
- const toggle=[0,2,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
+ const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
  $('app').innerHTML=head+(liveArea?'':[overview,report,production,quality,pending,people,entry,master,actions][page]())
  if(liveArea)showProduction(page===2?'production':'action')
@@ -892,6 +892,12 @@ function costsFor(a,b,bases=null){
  cost[0]=sum(salary)
  return {cost,salary,gaps:[...gaps],missing:gaps.size,total:recorded?sum(cost):null}
 }
+function unitLabor(d,n){
+ if(!n||!data[d])return null
+ const {cost,gaps}=costsFor(d,d)
+ if(gaps.some(x=>/^(Viettech|Lương|Bảo hiểm)/.test(x)))return null
+ return (cost[0]+cost[2])/n
+}
 function laborRows(a,b){
  const list=[]
  for(const d of dates(a,b)){
@@ -901,7 +907,7 @@ function laborRows(a,b){
  const std=rows.length&&rows.every(r=>lookup(r.model,d)!=null)?sum(rows.map(r=>r.output*lookup(r.model,d)))/60:null
  const amount=snapshot.cur?.daily.find(x=>x.date===d)?.amount
  const prev=snapshot.days.get(day(d,-1))
- list.push({d,h,n,total,std,mh:total&&std!=null?100*std/total:null,ot:total?100*h[1]/total:null,growth:sameHourGrowth(report,prev),w:n&&data[d]?sum(paid(d,data[d]))/n:null,price:n&&amount!=null&&!snapshot.cur.missing?amount/n:null})
+ list.push({d,h,n,total,std,mh:total&&std!=null?100*std/total:null,ot:total?100*h[1]/total:null,growth:sameHourGrowth(report,prev),w:unitLabor(d,n),price:n&&amount!=null&&!snapshot.cur.missing?amount/n:null})
  }
  return list
 }

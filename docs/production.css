@@ -23,3 +23,31 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 #month .heading{margin:8px 0}
 .cards article{overflow-wrap:anywhere}
 @media(max-width:480px){.stSettings,.stSettings label{font-size:12px;gap:3px}.cards b{font-size:13px}.cards strong{font-size:22px}.stSettings input{width:58px}}
+
+#links .stSettings{margin:0;display:flex}
+#links .stSettings select{height:100%;background:#eff6ff;color:#123778;font-weight:600}
+#results>.cards article{padding:15px 18px;border-radius:15px}
+#results>.cards strong{margin:4px 0}
+#results>.cards small{display:block;min-height:1.25em}
+#results>.compareTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.compareTools select,.compareTools button{padding:6px 10px}
+.ticker{overflow:hidden;display:flex;flex:1 1 260px;min-width:0;border-radius:9px;padding:9px;background:#fff5f0;white-space:nowrap}
+.ticker .tickerItem{display:block;flex:none;min-width:100%;padding-right:3em;font-weight:700;color:#b63824;animation:slideLoss var(--speed) linear infinite}
+.ticker:is(:hover,:focus) .tickerItem{animation-play-state:paused}
+@keyframes slideLoss{to{transform:translateX(-100%)}}
+.pair .warn{display:inline-block;margin-left:5px;color:#e64320;animation:lossPulse 1.7s ease-in-out infinite}
+@keyframes lossPulse{50%{transform:scale(1.17);opacity:.5;text-shadow:0 0 8px #fa8245}}
+.weekstrip>button{padding:9px 6px;background:#f4f7fc;text-align:center}
+.weekstrip>button.chosen{background:#dff7ee;border-color:#45b592}
+#month:not(.focus) .plot{width:100%;max-height:195px}
+#month .heading{flex-wrap:wrap}
+#month select{padding:5px 8px}
+#month .scroll{margin-bottom:5px}
+#st:not(.focus){padding:12px 18px}
+@media(prefers-reduced-motion:reduce){.ticker .tickerItem,.pair .warn{animation:none}.ticker{overflow:auto}.ticker [aria-hidden]{display:none}}
+.compactPlots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+.compactPlots>div{min-width:0}
+.compactPlots .heading{min-height:32px}
+#st:not(.focus)>div:last-child{max-height:236px;overflow:auto}
+#st .pair{margin-top:7px}
+#st .track{height:6px}
