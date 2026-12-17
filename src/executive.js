@@ -788,7 +788,8 @@ function drawSection(){
  $('live').hidden=!liveArea
  const sim=isSample()
  $('source').classList.toggle('simulation',sim)
- $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'NextERP · Chi phí nhập tay':'NextERP'
+ $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'':'NextERP'
+ $('source').style.display=$('source').textContent?'':'none'
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
  $('app').innerHTML=head+(liveArea?'':[overview,report,production,quality,pending,people,adminPage,adminPage,actions][page]())
