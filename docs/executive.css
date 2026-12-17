@@ -68,3 +68,4 @@ aside{overflow-y:auto}
 .workCalendar input:checked+span{background:#103873;color:white}
 .workCalendar input:focus-visible+span{outline:3px solid #1eb479}
 .workCalendar output{font-size:13px;color:#087750}
+.opTools,.opImport{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:16px 0}.opTools a{color:#1356a4;font-size:14px}.opTools button{margin-left:auto}.opImport textarea,#opPreview{width:100%;min-width:0;overflow:auto}.opImport textarea{padding:14px;border:1px solid #cbd9ea;border-radius:12px;font:15px/1.6 monospace;tab-size:12}.opImport input{width:auto;max-width:100%}.opBars{display:grid;gap:14px;max-height:410px;overflow:auto}.opBars .row{justify-content:space-between}.opBars .split{height:8px;background:#edf3fa;border-radius:8px;overflow:hidden;margin-top:7px}.opGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}@media(max-width:800px){.opGrid{grid-template-columns:1fr}}

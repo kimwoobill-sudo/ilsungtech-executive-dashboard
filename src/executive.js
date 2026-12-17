@@ -50,10 +50,10 @@ return [rate(stats(a,b).st),rate(stats(a,b).oq),rate(stats(a,b).lr),dec(b===toda
 let admin=false,adminTab=0,lineDate=''
 function adminPage(){
  if(!admin)return ''
- const tabs=['Chi phí','Kế hoạch & doanh thu','ST model','OQC & Loss']
+ const tabs=['Chi phí','Kế hoạch & doanh thu','ST model','Tỷ lệ theo line','OQC','Pending Loss','Nhân lực']
  const m=month||today.slice(0,7)
  return '<div id=tabs>'+each(tabs,(label,i)=>'<button class="'+(i===adminTab?'primary':'')+'" onclick="adminTab='+i+';draw()">'+label+'</button>')+'</div>'+
- [entry,()=>picker('month','month',m)+setupPanel(m),master,lineEditor][adminTab]()
+ [entry,()=>picker('month','month',m)+setupPanel(m),master,lineEditor,...[0,1,2].map(i=>()=>operations.editor(i))][adminTab]()
 }
 const qualityKey=d=>'quality:'+d+':'
 function qualityEntries(d){
@@ -74,12 +74,13 @@ function storeLine(form){
  const f=form.elements,d=lineDate||today,name=f.productionLine.value.trim().replace(/\s+/g,' ')
  const vals=[f.oqc,f.loss].map(x=>x.value===''?-1:x.valueAsNumber)
  const line=qualityEntries(d).find(([n])=>n.toLowerCase()===name.toLowerCase())?.[0]||name
+ if(operations.ratios(d).some(r=>r[3]!=null&&r[0].toLowerCase()===line.toLowerCase())){form.querySelector("output").textContent=" Line đã nhập số lượng. Vui lòng sửa trong mục OQC.";return}
  if(!line||vals.every(x=>x<0)){form.querySelector('output').textContent=' Nhập line và ít nhất một tỷ lệ.';return}
  putPlan(qualityKey(d)+line,vals);draw()
 }
 function lineTicker(d){
  const goals=monthlyGoals(d.slice(0,7)),notes=[...(snapshot.lineAlerts||[])]
- for(const [line,oqc,loss] of qualityEntries(d)){
+ for(const [line,oqc,loss] of operations.ratios(d)){
  if(oqc>goals[1])notes.push(line+' · OQC '+rate(oqc))
  if(loss>goals[2])notes.push(line+' · Loss '+rate(loss))
  }
@@ -811,7 +812,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pop').open)leav
 // The approved layout is shared by the live dashboard and the explicitly marked simulator.
 let authorized=false, sample=false, realModels=[], userKey='', api, showProduction, sameHourGrowth, targetST=()=>65
 const routes=['overview','simulation','top','quality','pending','people','costs','standards','action']
-const isSample=()=>[3,4,5].includes(page)||([0,2,8].includes(page)&&sample)
+const isSample=()=>([0,2,8].includes(page)&&sample)
 function readLocal(key,fallback){
  try{
  const value=JSON.parse(localStorage.getItem(userKey+key))
@@ -891,11 +892,11 @@ function drawSection(){
  $('live').hidden=!liveArea
  const sim=isSample()
  $('source').classList.toggle('simulation',sim)
- $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'':page===1&&simMode==='forecast'?'Forecast':'NextERP'
+ $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[3,4,5].includes(page)?'Dữ liệu nhập trên trình duyệt':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'':page===1&&simMode==='forecast'?'Forecast':'NextERP'
  $('source').style.display=$('source').textContent?'':'none'
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
- $('app').innerHTML=head+(liveArea?'':[overview,report,production,quality,pending,people,adminPage,adminPage,actions][page]())
+ $('app').innerHTML=head+(liveArea?'':[overview,report,production,...[0,1,2].map(i=>()=>operations.view(i)),adminPage,adminPage,actions][page]())
  if(liveArea)showProduction(page===2?'production':'action')
 }
 
@@ -1154,8 +1155,8 @@ function liveOverview(){
  html+=lineTicker(b)
  if(ready&&!cur)html+='<div class=liveNote>Chưa có báo cáo doanh thu. Kiểm tra hàm production và quyền GMES.</div>'
  html+='<div class="grid labor">'+liveAlerts(a,b,u,w,current,past,cur,old)+mhCharts(a,b,laborRows(a,b))+'</div>'
- const metrics=(k,n)=>[rate(k?.eff_st),'—','—','—','—','—',n==null?'—':fmt(n)]
- html+=gauges(a,b,metrics(actual,actual?.output??cur?.qty),metrics(acc,acc?.output))
+ const metrics=(k,n,from)=>[rate(k?.eff_st),...operations.overview(from,b),n==null?'—':fmt(n)]
+ html+=gauges(a,b,metrics(actual,actual?.output??cur?.qty,a),metrics(acc,acc?.output,first(b)))
  const labels=[...new Set([...(cur?.amounts.keys()||[]),...(old?.amounts.keys()||[])])]
  const legend='<div class=legend><span>'+dot(0)+'Kỳ chọn</span>'+(old?'<span>'+dot(1)+'So với '+range(u,w)+'</span>':'')+'</div>'
  const revenue=cur&&labels.length?bars(labels.map(esc),labels.map(m=>cur.amounts.get(m)||0),labels.map(m=>old?.amounts.get(m)||0)):'Chưa có doanh thu theo model.'
