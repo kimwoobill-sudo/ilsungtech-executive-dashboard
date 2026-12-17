@@ -1,6 +1,9 @@
 import {rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget,groupOutput} from './production.mjs'
 import {createClient} from '@supabase/supabase-js'
-const el=x=>document.getElementById(x),status=el('status'),out=el('results'),date=el('date')
+const host=document.getElementById('live')
+const root=host.attachShadow({mode:'open'})
+root.append(document.getElementById('production').content.cloneNode(true))
+const el=x=>root.getElementById(x)||document.getElementById(x),status=el('status'),out=el('results'),date=el('date')
 const iso=t=>new Date(t).toISOString().slice(0,10)
 const today=()=>iso(Date.now()+7*3600000)
 const previous=d=>iso(Date.parse(d)-86400000)
@@ -15,8 +18,8 @@ const pct=v=>v?num(v)+'%':'–'
 const diff=(a,b)=>b>0&&a!=null?(a/b-1)*100:null
 const change=v=>v==null?'Chưa có cơ sở so sánh':Math.abs(v)<.05?'Không đổi':(v>0?'▲ ':'▼ ')+pct(Math.abs(v))
 function add(root,tag,text,css=''){let n=document.createElement(tag);n.className=css;n.textContent=text;root.append(n);return n}
-el('collapse').onclick=()=>document.body.classList.toggle('compact')
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.focus')?.classList.remove('focus')})
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')root.querySelector('.focus')?.classList.remove('focus')})
 function panel(root,title,id){
  const box=add(root,'article',''),head=add(box,'div','','heading')
  box.id=id;add(head,'h2',title)
@@ -73,18 +76,13 @@ function bars(box,a,b,field,compare,aligned=false,unit="EA"){
  if(!names.length)add(box,'small','Chưa có dữ liệu')
 }
 let showPage=()=>{}
-function navigate(){
- const hash=location.hash
- const tab=hash==='#overview'?'overview':hash==='#action'?'action':'production'
- document.body.dataset.view=tab
- document.querySelector('h1').textContent={overview:'Tổng quan điều hành',action:'Factory Action Center',production:'Tiến độ sản xuất'}[tab]
- document.querySelector('header small').textContent='IL-SUNG TECH  /  EXECUTIVE DASHBOARD'
- for(const a of document.querySelectorAll('nav>a'))a.classList.toggle('active',a.hash===(tab==='production'?'#top':hash))
- showPage(tab)
- if(tab!=='production')window.scrollTo(0,0)
+
+let activate=()=>{}
+const retry=add(status.parentNode,'button','Thử lại')
+retry.hidden=true
+for(const [id,label] of [['hour','Theo giờ'],['models','Theo model'],['lines','Theo line'],['mix','Nhóm model'],['month','Lũy kế tháng'],['st','ST Final']]){
+ add(el('links'),'button',label).onclick=()=>el(id)?.scrollIntoView({behavior:'smooth'})
 }
-window.addEventListener('hashchange',navigate)
-navigate()
 function render(data,old,read,valid){
  const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=previous(d)
  status.textContent='NextERP · '+vn(d)+(k?' · Cập nhật '+String(k.last_update).split('.')[0]:' · Chưa có dữ liệu')
@@ -411,7 +409,7 @@ function render(data,old,read,valid){
  }
  if(!compare.disabled)sync()
  else unpaired(summary.textContent)
- showPage(document.body.dataset.view)
+ showPage(host.dataset.view)
  const mix=panel(grid,'Cơ cấu sản lượng · EA','mix')
  async function drawMix(){
  const pending=add(mix,'small','Đang đọc nhóm model…')
@@ -538,17 +536,19 @@ async function main(){
  let seq=0,cache=new Map(),controller,followDay=true
  async function load(){
  let id=++seq
+ retry.hidden=true
  controller?.abort()
  controller=new AbortController()
  const signal=controller.signal
  date.max=today()
- showPage=()=>{};el('links').hidden=true
+ activate=showPage=()=>{};el('links').hidden=true
  out.replaceChildren();status.textContent='Đang đọc ERPNext…'
  try{
  const {data:{session}}=await client.auth.getSession()
  if(id!==seq)return
- el('login').hidden=!!session;el('logout').hidden=!session;el('filters').hidden=!session
+ el('login').hidden=!!session;el('logout').hidden=!session;el('filters').hidden=!session||document.body.classList.contains("locked")
  if(!session){
+ window.lockDashboard()
  el('login').disabled=true
  status.textContent='Đang kiểm tra đăng nhập Google…'
  const settings=await fetch(url+'/auth/v1/settings',{headers:{apikey:publishableKey},cache:'no-store',signal:AbortSignal.timeout(10000)})
@@ -565,7 +565,7 @@ async function main(){
  async function read(day,force=false,filter=null){
  const cached=cache.get(day)
  if(!force&&cached&&Date.now()-cached.time<600000)return cached.value
- const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+session.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
+ const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+(await client.auth.getSession()).data.session?.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
  if(!res.ok)throw Object.assign(Error(),{status:res.status})
  const value=await res.json()
  if(filter?.report==='revenue'){if(value.date!==day||!value.revenue)throw Error();return value}
@@ -579,13 +579,27 @@ async function main(){
  }
  const data=await read(d,true)
  if(!valid())return
+ let started=false
+ activate=async section=>{
+ host.dataset.view=section
+ if(started){showPage(section);return}
+ started=true
  const old=await read(previous(d),true).catch(()=>null)
  if(!valid())return
  el('links').hidden=false
  render(data,old,read,valid)
- }catch(e){if(id===seq){out.replaceChildren();cache.clear();status.textContent=({401:'Phiên đăng nhập đã hết hạn',403:'Tài khoản chưa được cấp quyền',404:'Đã đăng nhập · API sản xuất chưa sẵn sàng',502:'NextERP chưa trả về báo cáo hợp lệ. Kiểm tra quyền đọc và khóa ERP.',503:'Chưa cấu hình đủ khóa ERP'})[e.status]||'Không tải được báo cáo. Vui lòng thử lại.'}}
+ }
+ el("filters").hidden=false
+ status.textContent='NextERP · '+vn(d)
+ window.openDashboard(session.user.id,read,data,section=>activate(section),()=>stTarget,(a,b)=>{
+ const current=cum(a.hours),prior=cum(b?.hours||[])
+ const h=[...current.keys()].filter(h=>prior.has(h)).at(-1)
+ return h?diff(current.get(h),prior.get(h)):null
+ })
+ }catch(e){if(id===seq){out.replaceChildren();cache.clear();window.lockDashboard();retry.hidden=false;status.textContent=({401:'Phiên đăng nhập đã hết hạn',403:'Tài khoản chưa được cấp quyền',404:'Đã đăng nhập · API sản xuất chưa sẵn sàng',502:'NextERP chưa trả về báo cáo hợp lệ. Kiểm tra quyền đọc và khóa ERP.',503:'Chưa cấu hình đủ khóa ERP'})[e.status]||'Không tải được báo cáo. Vui lòng thử lại.'}}
 
  }
+ retry.onclick=load
  el('login').onclick=async()=>{
  el('login').disabled=true
  status.textContent='Đang chuyển sang Google…'
@@ -596,14 +610,14 @@ async function main(){
  }catch{el('login').disabled=false;status.textContent='Không mở được Google. Hãy kiểm tra quyền lưu dữ liệu của trình duyệt.'}
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
- el('logout').onclick=async()=>{seq++;controller?.abort();cache.clear();out.replaceChildren();await client.auth.signOut({scope:'local'});location.reload()}
+ el('logout').onclick=async()=>{window.lockDashboard();seq++;controller?.abort();cache.clear();out.replaceChildren();await client.auth.signOut({scope:'local'});location.reload()}
  el('today').onclick=()=>{followDay=true;date.value=productionDay();load()}
  date.onchange=()=>{followDay=date.value===productionDay();load()}
  el('refresh').onclick=()=>{cache.clear();load()}
  await load()
  setInterval(()=>{
  date.max=today()
- if(document.hidden||document.activeElement.closest('.stSettings,#date')||document.fullscreenElement||document.querySelector('.focus,details[open],#st button:disabled'))return
+ if(document.hidden||host.hidden||root.activeElement?.closest('.stSettings,#date')||document.fullscreenElement||root.querySelector('.focus,details[open],#st button:disabled'))return
  if(followDay)date.value=productionDay()
  if([today(),productionDay()].includes(date.value))load()
  },300000)

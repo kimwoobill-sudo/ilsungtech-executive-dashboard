@@ -1,6 +1,21 @@
 # IL-SUNG TECH · Executive Dashboard
 
-Bản tích hợp báo cáo sản xuất theo ngày. Chưa bao gồm các màn mô phỏng khác.
+Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST nhập trên máy lưu riêng theo tài khoản trong trình duyệt. Các khoản chi phí cố định và Viettech phân bổ theo ngày trong tuần từ thứ Hai đến thứ Sáu. Lợi nhuận thực chỉ dùng chi phí đã nhập và doanh thu có đủ giá.
+
+Các màn có nhãn Mô phỏng sử dụng dữ liệu minh họa. Không đưa dữ liệu nhân viên, file Excel nội bộ hoặc khóa riêng vào mã nguồn. Không dùng thiết bị chung để nhập thông tin lương. Đăng xuất không xóa dữ liệu nhập trên máy.
+
+## Cập nhật giao diện
+
+Giữ tên hàm toàn cục của executive.js để các nút trong mẫu giao diện hoạt động. Chạy từ thư mục gốc khi đã cài esbuild và @supabase/supabase-js.
+
+```sh
+esbuild src/executive.js --minify-whitespace --outfile=docs/executive.js
+esbuild src/app.js --bundle --minify --outfile=docs/app.js
+node --test tests/*.mjs
+```
+
+Kiểm tra đăng nhập, chín mục điều hướng, sáu bộ lọc thời gian, chế độ mô phỏng, nhập Excel, trình chiếu và đăng xuất trước khi xuất bản.
+
 GitHub Pages dùng main, thư mục /docs. Chỉ đưa mã giao diện và cấu hình công khai vào docs.
 
 ## Supabase
