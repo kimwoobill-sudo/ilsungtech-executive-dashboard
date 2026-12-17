@@ -39,3 +39,14 @@ aside{overflow-y:auto}
 #tabs{display:flex;gap:5px;flex-wrap:wrap}
 #tabs button{margin:0}
 @media(max-width:850px){header{min-height:0}#app h1{margin:15px 0 8px}#switches{margin-bottom:14px}header button{font-size:12px;padding:8px}.cards article{min-width:0}#app .cards strong{white-space:normal;overflow-wrap:anywhere}#app .cards b{font-size:13px}}
+#register .amounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin-top:14px}
+#register .amounts div{background:#eef4fc;border-radius:10px;padding:14px;color:#405976}
+#register .amounts div:first-child{background:#092e67;color:white}
+#register .amounts b{display:block;margin-top:8px;font-size:19px}
+#register .scroll{max-height:340px;overflow:auto}
+#register table{width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+#register th{position:sticky;top:0;z-index:2;background:#123665;color:white}
+#register td:first-child{position:sticky;left:0;background:#eef4fc}
+#register td button{padding:4px 10px}
+#register h2{margin:0}#register h3{margin:20px 0 8px}
+#register .row button,#register select{padding:8px;margin:3px 0}
