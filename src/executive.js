@@ -1,14 +1,15 @@
 
-const $=id=>document.getElementById(id),names=['Tổng quan','Revenue Simulation','Sản xuất','Chất lượng','Pending Loss','Nhân lực','Nhập chi phí','ST model','Factory Action Center'],colors=['#123778','#5cbc80','#699aca','#16804e'],paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20h18M6 16V9m6 7V3m6 13v-5','M3 21V4h4v9l7-5v5l7-5v13z','M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 11l3 3 5-5','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21q0-6 8-6t8 6M17 4q6 4 0 8M19 15l3 5','M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4'],icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',fmt=n=>Math.round(n).toLocaleString('vi-VN'),dec=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2}),sum=a=>a.reduce((s,v)=>s+v,0),each=(a,f)=>a.map(f).join(''),seq=n=>Array.from({length:n},(_,i)=>i),title=t=>'<h2>'+t+'</h2>',table=(h,r)=>'<div class=scroll><table><tr>'+each(h.split('|'),v=>'<th>'+v+'</th>')+'</tr>'+each(r,row=>'<tr>'+each(row,v=>'<td>'+v+'</td>')+'</tr>')+'</table></div>',box=(t,s)=>'<article>'+title(t)+s+'</article>',dot=i=>'<i style="background:'+colors[i]+'"></i>',models=['M01 Block 3','M02','M03 Block 3','M04','M05 Block 3'],groups=['Lương','Chi phí khác','Mua hàng','Suất ăn'],wages=['Lương CT','Lương SV','Lương TV'],tabs=['Lũy kế tháng','Forecast tháng','Kế hoạch','Hôm nay','Hôm qua','Tùy chọn']
+const $=id=>document.getElementById(id),names=['Tổng quan','Revenue Simulation','Sản xuất','Chất lượng','Pending Loss','Nhân lực','Nhập chi phí','ST model','Factory Action Center'],colors=['#123778','#5cbc80','#699aca','#16804e'],paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20h18M6 16V9m6 7V3m6 13v-5','M3 21V4h4v9l7-5v5l7-5v13z','M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 11l3 3 5-5','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21q0-6 8-6t8 6M17 4q6 4 0 8M19 15l3 5','M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4'],icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',fmt=n=>Math.round(n).toLocaleString('vi-VN'),dec=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2}),sum=a=>a.reduce((s,v)=>s+v,0),each=(a,f)=>a.map(f).join(''),seq=n=>Array.from({length:n},(_,i)=>i),title=t=>'<h2>'+t+'</h2>',table=(h,r)=>'<div class=scroll><table><tr>'+each(h.split('|'),v=>'<th>'+v+'</th>')+'</tr>'+each(r,row=>'<tr>'+each(row,v=>'<td>'+v+'</td>')+'</tr>')+'</table></div>',box=(t,s)=>'<article>'+title(t)+s+'</article>',dot=i=>'<i style="background:'+colors[i]+'"></i>',models=['M01 Block 3','M02','M03 Block 3','M04','M05 Block 3'],groups=['Lương và Viettech','Chi phí cố định','Bảo hiểm','Suất ăn'],wages=['Lương CT','Lương SV','Lương TV'],tabs=['Lũy kế tháng','Forecast tháng','Kế hoạch','Hôm nay','Hôm qua','Tùy chọn']
 let page=0,mode=0,start,end,date,week,month,data={}
 const day=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10),period=d=>day(d,+d.slice(-2)>=26?7:0).slice(0,7),working=d=>![0,6].includes(new Date(d).getUTCDay()),wk=d=>{let t=day(d,4-(new Date(d).getUTCDay()||7)),y=t.slice(0,4);return y+'-W'+String(Math.ceil(((Date.parse(t)-Date.parse(y+'-01-01'))/86400000+1)/7)).padStart(2,'0')},config=m=>data[m]||[21,2630000000,17500000000,3700000000],pay=d=>data[d]||(working(d)?[165000000,8500000,79000000]:[0,0,0])
 function calc(a,b,pl=false){
-let cost=[0,0,0,0],salary=[0,0,0,0],rev=0,n=0
+let cost=[0,0,0,0],salary=[0,0,0,0,0],rev=0,n=0
 for(let d=a;d<=b;d=day(d,1)){
 let [days,fixed]=config(d.slice(0,7)),k=working(d)?1:0
 salary[0]+=pay(d)[0];salary[1]+=pay(d)[1];if(!pl)salary[2]+=pay(d)[2]
 salary[3]+=k*(data[wk(d)]||[79000000])[0]/5
-cost[1]+=k*fixed/days;cost[2]+=k*(287+Math.sin(index(d)*.18)*32)*1e6;cost[3]+=k*(26+Math.cos(index(d)*.23)*4)*1e6
+const plan=monthlyCosts(d.slice(0,7)),share=allocation(d,plan)
+salary[4]+=share*plan[4];cost[1]+=share*fixed;cost[2]+=share*plan[5];cost[3]+=data['meal'+d]?.[0]??data['other'+d]?.[1]??(k*(26+Math.cos(index(d)*.23)*4)*1e6)
 rev+=k*(916+((Date.parse(d)/86400000*37)%187))*1e6;n+=k
 }
 if(pl)for(let d=day(a,-6);d<=b;d=day(d,1))if(period(d)===a.slice(0,7))salary[2]+=pay(d)[2]
@@ -50,11 +51,11 @@ return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':''
 function detail(i){
 if(!isSample()){
  const {a,b}=selected(),r=costsFor(a,b)
- const rows=i===0?[...wages,'Viettech'].map((k,j)=>[k,fmt(r.salary[j])]):[[groups[i],fmt(r.cost[i])]]
+ const rows=i===0?[...wages,'Viettech','Lương người nước ngoài'].map((k,j)=>[k,fmt(r.salary[j])]):[[groups[i],fmt(r.cost[i])]]
  $('pop').innerHTML=title(groups[i])+table('Khoản mục|VND',rows)+'<button onclick="pop.close()">Đóng</button>'
  $('pop').showModal();return
 }
-let labels=[[...wages,'Viettech'],['Cố định'],['Vật tư','Văn phòng phẩm'],['Suất ăn']][i],get=(x,s)=>i===0?s.map(z=>z*x/(sum(s)||1)):i===2?[x*.85,x*.15]:[x]
+let labels=[[...wages,'Viettech','Lương người nước ngoài'],['Cố định'],['Bảo hiểm'],['Suất ăn']][i],get=(x,s)=>i===0?s.map(z=>z*x/(sum(s)||1)):[x]
 $('pop').innerHTML=title(groups[i])+bars(labels,get(parts[i],sal),get(oldData.cost[i],oldData.salary))+'<p><button onclick="pop.close()">Đóng</button></p>';$('pop').showModal()}
 const lines=['Line 01','Line 02','Line 03'],share=(d,m,l)=>(m?partsOf(d)[m-1]:1)*(l?[.45,.33,.22][l-1]+[.04,-.04,0][l-1]*Math.sin(index(d)):1)
 function progress(d,h,m,l){let weights=seq(24).map(i=>1+.46*Math.sin(i*1.5+index(d)+m+l)),full=calc(d,d).rev/14500*share(d,m,l);return Math.round(full*(sum(weights.slice(0,Math.floor(h)))+(weights[Math.floor(h)]||0)*(h%1))/sum(weights))}
@@ -146,7 +147,7 @@ if(period(d)===month){q[1]+=k;q[10]+=pay(d)[2]}
 if(d<a)continue
 let z=calc(d,d)
 q[0]+=k;q[2]+=z.rev/14500;q[3]+=z.rev;q[4]-=options[0]*k/days;q[5]-=d===b?options[1]:0;q[6]+=d===b?options[2]:0
-q[8]+=pay(d)[0];q[9]+=pay(d)[1];q[11]+=z.salary[3];q[12]+=options[3]*k/days;q[14]+=z.cost[3];q[15]+=options[4]*k/days;q[16]+=z.cost[1];q[17]+=z.cost[2]
+q[8]+=pay(d)[0];q[9]+=pay(d)[1];q[11]+=z.salary[3];q[12]+=z.salary[4];q[14]+=z.cost[3];q[15]+=z.cost[2];q[16]+=z.cost[1]
 }
 function totals(q){q[7]=sum(q.slice(3,7));q[13]=sum(q.slice(8,13));q[18]=sum(q.slice(13,18));q[19]=q[7]-q[6]-q[18];q[20]=q[19]+q[6];q[21]=q[7]?q[20]/q[7]*100:null;for(let i of [3,18])q.push(q[2]?q[i]/q[2]:null);q.push(q[2]?q[22]-q[23]:null,q[7]?q[18]/q[7]*100:null);return q}
 weeks.forEach(r=>totals(r.v))
@@ -155,12 +156,13 @@ function hist(weeks){
 let ids=[7,18,20],vals=weeks.flatMap(r=>ids.map(i=>r.v[i])),min=Math.min(0,...vals),max=Math.max(1,...vals),factor=152/(max-min),base=26+max*factor,width=900/weeks.length
 return '<div class=legend>'+each(['Doanh thu điều chỉnh','Tổng chi phí','Lợi nhuận'],(s,i)=>'<span>'+dot(i)+s+'</span>')+' · Triệu VND</div><svg class="plot hist" viewBox="0 0 920 230"><path d="M0 '+base+'H920" stroke="#bacbdc"/>'+each(weeks,(r,j)=>'<g>'+each(ids,(id,k)=>{let n=r.v[id],x=10+(j+.5)*width+(k-1)*width*.245,h=Math.abs(n*factor),y=n<0?base:base-h;return '<rect rx="3" x="'+(x-width*.1)+'" y="'+y+'" width="'+width*.2+'" height="'+h+'" fill="'+(n<0?'#d85558':colors[k])+'"><title>'+fmt(n)+' VND</title></rect><text x="'+x+'" y="'+(n<0?y+h+14:y-6)+'">'+fmt(n/1e6)+'</text>'})+'<text x="'+(10+(j+.5)*width)+'" y="217">'+r.w.slice(5)+'</text></g>')+'</svg>'}
 function report(){
-let {weeks,all,from,b,options}=weekly(),labels=['Ngày CT & SV','Ngày TV','Sản lượng (EA)','Doanh thu sản xuất','Trừ tiền phế','Delay không xuất','Chuyển từ tháng trước','Doanh thu điều chỉnh','Lương CT','Lương SV','Lương TV','Viettech','Lương người nước ngoài','Tổng lương & Viettech','Tiền ăn','Bảo hiểm','Chi phí cố định','Mua hàng','Tổng chi phí','Lãi chưa tính chuyển kỳ','Lợi nhuận gồm chuyển kỳ','Biên lợi nhuận','Doanh thu / EA','Chi phí / EA','Lãi / EA','Chi phí / Doanh thu']
+let {weeks,all,from,b,options}=weekly(),labels=['Ngày CT & SV','Ngày TV','Sản lượng (EA)','Doanh thu sản xuất','Trừ tiền phế','Delay không xuất','Chuyển từ tháng trước','Doanh thu điều chỉnh','Lương CT','Lương SV','Lương TV','Viettech','Lương người nước ngoài','Tổng lương & Viettech','Tiền ăn','Bảo hiểm','Chi phí cố định','','Tổng chi phí','Lãi chưa tính chuyển kỳ','Lợi nhuận gồm chuyển kỳ','Biên lợi nhuận','Doanh thu / EA','Chi phí / EA','Lãi / EA','Chi phí / Doanh thu']
 function cell(x,i){if(x==null)return '—';let v=[21,25].includes(i)?dec(Math.abs(x))+'%':i<3||i>21||unit===1?fmt(Math.abs(x)):dec(Math.abs(x)/unit);if(v==='0'||v==='0%')return '—';return x<0?'<span style="color:#bc343d">('+v+')</span>':v}
 let rows=labels.map((l,i)=>[l,...weeks.map(r=>cell(r.v[i],i)),cell(all[i],i)])
-for(let i of [20,18,7])rows.splice(i+1,0,['↳ Δ so với tuần trước',...weeks.map((r,j)=>j?cell(r.v[i]-weeks[j-1].v[i],i):'—'),'—'])
+rows.splice(17,1)
+for(let i of [19,17,7])rows.splice(i+1,0,['↳ Δ so với tuần trước',...weeks.map((r,j)=>j?cell(r.v[i>7?i+1:i]-weeks[j-1].v[i>7?i+1:i],i):'—'),'—'])
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Tổng lương & Viettech|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
-return '<div class=row>'+picker('month','month',month)+'<button onclick="unit=unit===1?1000000:1;draw()">Đơn vị · '+(unit===1?'VND':'Triệu VND')+' ⇄</button></div><p class=sub>Dự tính cả tháng · CT & SV từ 01 đến '+b.slice(-2)+' · TV từ '+short(from)+' đến 25/'+month.slice(5)+' · Tuần từ thứ Hai đến Chủ nhật</p><div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)?'Kế hoạch '+money(config(month)[i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+box('Biến động theo tuần',hist(weeks))+'<br>'+box('<span class=row> Dự tính lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>Đơn giá theo VND/EA · Số âm trong ngoặc · Tuần giao kỳ chỉ cộng các khoản thuộc kỳ tương ứng.</p><div class=ledger>'+html+'</div>')+'<details><summary>Điều chỉnh mô phỏng tháng · VND</summary><p>Tiền phế, lương người nước ngoài và bảo hiểm chia theo '+config(month)[0]+' ngày. Lịch mẫu có '+all[0]+' ngày làm việc. Delay và chuyển kỳ ghi ở tuần cuối.</p>'+form('adjust'+month,['Tiền phế trừ','Delay không xuất','Doanh thu chuyển kỳ','Lương người nước ngoài','Bảo hiểm'],options)+'</details>'}
+return '<div class=row>'+picker('month','month',month)+'<button onclick="unit=unit===1?1000000:1;draw()">Đơn vị · '+(unit===1?'VND':'Triệu VND')+' ⇄</button></div><p class=sub>Dự tính cả tháng · CT & SV từ 01 đến '+b.slice(-2)+' · TV từ '+short(from)+' đến 25/'+month.slice(5)+' · Tuần từ thứ Hai đến Chủ nhật</p><div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)?'Kế hoạch '+money(config(month)[i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+box('Biến động theo tuần',hist(weeks))+'<br>'+box('<span class=row> Dự tính lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>Đơn giá theo VND/EA · Số âm trong ngoặc · Tuần giao kỳ chỉ cộng các khoản thuộc kỳ tương ứng.</p><div class=ledger>'+html+'</div>')+'<details><summary>Điều chỉnh mô phỏng tháng · VND</summary><p>Lương người nước ngoài và bảo hiểm lấy từ Thiết lập tháng. Tiền phế chia theo '+config(month)[0]+' ngày. Lịch mẫu có '+all[0]+' ngày làm việc. Delay và chuyển kỳ ghi ở tuần cuối.</p>'+form('adjust'+month,['Tiền phế trừ','Delay không xuất','Doanh thu chuyển kỳ'],options)+'</details>'}
 let slide=0,playing=true,rotation
 function showTV(n=0){
 slide=(slide+n+3)%3
@@ -177,7 +179,40 @@ window.onresize=()=>{if(!$('screen').hidden)showTV()}
 document.onkeydown=e=>{if(!$('screen').hidden){if(e.key==='Escape')stopTV();if(e.key==='ArrowRight')showTV(1);if(e.key==='ArrowLeft')showTV(-1)}}
 setInterval(()=>$('tick').textContent=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),1000)
 function form(k,labels,values){return '<form onsubmit="event.preventDefault();data[\''+k+'\']=Array.from(this.querySelectorAll(\'input\'),e=>+e.value);saveLocal(\'cost\',data);draw();if(document.getElementById(\'msg\'))document.getElementById(\'msg\').textContent=\'Đã lưu '+k+' trên trình duyệt này\'">'+each(labels,(x,i)=>'<label>'+x+'<input type=number required '+(x.startsWith('Số ngày')?'min=1 max=31':x.startsWith('Lợi')?'':'min=0')+' value="'+values[i]+'"></label>')+'<button class=primary>Lưu thay đổi</button></form>'}
-function entry(){return upload()+'<p class=sub id=msg>Đơn vị VND · Lưu cục bộ trên trình duyệt.</p><div class=grid>'+box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+'　·　Kỳ TV '+period(date)+'</p>'+paySummary(date))+box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech'],data[week]||[''])+'<p class=sub>Chia đều cho 5 ngày từ thứ Hai đến thứ Sáu.</p>')+box('Thiết lập tháng',picker('month','month',month)+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định','Kế hoạch chi phí','Lợi nhuận kế hoạch'],data[month]||[21,'','','']))+box('Mua hàng và suất ăn · '+short(date),form('other'+date,['Mua hàng','Suất ăn'],data['other'+date]||['','']))+'</div>'}
+function manualPay(d){
+ const existing=data[d]
+ const values=[...(existing||['','','']),...(data['hours'+d]||['',''])]
+ const dialog=$('pop')
+ dialog.innerHTML=title('Nhập tay lương và giờ công')+'<form id=manual><label>Ngày làm việc<input type=date required value="'+d+'" onchange="if(this.value)manualPay(this.value)"></label>'+each([...wages,'Giờ không OT','Giờ OT'],(n,i)=>'<label>'+n+'<input type=number step=any min=0 required value="'+values[i]+'"></label>')+'<button class=primary>Lưu ngày '+short(d)+'</button> <button type=button onclick="document.getElementById(&quot;pop&quot;).close()">Hủy</button></form>'
+ $('manual').onsubmit=e=>{
+ e.preventDefault()
+ const v=Array.from(e.target.querySelectorAll('input[type=number]'),x=>x.valueAsNumber)
+ if(existing&&!confirm('Thay dữ liệu lương và giờ công ngày '+short(d)+'?'))return
+ const next={...data,[d]:v.slice(0,3),['hours'+d]:v.slice(3)}
+ saveLocal('cost',next);data=next;date=d;week=wk(d);month=d.slice(0,7);dialog.close();resetOverview();draw()
+ $('msg').textContent='Đã lưu lương và giờ công ngày '+short(d)
+ }
+ if(!dialog.open)dialog.showModal()
+}
+function monthlyCosts(m){
+ const a=data[m]||[21,'','',''],old=data['adjust'+m]
+ return [...a.slice(0,4),a[4]??old?.[3]??'',a[5]??old?.[4]??'']
+}
+function allocation(d,plan){
+ if(!working(d))return 0
+ const days=dates(first(d),last(d)).filter(working)
+ const i=days.indexOf(d)
+ return i===days.length-1?Math.max(0,plan[0]-i)/plan[0]:i<plan[0]?1/plan[0]:0
+}
+function entry(){
+ const meals=data['meal'+date]||[data['other'+date]?.[1]??'']
+ return upload()+'<p class=sub id=msg>Đơn vị VND · Lưu trên trình duyệt này.</p><div class=grid>'+
+ box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+' · Kỳ TV '+period(date)+'</p>'+paySummary(date)+'<button onclick="manualPay(date)">Nhập tay lương và giờ công</button>')+
+ box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech'],data[week]||[''])+'<p class=sub>Chia đều từ thứ Hai đến thứ Sáu.</p>')+
+ box('Thiết lập tháng',picker('month','month',month)+'<p class=sub>Phân bổ chi phí cố định, lương người nước ngoài và bảo hiểm theo số ngày làm việc từ thứ Hai đến thứ Sáu. Phần còn lại tính vào ngày làm việc cuối tháng.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm'],monthlyCosts(month)))+
+ box('Suất ăn · '+short(date),form('meal'+date,['Chi phí suất ăn'],meals))+'</div>'
+}
+
 let qa=today,lossDate=today,onlyIdle=false
 function stats(a,b){
 let out=models.map(()=>0),scrapped=out.slice(),bad=out.slice(),loss=out.slice(),capacity=0
@@ -227,8 +262,8 @@ function alertPanel(a,b,c,salary){
 let u=prior(a),w=prior(b),old=calc(u,w)
 function costs(amounts,s,d){
 let weights=[29,22,14,12,10,8,5].map((v,i)=>v*(1+.35*Math.sin(index(first(d))*.12+i)))
-return [...s.map(v=>sum(s)?v*amounts[0]/sum(s):0),amounts[3],amounts[2]*.85,amounts[2]*.15,...weights.map(v=>v*amounts[1]/sum(weights))].map(v=>v/1e6)}
-let names=alertKpi?kNames:[...wages,'Viettech','Suất ăn','Vật tư tiêu hao','Văn phòng phẩm','Thuê xưởng','Điện nước','Thuê xe','Bảo trì','Bảo vệ','Khai báo hải quan','Cố định khác']
+return [...s.map(v=>sum(s)?v*amounts[0]/sum(s):0),amounts[3],amounts[2],...weights.map(v=>v*amounts[1]/sum(weights))].map(v=>v/1e6)}
+let names=alertKpi?kNames:[...wages,'Viettech','Lương người nước ngoài','Suất ăn','Bảo hiểm','Thuê xưởng','Điện nước','Thuê xe','Bảo trì','Bảo vệ','Khai báo hải quan','Cố định khác']
 let numbers=(x,y)=>metrics(x,y).map(s=>Number(s.replaceAll('.','').replace(',','.').replace('%','')))
 let cur=alertKpi?numbers(a,b):costs(c,salary,b),prev=alertKpi?numbers(u,w):costs(old.cost,old.salary,w)
 let rows=names.map((name,i)=>({name,i,x:cur[i],y:prev[i],diff:cur[i]-prev[i],pct:prev[i]?100*(cur[i]-prev[i])/prev[i]:null})).filter(r=>Number.isFinite(r.diff)&&r.diff!==0&&(r.pct===null||Math.abs(r.pct)>threshold+1e-9))
@@ -279,7 +314,7 @@ function paySummary(d){
 }
 function upload(){
  const days=Object.keys(data).filter(k=>k.startsWith(date.slice(0,7)+'-')&&k.length===10).sort()
- return box('Nhập lương & giờ công · Excel','<p class=sub>Chọn ngày trong tháng cần nhập. Đặt tên tệp hoặc sheet theo ngày.tháng, ví dụ 01.12.xlsx. Nhập mật khẩu chung trước khi chọn tệp nếu có.</p><div class=row><label>Ngày làm việc<input id=payday type=date required value="'+date+'" onchange="if(this.value){date=this.value;payResult=\'\';draw()}"></label><label>Mật khẩu Excel<input id=pw type=password autocomplete=off></label><label>Chọn một hoặc nhiều tệp<input id=payfile type=file multiple accept=".xlsx" onchange="loadPay(this)"></label></div><div id=result aria-live=polite class=sub>'+payResult+'</div><details><summary>'+date.slice(0,7)+' · '+days.length+' ngày đã lưu</summary>'+table('Ngày|Tổng lương (VND)|Tổng MH',days.map(d=>[short(d),fmt(sum(data[d])),data['hours'+d]?dec(sum(data['hours'+d])):'—']))+'</details>')+'<br>'
+ return box('Nhập lương & giờ công · Excel','<p class=sub>Chọn ngày trong tháng cần nhập. Đặt tên tệp hoặc sheet theo ngày.tháng, ví dụ 01.12.xlsx. Nhập mật khẩu chung trước khi chọn tệp nếu có.</p><div class=row><label>Ngày làm việc<input id=payday type=date required value="'+date+'" onchange="if(this.value){date=this.value;week=wk(date);month=date.slice(0,7);payResult=\'\';draw()}"></label><label>Mật khẩu Excel<input id=pw type=password autocomplete=off></label><label>Chọn một hoặc nhiều tệp<input id=payfile type=file multiple accept=".xlsx" onchange="loadPay(this)"></label></div><div id=result aria-live=polite class=sub>'+payResult+'</div><details><summary>'+date.slice(0,7)+' · '+days.length+' ngày đã lưu</summary>'+table('Ngày|Tổng lương (VND)|Tổng MH',days.map(d=>[short(d),fmt(sum(data[d])),data['hours'+d]?dec(sum(data['hours'+d])):'—']))+'</details>')+'<br>'
 }
 function fileDay(name,base){
  const m=name.match(/(?:^|[^0-9])(\d{1,2})[._-](\d{1,2})(?:[._-](\d{4}))?(?![0-9])/)
@@ -297,7 +332,9 @@ async function loadPay(input){
  if(!input.isConnected||!authorized)return
  out.textContent='Đang đọc '+(rows.length+1)+' / '+files.length
  const row=[esc(file.name),'—',''];rows.push(row)
+ let fallback=base
  try{
+ fallback=fileDay(file.name.slice(0,-5),base)||base
  await excelReady()
  const b=await XlsxPopulate.fromDataAsync(await file.arrayBuffer(),pwd?{password:pwd}:{})
  const a=fileDay(file.name.slice(0,-5),base)
@@ -306,13 +343,14 @@ async function loadPay(input){
  if(a&&z&&a!==z)throw Error('Ngày trong tên tệp và sheet khác nhau')
  const d=a||z||(files.length===1?base:null)
  if(!d)throw Error('Thiếu ngày trong tên tệp hoặc sheet')
- row[1]=short(d)
+ fallback=d;row[1]=short(d)
  const v=sheetTotals(s,i,cols)
  if(batch.has(d)){
  batch.get(d).row[2]=row[2]='Trùng ngày trong đợt nhập · bỏ qua'
  batch.get(d).skip=true
  }else batch.set(d,{v,row})
- }catch(e){row[2]=/^(Ngày |Cần đúng|Thiếu ngày|Thiếu hoặc|Kiểm tra mã)/.test(e.message)?esc(e.message):'Không đọc được · kiểm tra tệp và mật khẩu'}
+ }catch(e){row[2]=/^(Ngày |Cần đúng|Thiếu ngày|Thiếu hoặc|Kiểm tra mã)/.test(e.message)?esc(e.message):'Không đọc được · kiểm tra tệp và mật khẩu'
+ row[2]+=' <button onclick="manualPay(&quot;'+fallback+'&quot;)">Nhập tay</button>'}
  }
  if(!input.isConnected||!authorized)return
  const next={...data},saved=[]
@@ -327,7 +365,7 @@ async function loadPay(input){
  }
  if(saved.length){
  try{saveLocal('cost',next)}catch{out.textContent='Chưa lưu được dữ liệu';input.disabled=false;$('payday').disabled=false;input.value='';return}
- data=next;date=saved.sort().at(-1);resetOverview()
+ data=next;date=saved.sort().at(-1);week=wk(date);month=date.slice(0,7);resetOverview()
  }
  payResult='<b>Đã lưu '+saved.length+' / '+files.length+' tệp</b>'+table('Tệp|Ngày|Kết quả',rows)
  draw()
@@ -627,15 +665,15 @@ async function ensureOverview(){
 }
 // Never use a sample payroll, price, or budget to calculate a live result.
 function costsFor(a,b){
- const salary=[0,0,0,0],cost=[0,0,0,0]
+ const salary=[0,0,0,0,0],cost=[0,0,0,0]
  let missing=0
  for(const d of dates(a,b)){
- const salaryDay=data[d],other=data['other'+d],plan=data[d.slice(0,7)],agency=data[wk(d)]
- if(!working(d)&&!salaryDay&&!other&&!snapshot.days.get(d)?.kpi?.output&&!snapshot.cur?.daily.some(x=>x.date===d&&x.amount))continue
- if(!salaryDay||!other||working(d)&&(!plan||!agency)){missing++;continue}
+ const salaryDay=data[d],other=data['meal'+d]?.[0]??data['other'+d]?.[1],plan=monthlyCosts(d.slice(0,7)),agency=data[wk(d)]
+ if(!working(d)&&!salaryDay&&other==null&&!snapshot.days.get(d)?.kpi?.output&&!snapshot.cur?.daily.some(x=>x.date===d&&x.amount))continue
+ if(!salaryDay||other==null||working(d)&&(plan.includes('')||!agency)){missing++;continue}
  salaryDay.forEach((x,i)=>salary[i]+=x)
- if(working(d)){salary[3]+=agency[0]/5;cost[1]+=plan[1]/plan[0]}
- cost[2]+=other[0];cost[3]+=other[1]
+ if(working(d)){const f=allocation(d,plan);salary[3]+=agency[0]/5;salary[4]+=plan[4]*f;cost[1]+=plan[1]*f;cost[2]+=plan[5]*f}
+ cost[3]+=other
  }
  cost[0]=sum(salary)
  return {cost,salary,missing,total:missing||!dates(a,b).some(d=>data[d])?null:sum(cost)}
