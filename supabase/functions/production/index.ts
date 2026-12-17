@@ -17,6 +17,18 @@ Deno.serve(async req=>{
  if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return reply(400,{})
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
  const query=new URL(req.url).searchParams
+ if(query.get('report')==='revenue'){
+  const start=query.get('period')==='month'?date.slice(0,8)+'01':date
+  const endpoint='https://next.il-sungtech.com/api/method/ilsungtech_erp.il_sung_tech_erp.page.sales_forecast_dashboard.sales_forecast_dashboard.get_revenue_report'
+  const res=await fetch(endpoint+'?period=custom&key='+start+'~'+date,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(25000)})
+  if(!res.ok)return reply(502,{})
+  const {message:m}=await res.json()
+  const c=m?.cur
+  if(c?.from!==start||c?.to!==date||!Number.isFinite(c.revenue)||!Array.isArray(m.models))return reply(502,{})
+  return reply(200,{date,revenue:{amount:c.revenue,qty:c.qty,price:c.price,missing:c.no_price_qty,
+   models:m.models.filter((x:any)=>x.qty).map((x:any)=>({model:x.model,output:x.revenue/1000000})),
+   daily:m.trend.filter((x:any)=>x.from===x.to&&x.from>=start&&x.to<=date&&x.qty).map((x:any)=>({date:x.from,amount:x.revenue}))}})
+ }
  if(query.get('report')==='forecast'){
   const get=async(path:string)=>{
    const response=await fetch('https://next.il-sungtech.com/api/method/ilsungtech_erp.api.sales_forecast_board.'+path,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(14000)})
@@ -59,6 +71,6 @@ Deno.serve(async req=>{
  const {message:m}=await res.json()
  if((shift!=='All'&&m?.shift!==shift)||m?.plan_date!==start||(start!==date&&m.to_date!==date)||!Number.isFinite(m.kpi?.output)||!Array.isArray(m.hourly)||!Array.isArray(m.line_models))return reply(502,{})
  const {output,eff_st,lines_running,models_running,last_update}=m.kpi
- return reply(200,{date,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
+ return reply(200,{date,revenueAvailable:true,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
  }catch{return reply(502,{})}
 })
