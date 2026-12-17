@@ -6,7 +6,7 @@ function calc(a,b,pl=false){
 let cost=[0,0,0,0],salary=[0,0,0,0,0],rev=0,n=0
 for(let d=a;d<=b;d=day(d,1)){
 let [days,fixed]=config(d.slice(0,7)),k=working(d)?1:0
-salary[0]+=pay(d)[0];salary[1]+=pay(d)[1];if(!pl)salary[2]+=pay(d)[2]
+const gross=paid(d,pay(d));salary[0]+=gross[0];salary[1]+=gross[1];salary[2]+=pl?extraPay(d,2):gross[2]
 salary[3]+=k*(data[wk(d)]||[79000000])[0]/5
 const plan=monthlyCosts(d.slice(0,7)),share=allocation(d,plan)
 salary[4]+=share*plan[4];cost[1]+=share*fixed;cost[2]+=share*plan[5];cost[3]+=plan[6]!==''?share*plan[6]:data['meal'+d]?.[0]??data['other'+d]?.[1]??(k*(26+Math.cos(index(d)*.23)*4)*1e6)
@@ -147,7 +147,7 @@ if(period(d)===month){q[1]+=k;q[10]+=pay(d)[2]}
 if(d<a)continue
 let z=calc(d,d)
 q[0]+=k;q[2]+=z.rev/14500;q[3]+=z.rev;q[4]-=options[0]*k/days;q[5]-=d===b?options[1]:0;q[6]+=d===b?options[2]:0
-q[8]+=pay(d)[0];q[9]+=pay(d)[1];q[11]+=z.salary[3];q[12]+=z.salary[4];q[14]+=z.cost[3];q[15]+=z.cost[2];q[16]+=z.cost[1]
+q[8]+=z.salary[0];q[9]+=z.salary[1];q[10]+=extraPay(d,2);q[11]+=z.salary[3];q[12]+=z.salary[4];q[14]+=z.cost[3];q[15]+=z.cost[2];q[16]+=z.cost[1]
 }
 function totals(q){q[7]=sum(q.slice(3,7));q[13]=sum(q.slice(8,13));q[18]=sum(q.slice(13,18));q[19]=q[7]-q[6]-q[18];q[20]=q[19]+q[6];q[21]=q[7]?q[20]/q[7]*100:null;for(let i of [3,18])q.push(q[2]?q[i]/q[2]:null);q.push(q[2]?q[22]-q[23]:null,q[7]?q[18]/q[7]*100:null);return q}
 weeks.forEach(r=>totals(r.v))
@@ -193,16 +193,41 @@ function groupMoney(el){
 }
 const amountValue=input=>Number(input.value.replaceAll(',',''))
 function form(k,labels,values){
- return '<form onsubmit="event.preventDefault();saveAmounts(this)" data-key="'+k+'">'+each(labels,(x,i)=>'<label>'+x+(x.startsWith('Số ngày')?'<input type=number required min=1 max=31 value="'+values[i]+'">':moneyInput(values[i],x.startsWith('Lợi')))+'</label>')+'<button class=primary>Lưu thay đổi</button></form>'
+ return '<form novalidate onsubmit="event.preventDefault();saveAmounts(this)" oninput="this.querySelector(\'output\').textContent=\'Chưa lưu thay đổi\'" data-key="'+k+'">'+each(labels,(x,i)=>(i===7?'<h3>Lương phát sinh trong tháng</h3><p class=sub>Tiền thưởng và phụ cấp được cộng vào lương từng nhóm theo ngày phân bổ. Để trống nếu không phát sinh.</p>':'')+'<label>'+x+(i===0&&x.startsWith('Số ngày')?'<input type=number required min=1 max=31 value="'+values[i]+'">':moneyInput(values[i],x.startsWith('Lợi')))+'</label>')+'<button class=primary>Lưu thay đổi</button> <output role=status style="display:block;margin-top:10px"></output></form>'
 }
 function saveAmounts(f){
- const k=f.dataset.key,v=Array.from(f.querySelectorAll('input'),amountValue)
- if(!v.every(Number.isSafeInteger))return alert('Kiểm tra số tiền nhập.')
- const next={...data,[k]:v}
- saveLocal('cost',next);data=next;resetOverview();draw()
- if($('msg'))$('msg').textContent='Đã lưu '+k+' trên trình duyệt này'
+ const k=f.dataset.key,msg=f.querySelector('output'),v=[]
+ msg.style.color='#a42c21'
+ for(const [i,input] of Array.from(f.querySelectorAll('input')).entries()){
+ const raw=input.value.trim()
+ const digits=/^-?\d+$|^-?\d{1,3}([,. ]\d{3})+$/.test(raw)
+ const n=Number(raw.replace(/[,. ]/g,''))
+ if(!(digits||i>=7&&!raw)||!Number.isSafeInteger(n)||n<0&&!(k.length===7&&i===3)||input.type==='number'&&(n<1||n>31)){
+ msg.textContent='Kiểm tra '+input.parentNode.textContent
+ input.focus();return
+ }
+ v.push(n)
+ }
+ try{
+ const next={...readLocal('cost',data),[k]:v}
+ saveLocal('cost',next)
+ const check=readLocal('cost',null)
+ if(JSON.stringify(check?.[k])!==JSON.stringify(v))throw Error()
+ data=check;resetOverview()
+ }catch{msg.textContent='Chưa lưu được. Kiểm tra quyền lưu dữ liệu trên trình duyệt.';return}
+ if(page!==6){draw();return}
+ f.querySelectorAll('input').forEach((x,i)=>x.value=x.type==='number'?v[i]:v[i].toLocaleString('en-US'))
+ msg.style.color='#087750'
+ msg.textContent='✓ Đã lưu '+k+' trên trình duyệt này · '+new Date().toLocaleTimeString('vi-VN')
 }
-
+function extraPay(d,i){
+ const plan=data[d.slice(0,7)]
+ if(!plan?.[7+i]||!working(d))return 0
+ const work=dates(first(d),last(d)).filter(working),j=work.indexOf(d)
+ const cumulative=n=>Math.round(plan[7+i]*(n===work.length?1:Math.min(n/plan[0],1)))
+ return cumulative(j+1)-cumulative(j)
+}
+function paid(d,base){return base.map((v,i)=>v+extraPay(d,i))}
 function manualPay(d){
  const existing=data[d]
  const values=[...(existing||['','','']),...(data['hours'+d]||['',''])]
@@ -220,7 +245,7 @@ function manualPay(d){
 }
 function monthlyCosts(m){
  const a=data[m]||[21,'','',''],old=data['adjust'+m]
- return [...a.slice(0,4),a[4]??old?.[3]??'',a[5]??old?.[4]??'',a[6]??'']
+ return [...a.slice(0,4),a[4]??old?.[3]??'',a[5]??old?.[4]??'',a[6]??'',a[7]??0,a[8]??0,a[9]??0]
 }
 function allocation(d,plan){
  if(!working(d))return 0
@@ -233,7 +258,7 @@ function entry(){
  return upload()+'<p class=sub id=msg>Đơn vị VND · Lưu trên trình duyệt này.</p><div class=grid>'+
  box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+' · Kỳ TV '+period(date)+'</p>'+paySummary(date)+'<button onclick="manualPay(date)">Nhập tay lương và giờ công</button>')+
  box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech'],data[week]||[''])+'<p class=sub>Chia đều từ thứ Hai đến thứ Sáu.</p>')+
- box('Thiết lập tháng',picker('month','month',month)+'<p class=sub>Phân bổ chi phí cố định, lương người nước ngoài, bảo hiểm và suất ăn theo số ngày làm việc từ thứ Hai đến thứ Sáu. Phần còn lại tính vào ngày làm việc cuối tháng.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm','Chi phí suất ăn cả tháng'],monthlyCosts(month)))+'</div>'
+ box('Thiết lập tháng',picker('month','month',month)+'<p class=sub>Phân bổ chi phí cố định, lương người nước ngoài, bảo hiểm và suất ăn theo số ngày làm việc từ thứ Hai đến thứ Sáu. Phần còn lại tính vào ngày làm việc cuối tháng.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm','Chi phí suất ăn cả tháng','Lương chính thức phát sinh','Lương sinh viên phát sinh','Lương thời vụ phát sinh'],monthlyCosts(month)))+'</div>'
 }
 
 let qa=today,lossDate=today,onlyIdle=false
@@ -441,7 +466,7 @@ return v
 function labor(d){
 let qty=x=>x===today?progress(x,(Date.now()-3600000-Date.parse(today))/3600000,0,0):Math.round(calc(x,x).rev/14500)
 let n=qty(d),prev=qty(day(d,-1)),h=data['hours'+d]||[8200,Math.round(950+430*Math.sin(index(d)))],total=sum(h),std=sum(models.map((m,i)=>progress(d,d===today?(Date.now()-3600000-Date.parse(today))/3600000:24,i+1,0)*(lookup(m,d)??[3,6,3.5,6.2,3.1][i])))/60
-return {d,n,h,total,std,mh:total?100*std/total:null,ot:total?100*h[1]/total:null,growth:prev?100*(n-prev)/prev:null,w:n?sum(pay(d))/n:null,price:n?(d===today?14500:calc(d,d).rev/n):null}}
+return {d,n,h,total,std,mh:total?100*std/total:null,ot:total?100*h[1]/total:null,growth:prev?100*(n-prev)/prev:null,w:n?sum(paid(d,pay(d)))/n:null,price:n?(d===today?14500:calc(d,d).rev/n):null}}
 function mhCharts(a,b,actualRows){
 let list=actualRows||seq(index(b)-index(a)+1).map(i=>day(a,i)).filter(d=>working(d)||data['hours'+d]).map(labor)
 if(!list.length&&!actualRows)return box('Hiệu suất MH','Chưa có ngày làm việc')
@@ -694,7 +719,7 @@ function costsFor(a,b){
  const salaryDay=data[d],other=data['meal'+d]?.[0]??data['other'+d]?.[1],plan=monthlyCosts(d.slice(0,7)),agency=data[wk(d)]
  if(!working(d)&&!salaryDay&&other==null&&!snapshot.days.get(d)?.kpi?.output&&!snapshot.cur?.daily.some(x=>x.date===d&&x.amount))continue
  if(!salaryDay||(plan[6]===''&&other==null)||working(d)&&(plan.slice(0,6).includes('')||!agency)){missing++;continue}
- salaryDay.forEach((x,i)=>salary[i]+=x)
+ paid(d,salaryDay).forEach((x,i)=>salary[i]+=x)
  if(working(d)){const f=allocation(d,plan);salary[3]+=agency[0]/5;salary[4]+=plan[4]*f;cost[1]+=plan[1]*f;cost[2]+=plan[5]*f}
  cost[3]+=plan[6]!==''?allocation(d,plan)*plan[6]:other
  }
@@ -710,7 +735,7 @@ function laborRows(a,b){
  const std=rows.length&&rows.every(r=>lookup(r.model,d)!=null)?sum(rows.map(r=>r.output*lookup(r.model,d)))/60:null
  const amount=snapshot.cur?.daily.find(x=>x.date===d)?.amount
  const prev=snapshot.days.get(day(d,-1))
- list.push({d,h,n,total,std,mh:total&&std!=null?100*std/total:null,ot:total?100*h[1]/total:null,growth:sameHourGrowth(report,prev),w:n&&data[d]?sum(data[d])/n:null,price:n&&amount!=null&&!snapshot.cur.missing?amount/n:null})
+ list.push({d,h,n,total,std,mh:total&&std!=null?100*std/total:null,ot:total?100*h[1]/total:null,growth:sameHourGrowth(report,prev),w:n&&data[d]?sum(paid(d,data[d]))/n:null,price:n&&amount!=null&&!snapshot.cur.missing?amount/n:null})
  }
  return list
 }
