@@ -50,3 +50,9 @@ aside{overflow-y:auto}
 #register td button{padding:4px 10px}
 #register h2{margin:0}#register h3{margin:20px 0 8px}
 #register .row button,#register select{padding:8px;margin:3px 0}
+.lineTicker{display:flex;align-items:center;gap:16px;background:#fff5ec;color:#9a391e;border:1px solid #f5deca;border-radius:12px;margin:14px 0;padding:10px 14px;white-space:nowrap;font-size:14px}
+.lineTicker>div{display:flex;overflow:hidden;flex:1;min-width:0}
+.lineTicker span{flex:none;min-width:100%;font-weight:600;padding-right:3rem;animation:lineFlow var(--duration) linear infinite}
+.lineTicker:is(:hover,:focus) span{animation-play-state:paused}
+@keyframes lineFlow{to{transform:translateX(-100%)}}
+@media(prefers-reduced-motion:reduce){.lineTicker span{animation:none}.lineTicker span+span{display:none}.lineTicker>div{overflow:auto}}

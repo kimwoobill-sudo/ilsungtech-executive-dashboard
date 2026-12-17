@@ -30,6 +30,7 @@ export const byST = (a,b) => (b.v ?? -1) - (a.v ?? -1)
 export const validTarget = n => Number.isFinite(n) && n > 0 && n <= 100
 
 const normalize = name => String(name||'').trim().toLowerCase().replace(/\s+/g,' ').replace(/ auto$/,'')
+const block3 = s => /(?:^|[^a-z])block[\s._-]*0?3(?!\d)/i.test(s)
 export function groupOutput(rows, models) {
   const lookup = new Map()
   for (const {model,group} of models) {
@@ -41,10 +42,9 @@ export function groupOutput(rows, models) {
   for (const {model,output} of rows) {
     if (!output) continue
     const key = normalize(model)
-    let group = lookup.get(key)
+    let group = block3(key) || block3(lookup.get(key)) ? "Block" : lookup.get(key)
     if (!group) {
-      if (/\bblock\s*3\b/.test(key)) group = 'Block'
-      else if (/\bsmart(phone)?\b/.test(key)) group = 'Smart'
+      if (/\bsmart(phone)?\b/.test(key)) group = 'Smart'
       else if (/\btab(let)?\b/.test(key)) group = 'Tab'
     }
     if (group==='Smartphone') group='Smart'

@@ -36,3 +36,9 @@ test('ST descending with missing values last and target validation', () => {
   assert.deepEqual([0,46.4,null,72,55].map(v=>({v})).sort(byST).map(x=>x.v),[72,55,46.4,0,null])
   assert.deepEqual([0,NaN,65,70.5,100,101].map(validTarget),[false,false,true,true,true,false])
 })
+
+test('explicit Block 3 takes precedence over generic Smart mapping without counting twice',()=>{
+ const rows=['S958 Block 3','S958','S958_BLOCK-3','S958 Block 30','Q'].map((model,i)=>({model,output:[5340,1464,10,5,20][i]}))
+ const groups=rows.map(({model})=>({model,group:model==='Q'?'Block 3':'Smart'}))
+ assert.deepEqual(groupOutput(rows,groups).totals,{Block:5370,Smart:1469,Tab:0,'Khác':0})
+})

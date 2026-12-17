@@ -616,11 +616,18 @@ async function main(){
  }
  el("filters").hidden=false
  status.textContent='NextERP · '+vn(d)
+ const verified=await client.auth.getUser().then(r=>r.data.user).catch(()=>null)
+ if(!valid())return
+ const emailBytes=new TextEncoder().encode(verified?.email?.trim().toLowerCase()||'')
+ const digest=await crypto.subtle.digest('SHA-256',emailBytes)
+ if(!valid())return
+ const canEdit=verified?.id===session.user.id&&!!verified.email_confirmed_at&&
+ Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')==='19d42ae5ff6c6c040e7b68a4477df6d416e796c1c9aa78f413e2b600f50ea117'
  window.openDashboard(session.user.id,read,data,section=>activate(section),()=>stTarget,(a,b)=>{
  const current=cum(a.hours),prior=cum(b?.hours||[])
  const h=[...current.keys()].filter(h=>prior.has(h)).at(-1)
  return h?diff(current.get(h),prior.get(h)):null
- })
+ },canEdit)
  }catch(e){if(id===seq){out.replaceChildren();cache.clear();window.lockDashboard();retry.hidden=false;status.textContent=({401:'Phiên đăng nhập đã hết hạn',403:'Tài khoản chưa được cấp quyền',404:'Đã đăng nhập · API sản xuất chưa sẵn sàng',502:'NextERP chưa trả về báo cáo hợp lệ. Kiểm tra quyền đọc và khóa ERP.',503:'Chưa cấu hình đủ khóa ERP'})[e.status]||'Không tải được báo cáo. Vui lòng thử lại.'}}
 
  }
