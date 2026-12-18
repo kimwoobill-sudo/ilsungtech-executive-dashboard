@@ -27,6 +27,7 @@ test('live pending requests selected report and displays zero in USD separately 
  await settle()
  assert.deepEqual(calls,[[date,true,{report:'pending'}]])
  assert.match(f.root.textContent,/0 USD/)
+ assert.match(f.root.textContent,/USD là giả định/)
  assert.match(f.root.textContent,/không cộng với dữ liệu EA/)
  assert.match(f.root.textContent,/Không có mã/)
 })
@@ -116,5 +117,15 @@ test('inconsistent manpower totals and wrong pending start fail closed',async()=
   mountOperationsLive(f.root,report,async()=>value,date)
   await settle()
   assert.equal(f.root.attributes['data-state'],'error')
+ }
+})
+
+test('attendance must agree with the snapshot after rounding',async()=>{
+ for(const [attendance,state] of [[33.33,'ready'],[30,'error'],[null,'error']]){
+  const f=fixture()
+  const manpower={date,working:1,off:2,active:3,attendance,rows:[{department:'A',type:'CT',shift:'Day',working:1,off:2}]}
+  mountOperationsLive(f.root,'manpower',async()=>({date,manpower}),date)
+  await settle()
+  assert.equal(f.root.attributes['data-state'],state)
  }
 })

@@ -6,7 +6,7 @@ export function pendingPayload(m, start, date) {
  if (m?.from_date !== start || m?.to_date !== date || !Array.isArray(m.codes)) throw Error('Invalid ERP period')
  const totals = Object.fromEntries(['opening','issued','saving','adjust','offset','current'].map(k => [k, number(m[k]?.amount)]))
  if (Math.abs(totals.opening + totals.issued - totals.saving - totals.offset + totals.adjust - totals.current) > .05) throw Error('Unbalanced loss')
- return {start,date,currency:'USD',totals,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
+ return {start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
   codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty)})),
   trend:(m.trend||[]).map(r=>({from:text(r.from),to:text(r.to),current:r.current==null?null:number(r.current),issued:number(r.issued)}))}
 }

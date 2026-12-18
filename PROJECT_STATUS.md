@@ -100,3 +100,10 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 - Cài lại công cụ theo README ngoài checkout, build riêng và khởi động server nội bộ thành công. Chưa xác nhận cache công cụ được khôi phục tự động.
 - Đã thêm lựa chọn OQC NextERP theo hợp đồng đề xuất trong README, mặc định chưa cấu hình. Pending Loss từ chối đơn vị khác USD nếu nguồn chỉ rõ đơn vị, kiểm tra ngày đầu tháng và số liệu chi tiết. Nếu thiếu đơn vị vẫn dùng giả định USD cũ, cần đối chiếu staging. Nhân sự kiểm tra tổng có mặt, nghỉ và active so với chi tiết.
 - 36 test Node đạt, gồm route OQC với Auth và ERP giả lập. Chromium 1440px và 390px đạt với fixture. Bundle Edge Function đạt, chưa kiểm tra kiểu bằng Deno. Không thay đổi bundle docs hoặc deploy.
+
+## Kiểm thử bổ sung sau b9dfa50
+
+- Supabase Auth settings trả 200 và NextERP ping trả pong. Chưa đối chiếu báo cáo bằng tài khoản được duyệt.
+- Kiểm thử Edge Function với Auth và ERP giả lập cho Pending Loss và Nhân sự bao gồm kiểm tra Origin, email, ngày, tham số kỳ, đơn vị tiền tệ và tình huống không tải được định biên.
+- Khi ERP không cung cấp currency, giao diện cảnh báo USD là giả định. Tỷ lệ có mặt được đối chiếu với tổng có mặt và nghỉ, cho phép sai số làm tròn 0,005 điểm phần trăm.
+- 38 test Node đạt. Deno 2.9.9 kiểm tra kiểu index.ts đạt. Build riêng và Chromium 1440px/390px với fixture đạt. Không deploy.

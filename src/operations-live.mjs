@@ -78,6 +78,11 @@ export function mountOperationsLive(root, report, read, initialDate) {
     const keys=['current','opening','issued','saving','adjust','offset']
     if(!keys.every(k=>Number.isFinite(data.totals[k])))throw Error('Invalid amounts')
     status.textContent='NextERP · '+data.start+' → '+day+' · USD'
+    if(data.currencyConfirmed!==true){
+     const note=add(output,'p','NextERP chưa xác nhận đơn vị tiền tệ. USD là giả định cần đối chiếu trước khi sử dụng số liệu.')
+     note.className='opsLiveWarning'
+     note.setAttribute('role','alert')
+    }
     cards(keys.map((k,i)=>[['Pending Loss hiện tại','Đầu kỳ','Phát sinh','Saving','Điều chỉnh','Offset'][i],data.totals[k],'USD']))
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     add(output,'p','Số tiền USD được hiển thị riêng, không cộng với dữ liệu EA nhập trên trình duyệt.')
@@ -99,6 +104,8 @@ export function mountOperationsLive(root, report, read, initialDate) {
      return sum+row[key]
     },0)
     if(total('working')!==data.working||total('off')!==data.off||data.active!==data.working+data.off)throw Error('Inconsistent snapshot')
+    const attendance=data.active?100*data.working/data.active:null
+    if(attendance===null?data.attendance!=null:data.attendance==null||Math.abs(attendance-data.attendance)>0.005)throw Error('Inconsistent attendance')
     status.textContent='NextERP · Snapshot '+day
     cards([['Có mặt',data.working,'người'],['Nghỉ',data.off,'người'],['Active',data.active,'người'],['Định biên',data.target,''],['Tỷ lệ có mặt',data.attendance,'%']])
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
