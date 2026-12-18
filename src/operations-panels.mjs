@@ -87,7 +87,7 @@ export function renderPanels(report,data,day,ui){
   })
  }
  if(report==='pending'){
-  const ea=data.codes.filter(r=>r.unit==='EA'&&r.qty>0)
+  const ea=data.codes.filter(r=>Number.isFinite(r.qty)&&r.qty>0)
   const top=block('Top 10 mã Pending Loss chưa có kế hoạch','Chỉ tính mã có lịch ERP xác nhận và đơn vị EA.')
   chooser(top,'Kỳ kế hoạch',['1 tháng tới','1 tháng qua'],(body,i)=>{
    add(body,'p',planWindow(day,i).join(' → '))
@@ -96,11 +96,11 @@ export function renderPanels(report,data,day,ui){
    else if(ea.some(r=>Array.isArray(r.plans)))add(body,'p','Không có mã phù hợp trong dữ liệu đã xác nhận.')
    else missing(body,'lịch sản xuất theo mã EA')
   })
-  const idle=block('Top 7 mã Pending Loss > 2.000 EA')
-  chooser(idle,'Lọc mã tồn',['Tất cả mã EA','Không có kế hoạch và ngừng trên 30 ngày'],(body,i)=>{
+  const idle=block('Top 7 mã Pending Loss > 2.000','Theo số lượng tồn NextERP. Đơn vị theo từng mã chưa được API xác nhận.')
+  chooser(idle,'Lọc mã tồn',['Tất cả mã','Không có kế hoạch và ngừng trên 30 ngày'],(body,i)=>{
    const rows=ea.filter(r=>r.qty>2000&&(!i||r.idle>30&&Array.isArray(r.plans)&&!r.plans.some(p=>p>=day))).sort((a,b)=>b.qty-a.qty).slice(0,7)
-   if(rows.length)bars(body,rows.map(r=>[r.code,r.qty]),'EA')
-   else add(body,'p','Không có mã đủ điều kiện trong dữ liệu đã xác nhận.')
+   if(rows.length)bars(body,rows.map(r=>[r.code,r.qty]),'')
+   else add(body,'p',i?'Chưa có mã đủ điều kiện trong dữ liệu đã xác nhận. Cần lịch sản xuất và số ngày ngừng máy để lọc.':'Không có mã tồn trên 2.000 trong báo cáo.')
   })
   comparison('Material Loss Rate theo model',data.lossModels,'Cùng kỳ')
   const mix=block('Cơ cấu Pending Loss theo loại vật tư','Giá trị còn lại theo mã')

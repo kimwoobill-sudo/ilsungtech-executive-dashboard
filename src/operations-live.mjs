@@ -207,8 +207,10 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
      const trend=panel('Diễn biến Pending Loss','Các kỳ do NextERP trả về; dấu — khi chưa có giá trị tồn.')
      table(trend,['Từ ngày','Đến ngày','Phát sinh ('+unit+')','Tồn ('+unit+')'],data.trend.map(r=>[r.from,r.to,format(r.issued),format(r.current)]))
     }
-    if(data.codes.length)details('Đối chiếu theo mã',['Mã','Tên','Loại','Model','Còn lại ('+unit+')','Số lượng còn lại'],data.codes.map(r=>[r.code,r.name,r.kind,r.models,format(r.remaining),format(r.qty,r.unit)]),data.codes.map(r=>[r.code,r.name,r.models].join(' ')),data.codes.map(r=>r.kind),'Loại vật tư',data.codes,unit)
-    else empty(panel('Đối chiếu theo mã'),'Không có mã trong báo cáo.','Chọn ngày khác để đối chiếu; hệ thống không tạo dữ liệu thay thế.')
+    const positive=data.codes.filter(r=>r.qty>0).sort((a,b)=>b.qty-a.qty).slice(0,15)
+    const topCodes=panel('Top 15 mã tồn dương','Xếp theo số lượng còn lại. Giá trị tiền hiển thị riêng bằng USD.')
+    if(positive.length)table(topCodes,['Mã','Tên','Loại','Model','Số lượng còn lại','Giá trị (USD)'],positive.map(r=>[r.code,r.name,r.kind,r.models,format(r.qty,r.unit),format(r.remaining,'USD')]))
+    else empty(topCodes,'Không có mã tồn dương','Không có số lượng còn lại lớn hơn 0 trong báo cáo.')
    }else{
     if(!Array.isArray(data.rows)||!['working','off','active'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||data.target!=null&&(!Number.isFinite(data.target)||data.target<0)||data.attendance!=null&&(!Number.isFinite(data.attendance)||data.attendance<0||data.attendance>100))throw Error('Invalid manpower report')
     const total=key=>data.rows.reduce((sum,row)=>{

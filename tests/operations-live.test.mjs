@@ -83,27 +83,6 @@ test('detached report does not render a response after navigation or logout',asy
  assert.doesNotMatch(f.root.textContent,/0 USD/)
 })
 
-test('detail search ignores Vietnamese accents and combines with category without refetching',async()=>{
- const f=fixture(),result=pending();let calls=0
- result.pending.codes=[
-  {code:'A',name:'Vật liệu nhỏ',kind:'Material',models:'M1',remaining:10,qty:2},
-  {code:'B',name:'Rear',kind:'Rear',models:'M2',remaining:0,qty:0}
- ]
- mountOperationsLive(f.root,'pending',async()=>{calls++;return result},date)
- await settle()
- const search=f.all().find(n=>n.type==='search'),filter=f.find('select')
- const lastBody=()=>f.find('tbody')
- search.value='vat lieu';search.oninput()
- assert.match(lastBody().textContent,/Vật liệu nhỏ/)
- assert.doesNotMatch(lastBody().textContent,/Rear/)
- filter.value='Rear';filter.onchange()
- assert.match(f.root.textContent,/Không có kết quả phù hợp/)
- search.value='';search.oninput()
- assert.match(lastBody().textContent,/Rear/)
- assert.equal(calls,1)
- assert.match(f.root.textContent,/0 USD/)
-})
-
 test('unconfigured OQC has a separate message and no sample values',async()=>{
  const f=fixture()
  mountOperationsLive(f.root,'quality',async()=>{throw {status:501}},date)
@@ -130,31 +109,6 @@ test('attendance must agree with the snapshot after rounding',async()=>{
   await settle()
   assert.equal(f.root.attributes['data-state'],state)
  }
-})
-
-test('long reports paginate after filtering, clear filters and keep totals',async()=>{
- const f=fixture(),result=pending()
- result.pending.codes=Array.from({length:101},(_,i)=>({code:'P-'+i,name:'Item',kind:'K',models:'M',remaining:0,qty:i}))
- let requests=0
- mountOperationsLive(f.root,'pending',async()=>{requests++;return result},date)
- await settle()
- const button=label=>f.all().find(n=>n.tag==='button'&&n.textContent===label)
- const body=()=>f.find('tbody')
- assert.equal(body().children.length,50)
- button('Trang sau').onclick()
- assert.match(body().textContent,/P-50/)
- button('Trang sau').onclick()
- assert.equal(body().children.length,1)
- assert.equal(button('Trang sau').disabled,true)
- button('Trang trước').onclick()
- assert.match(f.root.textContent,/Trang 2 \/ 3/)
- const search=f.all().find(n=>n.type==='search')
- search.value='P-100';search.oninput()
- assert.equal(body().children.length,1)
- button('Xóa bộ lọc').onclick()
- assert.match(body().textContent,/P-0 /)
- assert.match(f.root.textContent,/Trang 1 \/ 3/)
- assert.equal(requests,1)
 })
 
 test('OQC compares the selected month with strict thresholds and distinguishes no inspection',async()=>{
@@ -204,23 +158,6 @@ test('filtered OQC uses weighted counts and sorts missing rates last in either d
  search.value='A0';search.oninput()
  assert.match(f.root.textContent,/SL lỗi 0 · OQC —/)
  search.value='missing';search.oninput()
- assert.doesNotMatch(f.root.textContent,/Tổng sau lọc/)
-})
-
-test('pending sorts signed numbers across pages and totals all matching codes',async()=>{
- const f=fixture(),result=pending()
- result.pending.codes=Array.from({length:52},(_,i)=>({code:'P'+i,name:'Part',kind:i===51?'Other':'Metal',models:'M',remaining:i-1,qty:0}))
- mountOperationsLive(f.root,'pending',async()=>result,date)
- await settle()
- const [filter,order]=f.all().filter(n=>n.tag==='select')
- filter.value='Metal';filter.onchange()
- order.value='desc';order.onchange()
- assert.equal(f.find('tbody').children[0].children[0].textContent,'P50')
- assert.match(f.root.textContent,/Tồn theo mã 1.224 USD/)
- f.all().find(n=>n.textContent==='Trang sau').onclick()
- assert.match(f.find('tbody').textContent,/P0 .* -1 /)
- f.all().find(n=>n.textContent==='Xóa bộ lọc').onclick()
- assert.equal(order.value,'')
  assert.doesNotMatch(f.root.textContent,/Tổng sau lọc/)
 })
 
@@ -282,4 +219,23 @@ test('Pending Loss displays owner-confirmed USD when ERP omits its currency fiel
  await settle()
  assert.match(f.root.textContent,/123 USD/)
  assert.doesNotMatch(f.root.textContent,/chưa rõ đơn vị|chưa xác nhận đơn vị/)
+})
+
+
+test('Pending Loss shows top positive quantities without an API unit field',async()=>{
+ const f=fixture(),result=pending()
+ result.pending.codes=Array.from({length:20},(_,i)=>({code:'P'+i,name:'Part',kind:'rear',models:'M',remaining:i,qty:i*1000,unit:null}))
+ result.pending.codes.push({code:'NEGATIVE',name:'Part',kind:'rear',models:'M',remaining:1,qty:-1,unit:null})
+ mountOperationsLive(f.root,'pending',async()=>result,date)
+ await settle()
+ const heading=f.all().find(n=>n.tag==='h2'&&n.textContent==='Top 15 mã tồn dương')
+ assert.ok(heading)
+ const panel=f.all().find(n=>n.children.includes(heading)),body=panel.children.flatMap(n=>[n,...n.children]).find(n=>n.tag==='table')
+ const tableBody=body.children.find(n=>n.tag==='tbody')
+ assert.equal(tableBody.children.length,15)
+ assert.match(tableBody.children[0].textContent,/P19/)
+ assert.doesNotMatch(panel.textContent,/NEGATIVE|P1 /)
+ assert.match(f.root.textContent,/Top 7 mã Pending Loss > 2.000/)
+ assert.match(f.root.textContent,/P19/)
+ assert.doesNotMatch(f.root.textContent,/Đối chiếu theo mã/)
 })
