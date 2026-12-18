@@ -14,7 +14,11 @@ export function attendancePayload(message,date,standard=null){
  if(days.length!==1||count(days[0].total)!==active||count(days[0].work)!==working)throw Error('Attendance totals disagree')
  let target=null,warning='Không tải được định biên theo bộ phận từ NextERP.'
  if(standard?.from_date===date&&standard?.to_date===date&&Array.isArray(standard.current)&&standard.current.length){
-  const key=(d,s)=>JSON.stringify([d.trim().toLocaleLowerCase('vi'),s.trim().toLocaleLowerCase('vi')])
+  const shift=s=>{
+   const value=s.trim().toLocaleLowerCase('vi')
+   return ({'ca ngày':'day','day':'day','ca đêm':'night','night':'night','hc':'hc'})[value]||value
+  }
+  const key=(d,s)=>JSON.stringify([d.trim().toLocaleLowerCase('vi'),shift(s)])
   const known=new Set(),required=new Set(rows.filter(r=>(r.working+r.off)>0).map(r=>key(r.department,r.shift)))
   let total=0,complete=true
   for(const r of standard.current){

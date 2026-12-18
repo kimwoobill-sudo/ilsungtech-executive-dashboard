@@ -21,3 +21,12 @@ test('standards require complete matching departments and shifts',()=>{
  assert.equal(attendancePayload(report(),date,standard).target,5.5)
  for(const invalid of [{...standard,to_date:'2026-12-17'},{...standard,current:standard.current.slice(0,1)},{...standard,current:[...standard.current,standard.current[0]]},{...standard,current:[standard.current[0],{...standard.current[1],standard:-1}]}])assert.equal(attendancePayload(report(),date,invalid).target,null)
 })
+
+test('normalizes observed shift labels and rejects duplicates after normalization',()=>{
+ const m=report()
+ m.current[1].shift='Ca ngày'
+ const standard={from_date:date,to_date:date,current:[{dept:'A',shift:'hc',standard:2},{dept:'B',shift:'day',standard:3}]}
+ assert.equal(attendancePayload(m,date,standard).target,5)
+ standard.current.push({dept:'B',shift:'Ca ngày',standard:3})
+ assert.equal(attendancePayload(m,date,standard).target,null)
+})
