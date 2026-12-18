@@ -1,0 +1,74 @@
+# Trạng thái dự án IL-SUNG TECH Executive Dashboard
+
+Mốc kiểm tra: 2026-12-18 UTC (đồng hồ Cloud). Đây là báo cáo kiểm tra phát triển, không phải xác nhận phát hành production.
+
+## Git và đồng bộ
+
+- Nhánh phát triển: `codex/operations-live-data`; commit từ laptop `22d99e558cf33d9828aa456818e10312052129d5` đã push lên GitHub và được fetch vào Cloud.
+- [Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) đang mở, base `main`. Không merge hoặc deploy production.
+- Chủ dự án đã đối chiếu hai thư mục trên laptop. Các diff đã xem cho thấy website thiếu hỗ trợ operations API có trong checkout; ba module nguồn khác chỉ thêm dòng trống. README/config Supabase và các file chung trong docs không khác sau khi bỏ qua khoảng trắng/dòng trống. Website thiếu một số asset đã build và license. Giữ cả hai thư mục, không chép đè hoặc xóa.
+- Kết quả so sánh test đầy đủ trên laptop chưa được cung cấp trọn vẹn; ảnh đã xem xác nhận ba test chỉ khác dòng trống. Không tuyên bố đã kiểm kê mọi file ignored hoặc mọi thư mục trên laptop.
+- Cloud bổ sung test hồi quy, kiểm tra định biên âm/tổng nhân lực an toàn và cảnh báo riêng cho lỗi API định biên. Tài liệu này được đưa vào cùng nhánh PR để lưu trên GitHub.
+
+## Cloud Environment
+
+- Đã đọc lại bản nháp revision 2 thành công: có install_script, start_skill và allowlist Supabase `etfzeockfzcmhpqvenah.supabase.co`.
+- Có một phiên bản environment đã publish từ trước; instance hiện dùng phiên bản đó. Chưa có bằng chứng bản setup mới đã publish. Runtime vẫn có custom allowed_hosts rỗng; network restricted đang enforced.
+- Bộ công cụ, cache và build nằm ngoài checkout tại `/workspace/dashboard-tools`, `/workspace/.npm-cache`, `/workspace/dashboard-build`; test/build đã chạy trên máy hiện tại.
+- Chưa tạo task mới để xác nhận snapshot khôi phục. Cần review/save/publish môi trường rồi thử build/test/start trong task mới trước khi kết luận tái sử dụng đã được kiểm chứng.
+
+## Chức năng hiện có trong mã
+
+- Tổng quan mặc định lũy kế tháng, sáu bộ lọc thời gian; báo cáo ngày/tháng và so sánh cùng giờ sản xuất.
+- Tích hợp production, revenue, forecast từ Next ERP qua Supabase function; kiểm tra dữ liệu và phân nhóm model/line.
+- Revenue Simulation được phân biệt với dữ liệu thực; Factory Action Center có liên kết nghiệp vụ.
+- Quản trị chi phí/lương/bảo hiểm, lịch làm việc theo tháng, ST theo ngày hiệu lực và nhập Excel; lưu local theo tài khoản.
+- Nhập chất lượng, Pending Loss và nhân lực theo ngày với validation; trình chiếu TV và xuất báo cáo.
+- Google OAuth PKCE, session trong sessionStorage, khóa dashboard khi chưa xác thực; function kiểm tra Google identity và email allowlist.
+
+Các mục trên được xác nhận từ mã nguồn/test; chưa chạy đầy đủ giao diện có đăng nhập. Quyền quản trị giao diện không thay thế quyền server-side.
+
+## Kết quả kiểm tra
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Build executive.js và bundle app.js | Đạt; output ghi ngoài checkout |
+| Node test suite | 21 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
+| Website trong Chromium headless | HTTP 200, title đúng, login hiển thị, dashboard locked, không có pageerror |
+| Dữ liệu thực trên website | Chưa đạt xác minh; UI báo không tải được báo cáo do kết nối ngoài bị chặn |
+| Supabase Auth settings | Proxy CONNECT 403; chưa tới được dịch vụ |
+| Next ERP `/api/method/ping` | Proxy CONNECT 403; chưa chứng minh ERP hoạt động hay lỗi |
+| Google Login end-to-end | Chưa kiểm tra; thiếu kết nối, approved session và staging redirect phù hợp |
+| ERP production/revenue/forecast thực | Chưa kiểm tra; không có session/credential server được xác minh |
+| Bundle Edge Function | esbuild chuyển đổi/bundle thành công; không thay thế Deno type check |
+| Route với dependency giả lập | Đạt: định biên hợp lệ, API định biên lỗi, thiếu định biên, định biên âm, thiếu token |
+| Production deploy | Không thực hiện |
+
+Cloud không có các biến ERP/Supabase liên quan trong process và không có secret binding được khai báo; điều này không chứng minh secrets của Edge Function production bị thiếu. Trình duyệt gọi Supabase; Supabase mới gọi ERP, nên Cloud không cần ERP secret cho phát triển frontend.
+
+## Kiểm tra secret
+
+Trong lần kiểm tra ban đầu đã quét 29 commit reachable trong các ref local (repository không shallow), 132 blob duy nhất: không thấy private key, GitHub token, AWS access ID, Supabase secret/service_role JWT hoặc literal ERP_KEY/ERP_SECRET theo các mẫu đã kiểm tra. Không in giá trị credential ra báo cáo. Publishable key trong docs/config.json là cấu hình công khai có chủ đích.
+
+Đây là kiểm tra theo mẫu, không bảo đảm tuyệt đối mọi secret đều được nhận diện; không bao phủ file chỉ có trên laptop, ref GitHub không được fetch hoặc cấu hình runtime production. `.env*`, node_modules và Excel `.xlsx` đã được ignore. Không thêm credential trong thay đổi tài liệu này.
+
+## API operations trong Draft PR
+
+- Thêm `report=pending` (lũy kế từ đầu tháng) và `report=manpower` theo snapshot_date, dùng cơ chế xác thực hiện có trước khi truy cập ERP.
+- Frontend reader kiểm tra ngày response, bỏ cache theo ngày khi request có filter và giữ giá trị 0/0%.
+- `tests/operations-api.test.mjs` có 6 test mới cho cân đối Pending Loss, giá trị không hữu hạn, ngày sai, attendance, định biên thiếu/0/âm, count không hợp lệ và tổng vượt giới hạn số nguyên an toàn.
+- Định biên âm bị từ chối; số FTE thập phân vẫn được giữ vì chưa xác minh ERP yêu cầu số nguyên. Lỗi tải API định biên có cảnh báo khác với chưa đủ lịch định biên; không đưa chi tiết lỗi hoặc credential vào response.
+- Giao diện hiện chưa gọi `report=pending`/`report=manpower`. Đây là hỗ trợ backend/reader; không tuyên bố Pending Loss và nhân lực trên màn hình đã chuyển sang dữ liệu live.
+- Chưa áp đặt khóa duy nhất cho dòng nhân lực khi chưa có hợp đồng ERP xác nhận department/type/shift là định danh đủ. Chưa xác minh đơn vị USD và schema thực tế với ERP.
+
+## Công việc tiếp theo
+
+1. Review Draft PR #1, giữ ở trạng thái draft đến khi các điểm tích hợp đã được xử lý. Không merge/push main hoặc deploy production khi chưa được duyệt.
+2. Chủ dự án review/save/publish Cloud Environment; kiểm chứng khôi phục trong task mới. Allowlist Supabase đã lưu trong draft nhưng runtime vẫn chặn ở lần kiểm tra kết nối gần nhất.
+3. Chuẩn bị staging Supabase/Google OAuth và tài khoản test được duyệt; giữ credential server-side. Không sao chép ERP secrets vào Cloud/frontend.
+4. Khi network đã mở, xác minh settings, callback/redirect, Google login/logout, email được duyệt/bị từ chối và đối chiếu production/revenue/forecast/pending/manpower với ERP. Xác nhận USD, semantics định biên, dòng trùng và schema; không sửa production để thử.
+5. Thực hiện task riêng tích hợp hai báo cáo vào UI: thể hiện nguồn, đơn vị và cảnh báo; không trộn USD với EA hoặc dữ liệu nhập tay.
+6. Kiểm thử navigation theo quyền, thời gian, mô phỏng, nhập Excel, trình chiếu, logout và mobile. Các test payload và route giả lập chưa thay thế các kiểm tra này.
+7. Cân nhắc manifest/lockfile dự án, CI build/test/secret scan và staging workflow. Dữ liệu localStorage vẫn chưa đồng bộ giữa thiết bị.
+
+Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã đã push có thể được phát triển trên Cloud mà không cần bật laptop; tiến trình server phải khởi động lại sau restore. Việc publish snapshot và khôi phục trong task mới chưa được xác nhận.

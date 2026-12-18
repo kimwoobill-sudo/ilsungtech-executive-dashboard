@@ -1,6 +1,6 @@
 # IL-SUNG TECH · Executive Dashboard
 
-Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST nhập trên máy lưu riêng theo tài khoản trong trình duyệt. Các khoản chi phí cố định và Viettech phân bổ theo ngày trong tuần từ thứ Hai đến thứ Sáu. Lợi nhuận thực chỉ dùng chi phí đã nhập và doanh thu có đủ giá.
+Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST nhập trên máy lưu riêng theo tài khoản trong trình duyệt. Các khoản chi phí cố định và Viettech phân bổ theo lịch làm việc quản trị; mặc định thứ Hai đến thứ Bảy, nghỉ Chủ nhật. Lợi nhuận thực chỉ dùng chi phí đã nhập và doanh thu có đủ giá.
 
 Các màn có nhãn Mô phỏng sử dụng dữ liệu minh họa. Không đưa dữ liệu nhân viên, file Excel nội bộ hoặc khóa riêng vào mã nguồn. Không dùng thiết bị chung để nhập thông tin lương. Đăng xuất không xóa dữ liệu nhập trên máy.
 
@@ -26,3 +26,69 @@ GitHub Pages dùng main, thư mục /docs. Chỉ đưa mã giao diện và cấu
 - Chạy supabase functions deploy production --project-ref PROJECT_REF từ thư mục gốc. Hàm tự xác thực qua Auth API trước khi đọc ERP. Danh sách email giới hạn quyền xem dữ liệu. Để giới hạn cả việc tạo tài khoản cần thêm Before User Created hook.
 - Điền url và publishableKey công khai vào docs/config.json sau khi kiểm tra quyền. Không dùng secret key hoặc service_role.
 - Kiểm tra phiên thiếu token bị từ chối, Google ngoài danh sách nhận 403 và tài khoản được duyệt khớp Production Progress cùng ngày, tất cả ca.
+
+
+## Kiến trúc và phát triển trên Cloud
+
+Luồng dữ liệu: trình duyệt → Supabase Auth (Google OAuth/PKCE) → Edge Function `production` → Next ERP (ERPNext). Frontend được phục vụ tĩnh từ `docs/`; ERP credential chỉ được đọc ở Edge Function.
+
+| Thành phần | Vai trò |
+| --- | --- |
+| `src/executive.js` | Giao diện điều hành, mô phỏng, chi phí, lịch làm việc, ST, nhập Excel và trình chiếu |
+| `src/app.js` | Supabase session, Google Login, gọi báo cáo, tích hợp dữ liệu thực |
+| `src/production.mjs` | Tính toán và kiểm tra dữ liệu sản xuất |
+| `src/operations.js` | Factory Action Center và liên kết nghiệp vụ |
+| `supabase/functions/production/index.ts` | Xác thực, allowlist email, kiểm tra tham số, đọc API ERP |
+| `tests/*.mjs` | Bộ test Node cho sản xuất, lịch, lương, forecast, line và operations |
+
+Lưu ý cập nhật so với mô tả đầu tài liệu: lịch làm việc hiện lấy từ cấu hình quản trị theo tháng; mặc định thứ Hai đến thứ Bảy, nghỉ Chủ nhật (`working()`), không còn mặc định chỉ thứ Hai đến thứ Sáu. Số mục hiển thị phụ thuộc quyền; ST nằm trong Quản trị.
+
+### Build và test không ghi đè bản hiện tại
+
+Cloud hiện dùng Node 24, Python 3, esbuild 0.28.2 và `@supabase/supabase-js` 2.120.1. Công cụ được cài ngoài checkout; không có package manifest/lockfile của dự án. Các lệnh sau chỉ ghi vào thư mục build riêng:
+
+```sh
+cd /workspace/ilsungtech-executive-dashboard
+mkdir -p /workspace/dashboard-tools /workspace/dashboard-build
+npm install --prefix /workspace/dashboard-tools --cache /workspace/.npm-cache --no-audit --no-fund --save-exact esbuild@0.28.2 @supabase/supabase-js@2.120.1 playwright-core@1.66.1
+cp -a docs/. /workspace/dashboard-build/
+/workspace/dashboard-tools/node_modules/.bin/esbuild src/executive.js --minify-whitespace --outfile=/workspace/dashboard-build/executive.js
+NODE_PATH=/workspace/dashboard-tools/node_modules /workspace/dashboard-tools/node_modules/.bin/esbuild src/app.js --bundle --minify --outfile=/workspace/dashboard-build/app.js
+node --test tests/*.mjs
+```
+
+Kiểm tra cổng trước khi chạy server nội bộ:
+
+```sh
+python3 -m http.server 3000 --bind 127.0.0.1 --directory /workspace/dashboard-build
+```
+
+Server này dành cho kiểm tra trong Cloud, không phải link truy cập từ điện thoại. Khi cần xem trên Web/Mobile, yêu cầu Codex cấu hình preview có xác thực; không dùng địa chỉ localhost trên điện thoại. Server phải khởi động lại sau khi môi trường được khôi phục. Đăng nhập thật trên preview cần OAuth redirect và CORS tương ứng trong môi trường thử nghiệm; không tự thêm preview vào production.
+
+### Tiếp tục trên ChatGPT Web và Mobile
+
+1. Trong Settings → Codex Cloud → Environments, mở môi trường `ilsungtech-executive-dashboard`, review/save cấu hình đã chuẩn bị và publish. Bản nháp đã lưu chưa chứng minh snapshot mới đã được publish.
+2. Mở Codex trong ChatGPT Web hoặc giao diện Mobile có hỗ trợ Cloud task, dùng cùng tài khoản/workspace, chọn repository và Cloud Environment này. Nếu ứng dụng Mobile không có bộ chọn Cloud, dùng trình duyệt Web được hỗ trợ. Kết nối GitHub cần còn hiệu lực; laptop không cần bật sau khi mã đã push.
+3. Bắt đầu task bằng: “Đọc README.md và PROJECT_STATUS.md, kiểm tra git status và origin/main, tiếp tục công việc …; không deploy production.” Dùng checkout sẵn có; mỗi task đã được cô lập, không cần tạo worktree.
+4. Yêu cầu báo cáo diff, build/test và preview nếu cần. Lưu công việc bằng commit trên nhánh phát triển và push/PR khi đã xác nhận; không dựa vào chat hoặc một phiên máy Cloud để lưu mã lâu dài. Merge/push main có thể kích hoạt GitHub Pages, nên cần phê duyệt trước.
+5. Kiểm tra task mới khôi phục được công cụ, chạy lại build/test và khởi động server. Đây là bước xác nhận tái sử dụng thực tế, chưa được thực hiện trong lần kiểm tra này.
+
+Mã chưa commit/chưa push trên laptop không tự xuất hiện trong Cloud. Dữ liệu chi phí/ST nhập trong dashboard nằm trong localStorage theo tài khoản và trình duyệt; không tự đồng bộ giữa laptop, Web, Mobile hay GitHub. Không đưa dữ liệu lương/Excel nội bộ vào repository để chuyển thiết bị.
+
+### Bảo mật và kiểm tra tích hợp
+
+- `docs/config.json` chứa URL Supabase và publishable key dùng công khai ở trình duyệt; không đặt ERP key/secret, Supabase secret key hoặc service_role trong frontend, Git, chat hay log.
+- `ERP_KEY`, `ERP_SECRET`, `APPROVED_EMAILS`, `DASHBOARD_ORIGIN` thuộc cấu hình server-side của Edge Function. `SUPABASE_URL` và `SUPABASE_ANON_KEY` được function sử dụng để kiểm tra user; không sao chép credential từ production sang Cloud.
+- `verify_jwt = false` trong Supabase config: function tự kiểm tra Bearer token qua Auth API, Google identity/email verified và allowlist trước khi đọc ERP. Cần kiểm chứng hành vi trên deployment; đọc mã nguồn chưa xác nhận cấu hình đang chạy.
+- Sau khi mở network cho Supabase, kiểm tra `/auth/v1/settings` bằng publishable key, Google provider, Site URL/redirect và callback trong Google Cloud. Không đăng nhập hoặc thay đổi cấu hình production tự động.
+- Trên staging với tài khoản được phép: kiểm tra thiếu token → 401 khi Origin hợp lệ; Origin sai/email ngoài allowlist → 403; ngày/tham số sai → 400; dữ liệu production/revenue/forecast khớp Next ERP. Chưa có session được cấp phép thì không tuyên bố đã kiểm thử end-to-end.
+- Nếu phát hiện secret trong Git, cần thu hồi/rotate và xử lý lịch sử có phê duyệt; chỉ xóa ở commit mới không đủ.
+
+Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới hạn kiểm tra và công việc tiếp theo.
+
+
+### Nhánh operations đang review
+
+[Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
+
+PR bổ sung API Pending Loss/Manpower và frontend reader, chưa nối hai báo cáo mới vào màn hình. Bộ test hiện có 21 test, gồm 6 test payload mới. Pending Loss đang khai báo USD, trong khi màn hình Pending Loss hiện có dùng EA; cần xác minh hợp đồng ERP và thiết kế UI trước khi tích hợp. Chưa merge hoặc deploy production.

@@ -1,0 +1,68 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {pendingPayload,manpowerPayload} from '../supabase/functions/production/operations.mjs'
+
+const date='2026-01-15',start='2026-01-01'
+const loss=()=>({from_date:start,to_date:date,opening:{amount:100},issued:{amount:20},saving:{amount:5},adjust:{amount:-2},offset:{amount:3},current:{amount:110},counted_from:start,generated_at:date,codes:[{code:'A',name:'Part',kind:'material',models:'M1',opening:100,issued:20,saving:5,adjust:-2,remaining:110,remaining_qty:11}],trend:[{from:start,to:date,current:null,issued:20}]})
+const row=()=>({department:'Assembly',employment_type:'CT',shift:'Day',work_qty:8,off_qty:2})
+const matrix=()=>({snapshot_date:date,rows:[row()]})
+const standard=(target=12)=>({plan_date:date,totals:{missing_line_shifts:0,standard_mp_total:target}})
+
+test('pending preserves signed adjustments, row quantities, unavailable trend and saving warning',()=>{
+ const input=loss();input.saving_error=true
+ const result=pendingPayload(input,start,date)
+ assert.equal(result.totals.current,110)
+ assert.equal(result.totals.adjust,-2)
+ assert.equal(result.codes[0].qty,11)
+ assert.equal(result.trend[0].current,null)
+ assert.ok(result.warning)
+ assert.equal(pendingPayload(loss(),start,date).warning,null)
+})
+
+test('pending rejects mismatched periods, non-finite amounts and unbalanced totals',()=>{
+ assert.throws(()=>pendingPayload(loss(),start,'2026-01-16'))
+ assert.throws(()=>pendingPayload({...loss(),from_date:'2025-12-01'},start,date))
+ for(const value of [NaN,Infinity,'20'])assert.throws(()=>pendingPayload({...loss(),issued:{amount:value}},start,date))
+ assert.throws(()=>pendingPayload({...loss(),current:{amount:999}},start,date))
+ assert.throws(()=>pendingPayload({...loss(),codes:{}},start,date))
+})
+
+test('manpower computes attendance and keeps zero distinct from missing values',()=>{
+ const result=manpowerPayload(matrix(),date,standard())
+ assert.equal(result.working,8);assert.equal(result.off,2)
+ assert.equal(result.active,10);assert.equal(result.attendance,80)
+ assert.equal(result.target,12);assert.equal(result.warning,null)
+ const empty=manpowerPayload({snapshot_date:date,rows:[]},date,standard(0))
+ assert.equal(empty.active,0);assert.equal(empty.attendance,null)
+ assert.equal(empty.target,0);assert.equal(empty.warning,null)
+})
+
+test('manpower distinguishes unavailable standards API from incomplete standards',()=>{
+ const missing=manpowerPayload(matrix(),date)
+ const failed=manpowerPayload(matrix(),date,null,true)
+ assert.equal(missing.target,null);assert.equal(failed.target,null)
+ assert.ok(missing.warning);assert.ok(failed.warning)
+ assert.notEqual(missing.warning,failed.warning)
+ for(const value of [{...standard(),plan_date:start},{...standard(),totals:{missing_line_shifts:1,standard_mp_total:12}}]){
+  assert.equal(manpowerPayload(matrix(),date,value).target,null)
+ }
+})
+
+test('manpower rejects invalid dates, negative/fractional counts and invalid targets',()=>{
+ assert.throws(()=>manpowerPayload(matrix(),start))
+ for(const key of ['work_qty','off_qty'])for(const value of [-1,1.5,Infinity,'8']){
+  assert.throws(()=>manpowerPayload({snapshot_date:date,rows:[{...row(),[key]:value}]},date))
+ }
+ for(const value of [-1,NaN,Infinity,'12'])assert.throws(()=>manpowerPayload(matrix(),date,standard(value)))
+ // A fractional staffing standard may represent an FTE; do not round it.
+ assert.equal(manpowerPayload(matrix(),date,standard(12.5)).target,12.5)
+})
+
+test('manpower rejects overflow within either aggregate and combined headcount',()=>{
+ const max=Number.MAX_SAFE_INTEGER
+ for(const rows of [
+  [{...row(),work_qty:max,off_qty:0},row()],
+  [{...row(),work_qty:0,off_qty:max},row()],
+  [{...row(),work_qty:max,off_qty:1}]
+ ])assert.throws(()=>manpowerPayload({snapshot_date:date,rows},date))
+})

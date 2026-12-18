@@ -31,11 +31,12 @@ Deno.serve(async req=>{
    const result=await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'custom',date:start,to_date:date})
    return reply(200,{date,pending:pendingPayload(result,start,date)})
   }
+  let standardUnavailable=false
   const [matrix,standard]=await Promise.all([
    get('ilsungtech_erp.api.weekly_manpower_entry.get_manpower_entry_matrix',{snapshot_date:date}),
-   get('ilsungtech_erp.api.standard_manpower.get_standard_manpower_view',{plan_date:date}).catch(()=>null)
+   get('ilsungtech_erp.api.standard_manpower.get_standard_manpower_view',{plan_date:date}).catch(()=>{standardUnavailable=true;return null})
   ])
-  return reply(200,{date,manpower:manpowerPayload(matrix,date,standard)})
+  return reply(200,{date,manpower:manpowerPayload(matrix,date,standard,standardUnavailable)})
  }
  if(query.get('report')==='revenue'){
   const start=query.get('period')==='month'?date.slice(0,8)+'01':date
