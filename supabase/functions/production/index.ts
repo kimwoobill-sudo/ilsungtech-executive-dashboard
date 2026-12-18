@@ -1,3 +1,4 @@
+import {pendingPayload,manpowerPayload} from './operations.mjs'
 const env=(key:string)=>Deno.env.get(key) || ''
 const headers={'Access-Control-Allow-Origin':env('DASHBOARD_ORIGIN'),'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'GET,OPTIONS','Cache-Control':'no-store','Content-Type':'application/json'}
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{headers,status})
@@ -17,6 +18,25 @@ Deno.serve(async req=>{
  if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return reply(400,{})
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
  const query=new URL(req.url).searchParams
+ if(['pending','manpower'].includes(query.get('report')||'')){
+  const get=async(method:string,params:Record<string,string>)=>{
+   const response=await fetch('https://next.il-sungtech.com/api/method/'+method+'?'+new URLSearchParams(params),{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(25000)})
+   if(!response.ok)throw Error('ERP unavailable')
+   const result=await response.json()
+   if(!result.message||result.exc)throw Error('Invalid ERP response')
+   return result.message
+  }
+  if(query.get('report')==='pending'){
+   const start=date.slice(0,8)+'01'
+   const result=await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'custom',date:start,to_date:date})
+   return reply(200,{date,pending:pendingPayload(result,start,date)})
+  }
+  const [matrix,standard]=await Promise.all([
+   get('ilsungtech_erp.api.weekly_manpower_entry.get_manpower_entry_matrix',{snapshot_date:date}),
+   get('ilsungtech_erp.api.standard_manpower.get_standard_manpower_view',{plan_date:date}).catch(()=>null)
+  ])
+  return reply(200,{date,manpower:manpowerPayload(matrix,date,standard)})
+ }
  if(query.get('report')==='revenue'){
   const start=query.get('period')==='month'?date.slice(0,8)+'01':date
   const endpoint='https://next.il-sungtech.com/api/method/ilsungtech_erp.il_sung_tech_erp.page.sales_forecast_dashboard.sales_forecast_dashboard.get_revenue_report'

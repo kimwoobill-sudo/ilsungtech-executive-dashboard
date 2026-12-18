@@ -13,8 +13,8 @@ const liveShift=()=>new Date(Date.now()-3600000).getUTCHours()<12?'Day':'Night'
 date.max=iso(Date.parse(today())+31*86400000)
 date.value=productionDay()
 let stMode='Auto',revenuePeriod='day'
-const num=v=>Number.isFinite(v)&&v?v.toLocaleString('vi-VN',{maximumFractionDigits:1}):'–'
-const pct=v=>v?num(v)+'%':'–'
+const num=v=>Number.isFinite(v)?v.toLocaleString('vi-VN',{maximumFractionDigits:1}):'–'
+const pct=v=>Number.isFinite(v)?num(v)+'%':'–'
 const diff=(a,b)=>b>0&&a!=null?(a/b-1)*100:null
 const change=v=>v==null?'Chưa có cơ sở so sánh':Math.abs(v)<.05?'Không đổi':(v>0?'▲ ':'▼ ')+pct(Math.abs(v))
 function add(root,tag,text,css=''){let n=document.createElement(tag);n.className=css;n.textContent=text;root.append(n);return n}
@@ -585,11 +585,15 @@ async function main(){
  if(!d||!date.validity.valid){status.textContent='Chọn ngày hợp lệ';return}
  const valid=()=>id===seq&&date.value===d
  async function read(day,force=false,filter=null){
- const cached=cache.get(day)
+ const cached=!filter&&cache.get(day)
  if(!force&&cached&&Date.now()-cached.time<600000)return cached.value
  const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+(await client.auth.getSession()).data.session?.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
  if(!res.ok)throw Object.assign(Error(),{status:res.status})
  const value=await res.json()
+ if(['pending','manpower'].includes(filter?.report)){
+ if(value.date!==day||value[filter.report]?.date!==day)throw Error('Invalid operations response')
+ return value
+ }
  if(filter?.report==='revenue'){if(value.date!==day||!value.revenue)throw Error();return value}
  if(filter?.report==='forecast'){
  if(value.date!==day||!('forecast' in value))throw Error()
