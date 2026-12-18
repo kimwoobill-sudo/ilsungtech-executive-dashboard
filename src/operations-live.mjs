@@ -191,13 +191,9 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(data.currency!=='USD'||!Array.isArray(data.codes)||!data.totals)throw Error('Invalid pending report')
     const keys=['current','opening','issued','saving','adjust','offset']
     if(!keys.every(k=>Number.isFinite(data.totals[k])))throw Error('Invalid amounts')
-    const unit=data.currencyConfirmed?'USD':'chưa rõ đơn vị'
+    // The owner confirmed that this NextERP Pending Loss report is in USD.
+    const unit='USD'
     status.textContent='NextERP · '+data.start+' → '+day+' · '+unit
-    if(data.currencyConfirmed!==true){
-     const note=add(output,'p','NextERP chưa xác nhận đơn vị tiền tệ.')
-     note.className='opsLiveWarning'
-     note.setAttribute('role','alert')
-    }
     if(data.ea)cards([['Pending Loss hiện tại',data.ea.current,'EA'],['Forecast cuối tháng',data.ea.forecast,'EA'],['Loss phát sinh',data.ea.issued,'EA'],['Giảm Loss',data.ea.reduced,'EA'],['Pending Loss đầu kỳ',data.ea.opening,'EA']])
     cards(keys.map((k,i)=>[['Pending Loss hiện tại','Đầu kỳ','Phát sinh','Saving','Điều chỉnh','Offset'][i],data.totals[k],unit]))
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}

@@ -271,3 +271,15 @@ test('poll follows production day, pauses with filters, and never polls a histor
  await poll(Date.now()+601000)
  assert.equal(calls.length,4)
 })
+
+
+test('Pending Loss displays owner-confirmed USD when ERP omits its currency field',async()=>{
+ const f=fixture(),value=pending()
+ value.pending.currencyConfirmed=false
+ value.pending.totals.current=123
+ value.pending.codes=[{code:'M',name:'Part',kind:'Rear',models:'S',remaining:123,qty:10}]
+ mountOperationsLive(f.root,'pending',async()=>value,date)
+ await settle()
+ assert.match(f.root.textContent,/123 USD/)
+ assert.doesNotMatch(f.root.textContent,/chưa rõ đơn vị|chưa xác nhận đơn vị/)
+})

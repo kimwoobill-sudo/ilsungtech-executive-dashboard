@@ -106,7 +106,7 @@ export function renderPanels(report,data,day,ui){
   const mix=block('Cơ cấu Pending Loss theo loại vật tư','Giá trị còn lại theo mã')
   const groups=new Map()
   for(const r of data.codes)groups.set(r.kind,(groups.get(r.kind)||0)+r.remaining)
-  table(mix,['Loại vật tư','Tồn'],Array.from(groups,([kind,v])=>[kind,format(v,data.currencyConfirmed?'USD':'')]))
+  table(mix,['Loại vật tư','Tồn'],Array.from(groups,([kind,v])=>[kind,format(v,'USD')]))
  }
  if(report==='manpower'){
   const types=new Map()
