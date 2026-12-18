@@ -67,7 +67,7 @@ Server này dành cho kiểm tra trong Cloud, không phải link truy cập từ
 
 ### Tiếp tục trên ChatGPT Web và Mobile
 
-1. Trong Settings → Codex Cloud → Environments, mở môi trường `ilsungtech-executive-dashboard`, review/save cấu hình đã chuẩn bị và publish. Bản nháp đã lưu chưa chứng minh snapshot mới đã được publish.
+1. Trong Settings → Codex Cloud → Environments, mở môi trường `ilsungtech-executive-dashboard`, môi trường đã có phiên bản publish mới được xác nhận. Khi đổi thiết lập, review/save rồi publish bản cập nhật; máy đang chạy không tự chuyển sang phiên bản mới.
 2. Mở Codex trong ChatGPT Web hoặc giao diện Mobile có hỗ trợ Cloud task, dùng cùng tài khoản/workspace, chọn repository và Cloud Environment này. Nếu ứng dụng Mobile không có bộ chọn Cloud, dùng trình duyệt Web được hỗ trợ. Kết nối GitHub cần còn hiệu lực; laptop không cần bật sau khi mã đã push.
 3. Bắt đầu task bằng: “Đọc README.md và PROJECT_STATUS.md, kiểm tra git status và origin/main, tiếp tục công việc …; không deploy production.” Dùng checkout sẵn có; mỗi task đã được cô lập, không cần tạo worktree.
 4. Yêu cầu báo cáo diff, build/test và preview nếu cần. Lưu công việc bằng commit trên nhánh phát triển và push/PR khi đã xác nhận; không dựa vào chat hoặc một phiên máy Cloud để lưu mã lâu dài. Merge/push main có thể kích hoạt GitHub Pages, nên cần phê duyệt trước.
@@ -91,7 +91,7 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới h
 
 [Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
 
-PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 27 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
+PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 28 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
 
 
 Kiểm tra giao diện operations với dữ liệu giả lập (không đăng nhập hoặc gọi ERP thật), sau khi build và chạy server nội bộ theo hướng dẫn trên:
@@ -101,3 +101,12 @@ NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-operations-
 ```
 
 Script dùng Chromium tại `/usr/bin/chromium`; có thể đặt `CHROMIUM_PATH` và `DASHBOARD_TEST_URL` cho môi trường khác. Kiểm tra nguồn nhập tay/NextERP, USD và giá trị 0, cảnh báo thiếu định biên, lỗi API, dữ liệu nhãn chứa HTML được hiển thị như văn bản, dữ liệu localStorage được giữ nguyên và dashboard khóa khi đăng xuất. Đây là kiểm tra với fixture, không phải xác nhận số liệu production.
+
+
+### Hoàn thiện thiết kế báo cáo operations
+
+- Pending Loss: bộ chọn nguồn có trạng thái đang chọn; thanh ngày báo cáo, thẻ tổng hợp USD, công thức cân đối, top 6 mã có giá trị tồn dương, diễn biến theo kỳ khi ERP có dữ liệu, tìm kiếm mã/tên/model và lọc loại vật tư.
+- Nhân lực: thẻ có mặt/nghỉ/active/định biên/tỷ lệ có mặt, cảnh báo nguồn, biểu đồ có mặt theo bộ phận và chi tiết lọc theo ca. Không suy ra định biên từng bộ phận từ định biên tổng.
+- Tìm kiếm không phân biệt dấu tiếng Việt; bộ lọc chỉ tác động bảng chi tiết, không thay đổi tổng báo cáo hoặc gọi lại API. Trạng thái rỗng, không tìm thấy, tải và lỗi được phân biệt.
+- `docs/operations-live.css` chứa style riêng, được liên kết trong index.html. Bảng cuộn nội bộ, tiêu đề bảng giữ vị trí, focus bàn phím rõ; mục điều hướng mobile tự cuộn vào vùng nhìn thấy.
+- Không thêm forecast hoặc lịch sản xuất giả vào báo cáo thật. Các biểu đồ chỉ trình bày trường có trong response; schema và số liệu vẫn cần đối chiếu staging.

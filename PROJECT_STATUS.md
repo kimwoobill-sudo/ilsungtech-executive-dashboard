@@ -13,9 +13,9 @@ Mốc kiểm tra: 2026-12-18 UTC (đồng hồ Cloud). Đây là báo cáo kiể
 ## Cloud Environment
 
 - Đã đọc lại bản nháp revision 2 thành công: có install_script, start_skill và allowlist Supabase `etfzeockfzcmhpqvenah.supabase.co`.
-- Có một phiên bản environment đã publish từ trước; instance hiện dùng phiên bản đó. Chưa có bằng chứng bản setup mới đã publish. Runtime vẫn có custom allowed_hosts rỗng; network restricted đang enforced.
+- Environment status hiện xác nhận phiên bản publish mới khác source version của instance đang chạy. Ảnh giao diện người dùng cũng hiển thị Environment published. Máy trong cuộc trò chuyện này vẫn dùng source cũ, custom allowed_hosts rỗng; publish không tự cập nhật instance cũ.
 - Bộ công cụ, cache và build nằm ngoài checkout tại `/workspace/dashboard-tools`, `/workspace/.npm-cache`, `/workspace/dashboard-build`; test/build đã chạy trên máy hiện tại.
-- Chưa tạo task mới để xác nhận snapshot khôi phục. Cần review/save/publish môi trường rồi thử build/test/start trong task mới trước khi kết luận tái sử dụng đã được kiểm chứng.
+- Chưa tạo task mới để xác nhận snapshot khôi phục. Cần chọn môi trường đã publish rồi thử build/test/start trong task mới trước khi kết luận tái sử dụng đã được kiểm chứng.
 
 ## Chức năng hiện có trong mã
 
@@ -33,7 +33,7 @@ Các mục trên được xác nhận từ mã nguồn/test; chưa chạy đầy
 | Kiểm tra | Kết quả |
 | --- | --- |
 | Build executive.js và bundle app.js | Đạt; output ghi ngoài checkout |
-| Node test suite | 27 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
+| Node test suite | 28 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
 | Website trong Chromium headless | HTTP 200; kiểm tra operations với fixture ở 1440px/390px đạt, không pageerror; kiểm tra khóa khi logout và giữ dữ liệu nhập tay |
 | Dữ liệu thực trên website | Chưa đạt xác minh; UI báo không tải được báo cáo do kết nối ngoài bị chặn |
 | Supabase Auth settings | Proxy CONNECT 403; chưa tới được dịch vụ |
@@ -59,17 +59,27 @@ Trong lần kiểm tra ban đầu đã quét 29 commit reachable trong các ref 
 - `tests/operations-api.test.mjs` có 6 test mới cho cân đối Pending Loss, giá trị không hữu hạn, ngày sai, attendance, định biên thiếu/0/âm, count không hợp lệ và tổng vượt giới hạn số nguyên an toàn.
 - Định biên âm bị từ chối; số FTE thập phân vẫn được giữ vì chưa xác minh ERP yêu cầu số nguyên. Lỗi tải API định biên có cảnh báo khác với chưa đủ lịch định biên; không đưa chi tiết lỗi hoặc credential vào response.
 - Hai màn hình có nút chọn nguồn “Nhập trên trình duyệt” (mặc định) và “NextERP · Thử nghiệm”. Chế độ NextERP gọi report tương ứng, hiển thị ngày/nguồn/cảnh báo và lỗi riêng. Không dùng dữ liệu nhập tay để thay thế API lỗi; không sửa localStorage. Pending Loss USD không được cộng vào EA. Đã kiểm tra với fixture, chưa xác minh dữ liệu live.
-- Thêm 6 test renderer cho USD/0, retry/lỗi, response sai ngày/đơn vị, thiếu định biên, đổi ngày và response đến sau khi rời trang. Script Chromium `scripts/check-operations-ui.cjs` kiểm tra hai viewport, nhãn HTML không thực thi, chuyển nguồn, giữ dữ liệu nhập tay và logout.
+- Thêm 7 test renderer cho USD/0, retry/lỗi, response sai ngày/đơn vị, thiếu định biên, đổi ngày và response đến sau khi rời trang. Script Chromium `scripts/check-operations-ui.cjs` kiểm tra hai viewport, nhãn HTML không thực thi, chuyển nguồn, giữ dữ liệu nhập tay và logout.
 - Chưa áp đặt khóa duy nhất cho dòng nhân lực khi chưa có hợp đồng ERP xác nhận department/type/shift là định danh đủ. Chưa xác minh đơn vị USD và schema thực tế với ERP.
 
 ## Công việc tiếp theo
 
 1. Review Draft PR #1, giữ ở trạng thái draft đến khi các điểm tích hợp đã được xử lý. Không merge/push main hoặc deploy production khi chưa được duyệt.
-2. Chủ dự án review/save/publish Cloud Environment; kiểm chứng khôi phục trong task mới. Allowlist Supabase đã lưu trong draft nhưng runtime vẫn chặn ở lần kiểm tra kết nối gần nhất.
+2. Mở task mới bằng Cloud Environment đã publish để kiểm chứng khôi phục. Allowlist Supabase đã lưu nhưng instance cũ vẫn chặn; chưa xác minh kết nối từ instance dùng phiên bản mới.
 3. Chuẩn bị staging Supabase/Google OAuth và tài khoản test được duyệt; giữ credential server-side. Không sao chép ERP secrets vào Cloud/frontend.
 4. Khi network đã mở, xác minh settings, callback/redirect, Google login/logout, email được duyệt/bị từ chối và đối chiếu production/revenue/forecast/pending/manpower với ERP. Xác nhận USD, semantics định biên, dòng trùng và schema; không sửa production để thử.
-5. Review chế độ UI thử nghiệm với người dùng trên staging. Đối chiếu số liệu/đơn vị trước khi chuyển nguồn mặc định hoặc mở rộng biểu đồ; không trộn USD với EA hoặc dữ liệu nhập tay.
+5. Review thiết kế UI đã bổ sung với người dùng trên staging. Đối chiếu số liệu/đơn vị trước khi chuyển nguồn mặc định; không trộn USD với EA hoặc dữ liệu nhập tay.
 6. Kiểm thử navigation theo quyền, thời gian, mô phỏng, nhập Excel, trình chiếu, logout và mobile. Các test payload và route giả lập chưa thay thế các kiểm tra này.
 7. Cân nhắc manifest/lockfile dự án, CI build/test/secret scan và staging workflow. Dữ liệu localStorage vẫn chưa đồng bộ giữa thiết bị.
 
-Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã đã push có thể được phát triển trên Cloud mà không cần bật laptop; tiến trình server phải khởi động lại sau restore. Việc publish snapshot và khôi phục trong task mới chưa được xác nhận.
+Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã đã push có thể được phát triển trên Cloud mà không cần bật laptop; tiến trình server phải khởi động lại sau restore. Đã xác nhận có phiên bản publish mới; việc khôi phục trong task mới chưa được xác minh.
+
+
+## Phần thiết kế đã bổ sung
+
+- Pending Loss có biểu đồ top mã tồn dương, công thức cân đối và bảng kỳ do ERP trả về; không tự lấp giá trị tồn còn thiếu.
+- Nhân lực có biểu đồ số người có mặt tổng hợp theo bộ phận; không coi đây là định biên từng bộ phận.
+- Bảng chi tiết có tìm kiếm tiếng Việt không dấu và lọc loại vật tư/ca, số dòng phù hợp và thông báo khi không có kết quả. Thẻ tổng hợp vẫn thể hiện toàn bộ snapshot.
+- Stylesheet riêng cho operations: thanh ngày, nhóm chọn nguồn, thẻ KPI, cảnh báo, empty/error/loading, focus bàn phím, bảng cuộn và layout mobile. Navigation mobile giữ mục đang chọn trong khung nhìn.
+- Chromium đã kiểm tra desktop 1440px và mobile 390px với fixture, gồm filter kết hợp search, không tràn trang ngang, dữ liệu nhập tay không đổi và logout; ảnh kiểm tra chỉ chứa dữ liệu giả lập.
+- Các phần chưa hoàn tất phụ thuộc tích hợp: xác minh Google Login/ERP thật, schema chất lượng tự động, dữ liệu định biên chi tiết và kiểm chứng restore ở task mới. Không thêm API không được xác nhận hoặc dữ liệu mẫu vào chế độ thật.

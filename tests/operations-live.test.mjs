@@ -79,3 +79,24 @@ test('detached report does not render a response after navigation or logout',asy
  f.root.isConnected=false;resolve(pending());await settle()
  assert.doesNotMatch(f.root.textContent,/0 USD/)
 })
+
+test('detail search ignores Vietnamese accents and combines with category without refetching',async()=>{
+ const f=fixture(),result=pending();let calls=0
+ result.pending.codes=[
+  {code:'A',name:'Vật liệu nhỏ',kind:'Material',models:'M1',remaining:10,qty:2},
+  {code:'B',name:'Rear',kind:'Rear',models:'M2',remaining:0,qty:0}
+ ]
+ mountOperationsLive(f.root,'pending',async()=>{calls++;return result},date)
+ await settle()
+ const search=f.all().find(n=>n.type==='search'),filter=f.find('select')
+ const lastBody=()=>f.all().filter(n=>n.tag==='tbody').at(-1)
+ search.value='vat lieu';search.oninput()
+ assert.match(lastBody().textContent,/Vật liệu nhỏ/)
+ assert.doesNotMatch(lastBody().textContent,/Rear/)
+ filter.value='Rear';filter.onchange()
+ assert.match(f.root.textContent,/Không có kết quả phù hợp/)
+ search.value='';search.oninput()
+ assert.match(lastBody().textContent,/Rear/)
+ assert.equal(calls,1)
+ assert.match(f.root.textContent,/0 USD/)
+})
