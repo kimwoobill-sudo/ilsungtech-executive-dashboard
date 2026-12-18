@@ -33,12 +33,13 @@ export async function check(date,env,request) {
  const reader=operationsReader(env,request)
  const results={}
  for (const report of reports) {
-  if (!reader.available.includes(report)) {
+  const inspect=report==='quality'&&reader.inspectOqc
+  if (!inspect&&!reader.available.includes(report)) {
    results[report]={status:'method_not_configured'}
    continue
   }
   try {
-   results[report]=coverage(report,await reader.read(report,date))
+   results[report]=inspect?await inspect(date):coverage(report,await reader.read(report,date))
   } catch (error) {
    const status=/^ERP HTTP [45]\d\d$/.test(error?.message)?'http_'+error.message.slice(-3)
     :error?.name==='TimeoutError'?'timeout':error instanceof TypeError?'transport_or_schema_error':'invalid_report'

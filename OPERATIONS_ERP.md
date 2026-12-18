@@ -40,10 +40,14 @@ Chạy trên máy chủ tin cậy đã có biến môi trường ERP_KEY và ERP
 node scripts/check-nexterp.mjs 2026-01-15
 ```
 
-Script dùng chung reader.mjs với Edge Function, chỉ gọi GET đến NextERP, không theo chuyển hướng, không lưu phản hồi. Đầu ra JSON chỉ gồm trạng thái và danh sách trường cần kiểm tra. Mã thoát 0 khi tất cả nhóm được kiểm tra đều có dữ liệu, 1 khi cần kiểm tra thêm.
+Script dùng chung reader.mjs với Edge Function, gọi POST đọc báo cáo OQC gốc và GET cho các nguồn còn lại, không theo chuyển hướng, không lưu phản hồi. Đầu ra JSON chỉ gồm trạng thái và danh sách trường cần kiểm tra. Mã thoát 0 khi tất cả nhóm được kiểm tra đều có dữ liệu, 1 khi cần kiểm tra thêm.
 
 - `missing_server_credentials` cho biết máy chạy lệnh thiếu cấu hình. Không suy ra trạng thái máy chủ khác.
 - `method_not_configured` cho biết phương thức OQC chưa được đặt hoặc tên không hợp lệ.
 - `partial` cho biết báo cáo đọc được nhưng còn nhóm chỉ số trống hoặc thiếu. Một ngày không phát sinh có thể dẫn đến trạng thái này. Hãy đối chiếu với ngày có dữ liệu.
 - `http_403` cho biết API từ chối yêu cầu. `invalid_report` và `transport_or_schema_error` yêu cầu kiểm tra phản hồi hoặc kết nối tại máy chủ.
 - `ok` xác nhận các kiểm tra cấu trúc đã đạt. Vẫn cần đối chiếu số liệu và kiểm thử phiên Google qua Supabase trước khi phát hành.
+
+## OQC Dashboard gốc
+
+Ảnh Network xác nhận `ilsungtech_erp.il_sung_tech_erp.page.oqc_dashboard.oqc_dashboard.get_report` dùng POST form URL-encoded, period=day, date theo ngày chọn, team/line/model/group là chuỗi JSON `[]` và refresh=0. Khi ERP_OQC_METHOD trùng tên này, check-nexterp kiểm tra kỳ và chỉ xuất tên trường thuộc danh sách cho phép ở rows[0], hourly[0], trend[0], previous. Trạng thái mapping_pending giữ báo cáo gốc ngoài danh sách khả dụng cho website đến khi xác minh cách tính lượt lỗi, sản lượng và Scrap. Không áp dụng quy tắc số sản phẩm lỗi của hợp đồng thử nghiệm cho lượt lỗi.

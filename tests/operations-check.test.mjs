@@ -40,3 +40,24 @@ test('unknown currency, unknown unit and missing plan are flagged independently'
  for(const field of ['currency','codes.unit','codes.plans','codes.idle_days'])assert.ok(result.reports.pending.missing.includes(field))
  assert.ok(!JSON.stringify(result).includes(secret))
 })
+
+test('native OQC uses exact daily POST form and diagnostics disclose no business values',async()=>{
+ const {operationsReader,oqcDashboard}=await import('../supabase/functions/production/reader.mjs')
+ const config=k=>k==='ERP_OQC_METHOD'?oqcDashboard:env(k)
+ const calls=[]
+ const request=async(url,init)=>{
+  if(init.method!=='POST')return new Response('',{status:403})
+  calls.push(new Request(url,init))
+  return Response.json({message:{period:'day',from_date:date,to_date:date,rows:[{line:secret,team:secret,ng:54,private:secret}],previous:{out:23,mng:1}}})
+ }
+ const reader=operationsReader(config,request)
+ assert.ok(!reader.available.includes('quality'))
+ const result=await check(date,config,request)
+ assert.equal(calls.length,1)
+ assert.equal(calls[0].url,'https://next.il-sungtech.com/api/method/'+oqcDashboard)
+ assert.match(calls[0].headers.get('Content-Type'),/^application\/x-www-form-urlencoded/)
+ assert.deepEqual(Object.fromEntries(await calls[0].formData()),{period:'day',date,team:'[]',line:'[]',model:'[]',group:'[]',refresh:'0'})
+ assert.deepEqual(result.reports.quality,{status:'mapping_pending',rows:['team','line','ng'],hourly:[],trend:[],previous:['out','mng']})
+ assert.ok(!JSON.stringify(result).includes(secret))
+ await assert.rejects(reader.inspectOqc('2026-01-16'),/period/)
+})
