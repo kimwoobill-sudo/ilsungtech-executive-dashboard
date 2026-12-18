@@ -1,4 +1,4 @@
-import {attendancePayload} from './attendance.mjs'
+import {activeAttendance} from './attendance.mjs'
 import {nativeQuality,nativeQualityMonth} from './oqc.mjs'
 import {qualityPayload, pendingPayload} from './operations.mjs'
 
@@ -59,7 +59,7 @@ export function operationsReader(env, request = fetch) {
    get('ilsungtech_erp.api.workforce_report.get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''}),
    get('ilsungtech_erp.api.workforce_report.get_department_standard_report',{period:'day',date,to_date:''}).catch(()=>null)
   ])
-  return attendancePayload(attendance,date,standard)
+  return activeAttendance(attendance,date,standard)
  }
  return {available,read}
 }

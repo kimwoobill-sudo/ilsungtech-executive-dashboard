@@ -16,7 +16,7 @@ test('diagnostics isolate endpoints and omit sensitive values, preserving zero',
   calls.push([new URL(url).origin,options.method,options.redirect])
   if(url.includes('fixture'))return Response.json({message:{date,rows:[{line:secret,inspected:10,defective:0}],dashboard:{goal:0,mtdRate:0}}})
   if(url.includes('unplan_loss'))return new Response(secret,{status:403})
-  return Response.json({message:{period:'day',date,from_date:date,to_date:date,current:[{dept:secret,etype:'CT',shift:'D',work:0,total:1}],daily:[{key:date,work:0,total:1}]}})
+  return Response.json({message:{period:'day',date,from_date:date,to_date:date,current:[{dept:secret,etype:'CT',shift:'Ca ngày',work:0,total:1}],daily:[{key:date,work:0,total:1}]}})
  })
  assert.equal(calls.length,4)
  assert.deepEqual(calls.map(call=>call[1]),['GET','POST','POST','POST'])

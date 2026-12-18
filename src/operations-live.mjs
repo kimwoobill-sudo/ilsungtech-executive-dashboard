@@ -222,7 +222,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(total('working')!==data.working||total('off')!==data.off||data.active!==data.working+data.off)throw Error('Inconsistent snapshot')
     const attendance=data.active?100*data.working/data.active:null
     if(attendance===null?data.attendance!=null:data.attendance==null||Math.abs(attendance-data.attendance)>0.005)throw Error('Inconsistent attendance')
-    status.textContent='NextERP · Snapshot '+day
+    status.textContent='NextERP · Snapshot '+day+(data.scopeLabel?' · '+data.scopeLabel:'')
     cards([['Working hiện tại',data.working,'người'],['Active hiện tại',data.active,'người'],['Tỷ lệ đi làm tổng',data.attendance,'%'],['Nghỉ',data.off,'người'],['Định biên',data.target,''],['Thiếu định biên',data.target==null?null:Math.max(0,data.target-data.working),'người']])
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     if(data.target==null&&!data.warning)add(output,'p','Chưa có định biên hợp lệ; không tính thiếu hụt.')

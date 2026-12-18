@@ -30,3 +30,14 @@ test('normalizes observed shift labels and rejects duplicates after normalizatio
  standard.current.push({dept:'B',shift:'Ca ngày',standard:3})
  assert.equal(attendancePayload(m,date,standard).target,null)
 })
+
+test('active shift compares consistent attendance and standards across Vietnam shift boundaries',async()=>{
+ const {activeAttendance}=await import('../supabase/functions/production/attendance.mjs')
+ const m={period:'day',date,from_date:date,to_date:date,current:[{dept:'A',etype:'CT',shift:'Ca ngày',work:20,total:22},{dept:'A',etype:'CT',shift:'Ca đêm',work:15,total:16},{dept:'B',etype:'CT',shift:'HC',work:3,total:4}],daily:[{key:date,work:38,total:42}]}
+ const standard={from_date:date,to_date:date,current:[{dept:'A',shift:'day',standard:24},{dept:'A',shift:'night',standard:18},{dept:'B',shift:'hc',standard:5}]}
+ for(const [when,scope,working,target] of [['2026-12-18T01:00:00Z','day',23,29],['2026-12-18T13:00:00Z','night',15,18],['2026-12-18T17:00:00Z','night',15,18]]){
+  const result=activeAttendance(m,date,standard,new Date(when))
+  assert.deepEqual([result.scope,result.working,result.target],[scope,working,target])
+ }
+ assert.equal(activeAttendance(m,date,standard,new Date('2026-12-20T13:00:00Z')).scope,'day')
+})
