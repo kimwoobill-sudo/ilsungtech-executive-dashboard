@@ -16,7 +16,7 @@
 | Báo cáo | Phương thức | Phạm vi |
 |---|---|---|
 | Chất lượng | ERP_OQC_METHOD thuộc ilsungtech_erp | OQC Dashboard gốc dùng POST theo hợp đồng bên dưới. Phương thức thử nghiệm cũ dùng GET theo date với inspected và defective. |
-| Pending Loss | ilsungtech_erp.api.unplan_loss.get_unplan_loss | period=custom, date đầu tháng, to_date ngày chốt. Các trường tiền theo operations.mjs. Nếu thiếu currency thì không gắn nhãn USD trên giao diện. |
+| Pending Loss | ilsungtech_erp.api.unplan_loss.get_unplan_loss | POST form period=closing, date ngày chốt, line và model là chuỗi JSON `[]`, refresh=0. Các trường tiền theo operations.mjs. Nếu thiếu currency thì không gắn nhãn USD trên giao diện. |
 | Nhân lực | ilsungtech_erp.api.weekly_manpower_entry.get_manpower_entry_matrix | snapshot_date. Working và Off theo department, employment_type, shift. Active hiện tính bằng Working + Off, cần kiểm chứng cách tính và tránh trùng người. |
 | Định biên | ilsungtech_erp.api.standard_manpower.get_standard_manpower_view | plan_date. Chỉ hiện tổng nếu không thiếu line/ca. Không phân bổ tổng xuống từng bộ phận. |
 
@@ -40,7 +40,7 @@ Chạy trên máy chủ tin cậy đã có biến môi trường ERP_KEY và ERP
 node scripts/check-nexterp.mjs 2026-01-15
 ```
 
-Script dùng chung reader.mjs với Edge Function, gọi POST đọc báo cáo OQC gốc và GET cho các nguồn còn lại, không theo chuyển hướng, không lưu phản hồi. Đầu ra JSON chỉ gồm trạng thái và danh sách trường cần kiểm tra. Mã thoát 0 khi tất cả nhóm được kiểm tra đều có dữ liệu, 1 khi cần kiểm tra thêm.
+Script dùng chung reader.mjs với Edge Function, gọi POST đọc báo cáo OQC gốc và Pending Loss, GET cho Nhân lực, không theo chuyển hướng, không lưu phản hồi. Đầu ra JSON chỉ gồm trạng thái và danh sách trường cần kiểm tra. Mã thoát 0 khi tất cả nhóm được kiểm tra đều có dữ liệu, 1 khi cần kiểm tra thêm.
 
 - `missing_server_credentials` cho biết máy chạy lệnh thiếu cấu hình. Không suy ra trạng thái máy chủ khác.
 - `method_not_configured` cho biết phương thức OQC chưa được đặt hoặc tên không hợp lệ.

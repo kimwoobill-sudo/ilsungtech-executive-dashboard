@@ -20,7 +20,9 @@ test('diagnostics isolate endpoints and omit sensitive values, preserving zero',
   return Response.json({message:{snapshot_date:date,rows:[{department:secret,employment_type:'CT',shift:'D',work_qty:0,off_qty:1}]}})
  })
  assert.equal(calls.length,4)
- for(const call of calls)assert.deepEqual(call,['https://next.il-sungtech.com','GET','error'])
+ assert.deepEqual(calls.map(call=>call[1]),['GET','POST','GET','GET'])
+ for(const call of calls)assert.equal(call[0],'https://next.il-sungtech.com')
+ for(const call of calls)assert.equal(call[2],'error')
  assert.equal(result.status,'incomplete')
  assert.equal(result.reports.pending.status,'http_403')
  assert.ok(result.reports.manpower.missing.includes('target'))
@@ -46,7 +48,7 @@ test('native OQC uses exact daily POST form and diagnostics disclose no business
  const config=k=>k==='ERP_OQC_METHOD'?oqcDashboard:env(k)
  const calls=[]
  const request=async(url,init)=>{
-  if(init.method!=='POST')return new Response('',{status:403})
+  if(!url.endsWith(oqcDashboard))return new Response('',{status:403})
   calls.push(new Request(url,init))
   return Response.json({message:{period:'day',from_date:date,to_date:date,rows:[{date,line:secret,team:secret,ng:54,output:500,scrap:2,private:secret}],previous:{out:23,mng:1}}})
  }

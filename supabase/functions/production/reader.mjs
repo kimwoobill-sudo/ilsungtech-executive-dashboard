@@ -16,7 +16,7 @@ export function operationsReader(env, request = fetch) {
  const available = /^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method) ? reports : reports.slice(1)
  const key = env('ERP_KEY'), secret = env('ERP_SECRET')
  async function get(path, params) {
-  const post = path === oqcDashboard
+  const post = path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss'
   const form = new URLSearchParams(params)
   const url = 'https://next.il-sungtech.com/api/method/' + path + (post ? '' : '?' + form)
   const response = await request(url, {
@@ -39,7 +39,7 @@ export function operationsReader(env, request = fetch) {
   if (report === 'quality') return qualityPayload(await get(method,{date}),date)
   if (report === 'pending') {
    const start = date.slice(0,8)+'01'
-   const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'custom',date:start,to_date:date})
+   const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'closing',date,line:'[]',model:'[]',refresh:'0'})
    return pendingPayload(result,start,date)
   }
   const [matrix, standard] = await Promise.all([

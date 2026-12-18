@@ -8,7 +8,7 @@ test('quality route requires authorization and a server-configured method',async
  const original=globalThis.fetch
  t.after(()=>{globalThis.fetch=original;delete globalThis.Deno})
  globalThis.Deno={env:{get:key=>env[key]},serve:fn=>{handler=fn}}
- globalThis.fetch=async url=>{
+ globalThis.fetch=async (url,options)=>{
   if(url===env.SUPABASE_URL+'/auth/v1/user')return Response.json({email,email_confirmed_at:date,app_metadata:{provider:'google'},identities:[{provider:'google',identity_data:{email_verified:true,email}}]})
   if(new URL(url).pathname.endsWith('production_progress.get_report'))return Response.json({message:{plan_date:date,kpi:{output:0},hourly:[],line_models:[]}})
   erpCalls++
@@ -47,10 +47,10 @@ test('pending and manpower enforce access and use the correct ERP periods',async
  globalThis.Deno={env:{get:key=>env[key]},serve:fn=>{handler=fn}}
  const amount={amount:0}
  const pending={from_date:start,to_date:date,opening:amount,issued:amount,saving:amount,offset:amount,adjust:amount,current:amount,counted_from:start,generated_at:date,codes:[]}
- globalThis.fetch=async url=>{
+ globalThis.fetch=async (url,options)=>{
   if(url===env.SUPABASE_URL+'/auth/v1/user')return Response.json({email,email_confirmed_at:date,app_metadata:{provider:'google'},identities:[{provider:'google',identity_data:{email_verified:true,email}}]})
   const {pathname,searchParams}=new URL(url)
-  calls.push([pathname.split('.').at(-1),Object.fromEntries(searchParams)])
+  calls.push([pathname.split('.').at(-1),Object.fromEntries(options?.body || searchParams),options?.method])
   if(pathname.endsWith('.get_unplan_loss'))return Response.json({message:pending})
   if(pathname.endsWith('.get_manpower_entry_matrix'))return Response.json({message:{snapshot_date:date,rows:[{department:'A',employment_type:'CT',shift:'Day',work_qty:3,off_qty:1}]}})
   if(!standardAvailable)return new Response('upstream detail',{status:503})
@@ -68,13 +68,13 @@ test('pending and manpower enforce access and use the correct ERP periods',async
  assert.deepEqual(calls,[])
  const loss=await (await read('pending')).json()
  assert.equal(loss.pending.currencyConfirmed,false)
- assert.deepEqual(calls.pop(),['get_unplan_loss',{period:'custom',date:start,to_date:date}])
+ assert.deepEqual(calls.pop(),['get_unplan_loss',{period:'closing',date,line:'[]',model:'[]',refresh:'0'},'POST'])
  pending.currency='USD'
  assert.equal((await (await read('pending')).json()).pending.currencyConfirmed,true)
  pending.currency='VND'
  assert.equal((await read('pending')).status,502)
  const {manpower}=await (await read('manpower')).json()
- assert.deepEqual(calls.slice(-2),[['get_manpower_entry_matrix',{snapshot_date:date}],['get_standard_manpower_view',{plan_date:date}]])
+ assert.deepEqual(calls.slice(-2),[['get_manpower_entry_matrix',{snapshot_date:date},'GET'],['get_standard_manpower_view',{plan_date:date},'GET']])
  assert.equal(manpower.attendance,75)
  assert.equal(manpower.target,null)
  assert.match(manpower.warning,/Không tải được/)
