@@ -96,12 +96,6 @@ export function renderPanels(report,data,day,ui){
    else if(ea.some(r=>Array.isArray(r.plans)))add(body,'p','Không có mã phù hợp trong dữ liệu đã xác nhận.')
    else missing(body,'lịch sản xuất theo mã EA')
   })
-  const idle=block('Top 7 mã Pending Loss > 2.000','Theo số lượng tồn NextERP. Đơn vị theo từng mã chưa được API xác nhận.')
-  chooser(idle,'Lọc mã tồn',['Tất cả mã','Không có kế hoạch và ngừng trên 30 ngày'],(body,i)=>{
-   const rows=ea.filter(r=>r.qty>2000&&(!i||r.idle>30&&Array.isArray(r.plans)&&!r.plans.some(p=>p>=day))).sort((a,b)=>b.qty-a.qty).slice(0,7)
-   if(rows.length)bars(body,rows.map(r=>[r.code,r.qty]),'')
-   else add(body,'p',i?'Chưa có mã đủ điều kiện trong dữ liệu đã xác nhận. Cần lịch sản xuất và số ngày ngừng máy để lọc.':'Không có mã tồn trên 2.000 trong báo cáo.')
-  })
   comparison('Material Loss Rate theo model',data.lossModels,'Cùng kỳ')
   const mix=block('Cơ cấu Pending Loss theo loại vật tư','Giá trị còn lại theo mã')
   const groups=new Map()

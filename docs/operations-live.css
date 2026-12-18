@@ -51,3 +51,4 @@
 .oqcColumns b,.oqcColumns small{display:block;font-size:11px;white-space:nowrap}
 .oqcColumns>div>div{height:125px;display:flex;align-items:flex-end;justify-content:center;margin:8px 0;border-bottom:1px solid #ccdaea;background:repeating-linear-gradient(to top,#e8eff6 0 1px,transparent 1px 25%)}
 .oqcColumns span{display:block;width:55%;border-radius:4px 4px 0 0;background:linear-gradient(#13a28c,#115992)}
+.pendingTopGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}.pendingTopGrid .opsLivePanel{margin:0;min-width:0}.pendingTopGrid .opsLiveBar{padding:5px 0}.pendingTopGrid .opsLiveBar>div:first-child{margin-bottom:4px}.pendingTopGrid .opsLiveTrack{height:6px}@media(max-width:850px){.pendingTopGrid{grid-template-columns:minmax(0,1fr)}}
