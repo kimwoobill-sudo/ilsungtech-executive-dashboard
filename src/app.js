@@ -139,20 +139,28 @@ function render(data,old,read,valid){
  refreshST()
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
- const plan=productionProgress(k)
+ async function showProgress(){
+ const loading=add(progress,'small','Đang tải Line Confirm từ NextERP…')
+ let target=null
+ try{target=(await read(d,true,{report:'line-confirm'})).lineConfirm}catch{}
+ if(!valid())return
+ loading.remove()
+ const plan=productionProgress({output:k?.output,target})
  if(plan){
   const line=add(progress,'div','','pair')
-  add(line,'b',qty(k.output)+' / '+qty(k.target)+' EA')
+  add(line,'b',qty(k.output)+' / '+qty(target)+' EA · Line Confirm')
   add(line,'b',pct(plan.percent))
   const bar=add(progress,'progress','')
-  bar.max=k.target;bar.value=Math.min(k.target,k.output);bar.ariaLabel='Sản lượng so với kế hoạch ngày'
+  bar.max=target;bar.value=Math.min(target,k.output);bar.ariaLabel='Sản lượng so với Line Confirm'
   bar.style.cssText='width:100%;height:18px;accent-color:'+(plan.gap<=0?'#008561':'#164eaa')
   add(progress,'b',plan.gap===0?'Đạt kế hoạch':(plan.gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(plan.gap))+' EA')
- }else add(progress,'small',k?'Chưa có mục tiêu ngày hợp lệ để tính tiến độ.':'Chưa có dữ liệu sản xuất ngày này.')
+ }else add(progress,'small',k?'Chưa có Line Confirm hợp lệ để tính tiến độ.':'Chưa có dữ liệu sản xuất ngày này.')
  if(hours.length){
   const peak=hours.reduce((best,row)=>row.output>best.output?row:best)
   add(progress,'small',' · Cao nhất lúc '+peak.label+' · '+qty(peak.output)+' EA · '+hours.length+' mốc giờ có dữ liệu')
  }
+ }
+ showProgress()
  const before=previousPeriod(d)
  const cutoff=live&&before.slice(-2)===d.slice(-2)?last:null
  const total=card('Lũy kế tháng · EA','–','')
@@ -612,6 +620,7 @@ async function main(){
  return value
  }
  if(filter?.report==='revenue'){if(value.date!==day||!value.revenue)throw Error();return value}
+ if(filter?.report==='line-confirm'){if(value.date!==day||!Number.isFinite(value.lineConfirm)||value.lineConfirm<0)throw Error();return value}
  if(filter?.report==='forecast'){
  if(value.date!==day||!('forecast' in value))throw Error()
  return value

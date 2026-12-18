@@ -20,6 +20,15 @@ Deno.serve(async req=>{
  const reader=operationsReader(env)
  const query=new URL(req.url).searchParams
  const report=query.get('report')||''
+ if(report==='line-confirm'){
+  const body=new URLSearchParams({from_date:date,to_date:date,shift:'All',team:'All',lines:'[]',models:'[]',line_leader:'[]',shift_leader:'[]',scope:'overview'})
+  const response=await fetch('https://next.il-sungtech.com/api/method/ilsungtech_erp.il_sung_tech_erp.page.production_dashboard.production_dashboard.get_dashboard',{method:'POST',headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json','Content-Type':'application/x-www-form-urlencoded'},body,redirect:'error',signal:AbortSignal.timeout(20000)})
+  if(!response.ok)return reply(502,{})
+  const {message}=await response.json()
+  const value=message?.totals?.line_confirm_qty
+  if(message?.from_date!==date||message?.to_date!==date||!Number.isFinite(value)||value<0)return reply(502,{})
+  return reply(200,{date,lineConfirm:value})
+ }
  if(reports.includes(report)){
   if(!reader.available.includes(report))return reply(501,{})
   return reply(200,{date,[report]:await reader.read(report,date)})
