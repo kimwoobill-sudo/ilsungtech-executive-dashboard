@@ -38,13 +38,34 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    add(track,'span').setAttribute('style','width:'+Math.min(100,100*value/max)+'%')
   })
  }
- const details=(title,headers,rows,searchValues,filterValues,filterLabel)=>{
+ const details=(title,headers,rows,searchValues,filterValues,filterLabel,records)=>{
   const el=panel(title),tools=add(el,'div');tools.className='opsLiveFilters'
   const label=add(tools,'label','Tìm kiếm');const search=add(label,'input');search.type='search';search.placeholder=report==='quality'?'Tên line…':report==='pending'?'Mã, tên hoặc model…':'Bộ phận hoặc loại lao động…';search.setAttribute('aria-label','Tìm trong báo cáo')
   const filterLabelEl=add(tools,'label',filterLabel),filter=add(filterLabelEl,'select');filter.setAttribute('aria-label',filterLabel)
   const all=add(filter,'option','Tất cả');all.value=''
   const values=[...new Set(filterValues)].sort((a,b)=>a.localeCompare(b,'vi'))
   values.forEach(value=>{add(filter,'option',value).value=value})
+  const metric=report==='quality'?'OQC':report==='pending'?'Tồn USD':'Có mặt'
+  const key=report==='quality'?'rate':report==='pending'?'remaining':'working'
+  const order=add(add(tools,'label','Sắp xếp'),'select')
+  order.setAttribute('aria-label','Sắp xếp')
+  add(order,'option','Thứ tự NextERP').value=''
+  add(order,'option',metric+' giảm dần').value='desc'
+  add(order,'option',metric+' tăng dần').value='asc'
+  const subtotal=add(el,'p');subtotal.className='opsLiveSubtotal';subtotal.setAttribute('role','status')
+  const summarize=indices=>{
+   const sum=field=>indices.reduce((total,i)=>total+records[i][field],0)
+   if(report==='pending'){
+    const amount=sum('remaining')
+    return 'Tồn theo mã '+format(Number.isFinite(amount)?amount:null,'USD')
+   }
+   if(report==='quality'){
+    const n=sum('inspected'),bad=sum('defective')
+    return 'SL kiểm '+format(n)+' · SL lỗi '+format(bad)+' · OQC '+format(n?100*bad/n:null,'%')
+   }
+   const working=sum('working'),off=sum('off'),active=working+off
+   return 'Có mặt '+format(working)+' · Nghỉ '+format(off)+' · Tỷ lệ có mặt '+format(active?100*working/active:null,'%')
+  }
   const count=add(tools,'p');count.className='sub';count.setAttribute('role','status')
   const clear=add(tools,'button','Xóa bộ lọc');clear.type='button'
   const pager=add(el,'div');pager.className='row'
@@ -67,12 +88,20 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
   const render=()=>{
    page=0;const term=normalize(search.value.trim())
    indices=rows.map((_,i)=>i).filter(i=>(!term||normalize(searchValues[i]).includes(term))&&(!filter.value||filterValues[i]===filter.value))
+   const filtered=!!(term||filter.value)
+   subtotal.hidden=!filtered||!indices.length
+   subtotal.textContent=subtotal.hidden?'':'Tổng sau lọc · '+summarize(indices)
+   if(order.value)indices.sort((i,j)=>{
+    const a=records[i][key],b=records[j][key]
+    if(a==null||b==null)return Number(a==null)-Number(b==null)
+    return order.value==='asc'?a-b:b-a
+   })
    count.textContent=indices.length+' / '+rows.length+' dòng'
-   clear.disabled=!search.value&&!filter.value
+   clear.disabled=!search.value&&!filter.value&&!order.value
    showPage()
   }
-  clear.onclick=()=>{search.value='';filter.value='';render()}
-  search.oninput=render;filter.onchange=render;render()
+  clear.onclick=()=>{search.value='';filter.value='';order.value='';render()}
+  search.oninput=render;filter.onchange=render;order.onchange=render;render()
  }
  let revision=0
  async function load(){
@@ -101,7 +130,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
       const note=add(output,'p','Kế hoạch OQC trên trình duyệt tháng '+day.slice(0,7)+' ≤ '+format(goal,'%')+' · '+over+' line vượt ngưỡng · '+labels.filter(label=>label==='Chưa kiểm').length+' line chưa kiểm')
       note.className=over?'opsLiveWarning':'sub'
      }
-     details('OQC theo line',['Line','SL kiểm','SL lỗi','OQC (%)','Trạng thái'],q.rows.map((r,i)=>[r.line,format(r.inspected),format(r.defective),format(r.rate),labels[i]]),q.rows.map(r=>r.line),labels,'Trạng thái kiểm')
+     details('OQC theo line',['Line','SL kiểm','SL lỗi','OQC (%)','Trạng thái'],q.rows.map((r,i)=>[r.line,format(r.inspected),format(r.defective),format(r.rate),labels[i]]),q.rows.map(r=>r.line),labels,'Trạng thái kiểm',q.rows)
     }
    }else if(report==='pending'){
     if(data.start!==day.slice(0,8)+'01'||data.codes.some(r=>!Number.isFinite(r.remaining)||!Number.isFinite(r.qty)))throw Error('Invalid loss detail')
@@ -126,7 +155,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
      const trend=panel('Diễn biến Pending Loss','Các kỳ do NextERP trả về; dấu — khi chưa có giá trị tồn.')
      table(trend,['Từ ngày','Đến ngày','Phát sinh (USD)','Tồn (USD)'],data.trend.map(r=>[r.from,r.to,format(r.issued),format(r.current)]))
     }
-    if(data.codes.length)details('Đối chiếu theo mã',['Mã','Tên','Loại','Model','Còn lại (USD)','Số lượng còn lại'],data.codes.map(r=>[r.code,r.name,r.kind,r.models,format(r.remaining),format(r.qty)]),data.codes.map(r=>[r.code,r.name,r.models].join(' ')),data.codes.map(r=>r.kind),'Loại vật tư')
+    if(data.codes.length)details('Đối chiếu theo mã',['Mã','Tên','Loại','Model','Còn lại (USD)','Số lượng còn lại'],data.codes.map(r=>[r.code,r.name,r.kind,r.models,format(r.remaining),format(r.qty)]),data.codes.map(r=>[r.code,r.name,r.models].join(' ')),data.codes.map(r=>r.kind),'Loại vật tư',data.codes)
     else empty(panel('Đối chiếu theo mã'),'Không có mã trong báo cáo.','Chọn ngày khác để đối chiếu; hệ thống không tạo dữ liệu thay thế.')
    }else{
     if(!Array.isArray(data.rows)||!['working','off','active'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||data.target!=null&&(!Number.isFinite(data.target)||data.target<0)||data.attendance!=null&&(!Number.isFinite(data.attendance)||data.attendance<0||data.attendance>100))throw Error('Invalid manpower report')
@@ -146,7 +175,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     const distribution=panel('Có mặt theo bộ phận','Tổng số người có mặt trong các ca của snapshot · Không phải định biên')
     const grouped=[...departments].sort((a,b)=>b[1]-a[1])
     if(grouped.length)bars(distribution,grouped,'người');else empty(distribution,'Không có dòng nhân lực trong snapshot.','Thử một ngày đã có dữ liệu trên NextERP.')
-    if(data.rows.length)details('Nhân lực chi tiết',['Bộ phận','Loại lao động','Ca','Có mặt','Nghỉ'],data.rows.map(r=>[r.department,r.type,r.shift,format(r.working),format(r.off)]),data.rows.map(r=>[r.department,r.type].join(' ')),data.rows.map(r=>r.shift),'Ca làm việc')
+    if(data.rows.length)details('Nhân lực chi tiết',['Bộ phận','Loại lao động','Ca','Có mặt','Nghỉ'],data.rows.map(r=>[r.department,r.type,r.shift,format(r.working),format(r.off)]),data.rows.map(r=>[r.department,r.type].join(' ')),data.rows.map(r=>r.shift),'Ca làm việc',data.rows)
    }
    root.setAttribute('data-state','ready')
   }catch(error){

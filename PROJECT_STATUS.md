@@ -112,3 +112,7 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 
 - Giữ ngày yêu cầu giữa ba báo cáo NextERP trong phiên, thêm nút Hôm nay, bộ lọc trạng thái OQC theo kế hoạch tháng trên trình duyệt, phân trang và xóa bộ lọc. Thông báo riêng cho HTTP 401 và 403.
 - Build riêng, 41 test Node và Chromium 1440px/390px đạt với dữ liệu giả lập, gồm kiểm tra đổi tài khoản sau đăng xuất. Chưa có phiên staging để đối chiếu dữ liệu thật. Không deploy.
+
+## Đối chiếu sau lọc
+
+Đã bổ sung tổng theo tập dòng khớp và sắp xếp tăng/giảm trên ba màn NextERP. Build riêng, 43 kiểm thử Node và Chromium 1440px/390px đạt với fixture. Chưa kiểm chứng số liệu thật hoặc thay đổi production.

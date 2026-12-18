@@ -184,3 +184,40 @@ test('auth errors explain the next step without exposing server details',async()
   assert.equal(f.find('button').disabled,false)
  }
 })
+
+test('filtered OQC uses weighted counts and sorts missing rates last in either direction',async()=>{
+ const f=fixture()
+ const rows=[['A0',0,0],['A1',10,2],['A2',90,0],['B',100,80]].map(([line,inspected,defective])=>({line,inspected,defective}))
+ mountOperationsLive(f.root,'quality',async()=>({date,quality:{date,rows}}),date)
+ await settle()
+ const search=f.all().find(n=>n.type==='search'),order=f.all().find(n=>n.attributes['aria-label']==='Sắp xếp')
+ search.value='A';search.oninput()
+ assert.match(f.root.textContent,/Tổng sau lọc · SL kiểm 100 · SL lỗi 2 · OQC 2 %/)
+ for(const [direction,first] of [['asc','A2'],['desc','A1']]){
+  order.value=direction;order.onchange()
+  const body=f.find('tbody').children
+  assert.equal(body[0].children[0].textContent,first)
+  assert.equal(body.at(-1).children[0].textContent,'A0')
+ }
+ search.value='A0';search.oninput()
+ assert.match(f.root.textContent,/SL lỗi 0 · OQC —/)
+ search.value='missing';search.oninput()
+ assert.doesNotMatch(f.root.textContent,/Tổng sau lọc/)
+})
+
+test('pending sorts signed numbers across pages and totals all matching codes',async()=>{
+ const f=fixture(),result=pending()
+ result.pending.codes=Array.from({length:52},(_,i)=>({code:'P'+i,name:'Part',kind:i===51?'Other':'Metal',models:'M',remaining:i-1,qty:0}))
+ mountOperationsLive(f.root,'pending',async()=>result,date)
+ await settle()
+ const [filter,order]=f.all().filter(n=>n.tag==='select')
+ filter.value='Metal';filter.onchange()
+ order.value='desc';order.onchange()
+ assert.equal(f.find('tbody').children[0].children[0].textContent,'P50')
+ assert.match(f.root.textContent,/Tồn theo mã 1.224 USD/)
+ f.all().find(n=>n.textContent==='Trang sau').onclick()
+ assert.match(f.find('tbody').textContent,/P0 .* -1 /)
+ f.all().find(n=>n.textContent==='Xóa bộ lọc').onclick()
+ assert.equal(order.value,'')
+ assert.doesNotMatch(f.root.textContent,/Tổng sau lọc/)
+})
