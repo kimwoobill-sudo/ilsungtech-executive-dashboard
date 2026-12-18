@@ -77,6 +77,26 @@ const operations=(()=>{
   if(rows.some(r=>r[3]==null&&r[1]>=0))return null
   return pct(sumAt(counted,4),sumAt(counted,3))
  }
+ function selectQuality(rows,goals,query='',alertsOnly=false){
+  const normalize=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase()
+  const term=normalize(query.trim())
+  return rows.filter(r=>(!term||normalize(r[0]).includes(term))&&(!alertsOnly||r[1]>goals[1]||r[2]>goals[2]))
+ }
+ function qualityTable(rows,goals){
+  if(!rows.length)return '<div class=qualityEmpty><b>Không có line phù hợp</b><p>Thử tên line khác hoặc tắt lọc vượt ngưỡng.</p></div>'
+  return table('Line|SL kiểm|SL lỗi|OQC (%)|Loss (%)|Trạng thái',rows.map(([line,o,l,n,b])=>{
+   const alert=o>goals[1]||l>goals[2],missing=!(n>0)
+   const label=alert?'Vượt ngưỡng':o<0&&l<0?'Chưa đủ chỉ số':'Trong ngưỡng đã có'
+   return [esc(line),display(n),display(b),o<0?'—':rate(o),l<0?'—':rate(l),'<span class="qualityBadge '+(alert?'isAlert':missing?'isMissing':'isOk')+'">'+label+'</span>'+(missing?'<small class=qualityMissing>Thiếu cơ sở SL kiểm</small>':'')]
+  }))
+ }
+ function filterQuality(){
+  const search=$('qualitySearch'),alerts=$('qualityAlerts'),output=$('qualityRows'),count=$('qualityCount')
+  if(!search||!alerts||!output||!count)return
+  const rows=ratios(current(0)),goals=monthlyGoals(current(0).slice(0,7)),filtered=selectQuality(rows,goals,search.value,alerts.checked)
+  output.innerHTML=qualityTable(filtered,goals)
+  count.textContent=filtered.length+' / '+rows.length+' line'
+ }
  function lossInfo(rows){
   if(!rows.length)return null
   const opening=sumAt(rows,1),added=sumAt(rows,2),closed=sumAt(rows,3)
@@ -117,12 +137,16 @@ const operations=(()=>{
   const trend=history(i,d)
   if(i===0){
    const q=ratios(d)
-   if(!q.length)return toolbar+empty+trend
+   const intro='<div class=qualityIntro><div><b>Chất lượng theo line</b><p>OQC dựa trên số lỗi / số kiểm. Material Loss hiển thị theo tỷ lệ đã nhập.</p></div><span>Dữ liệu trên trình duyệt · '+short(d)+'</span></div>'
+   if(!q.length)return '<section class=qualityBoard>'+toolbar+intro+box('Chưa có dữ liệu · '+short(d),'<div class=qualityEmpty><b>Chưa ghi nhận chỉ số chất lượng</b><p>'+(admin?'Nhập OQC trong Quản trị hoặc chọn một ngày đã lưu.':'Chọn ngày đã lưu hoặc liên hệ người quản trị để bổ sung dữ liệu trên trình duyệt này.')+'</p>'+(recent?'<button onclick="qa=&quot;'+recent+'&quot;;draw()">Xem '+short(recent)+'</button>':admin?'<button class=primary onclick="operations.edit(0)">Nhập OQC</button>':'')+'</div>')+trend+'</section>'
    const monthRows=dates(first(d),d).flatMap(ratios)
    const n=sumAt(rows,1),bad=sumAt(rows,2)
-   return toolbar+cards([['OQC ngày',rate(qualityRate(q)),'≤ '+rate(goals[1])],['OQC lũy kế',rate(qualityRate(monthRows)),'Theo SL kiểm đã nhập'],['Lỗi / Kiểm',rows.length?fmt(bad)+' / '+fmt(n):'—','EA · Có số lượng'],['Line vượt ngưỡng',fmt(q.filter(r=>r[1]>goals[1]||r[2]>goals[2]).length),'OQC hoặc Loss']])+
-   grid(plot('OQC · ≤ '+rate(goals[1]),q,goals[1]),plot('Material Loss · ≤ '+rate(goals[2]),q.map(r=>[r[0],r[2]]),goals[2]))+
-   box('Chi tiết theo line',table('Line|Kiểm|Lỗi|OQC|Loss',q.map(([line,o,l,n,b])=>[esc(line),display(n),display(b),o<0?'—':rate(o),l<0?'—':rate(l)]))+'<p class=sub>OQC tổng cần số kiểm và số lỗi của từng line. Dấu — khi thiếu cơ sở tính.</p>')+trend
+   const missing=q.filter(r=>!(r[3]>0)).length
+   const notice='<p class="qualityNotice '+(missing?'hasMissing':'')+'">'+(missing?missing+' / '+q.length+' line chưa có cơ sở SL kiểm. OQC tổng không lấy trung bình các tỷ lệ; dấu — khi chưa đủ cơ sở tính.':q.length+' / '+q.length+' line có cơ sở SL kiểm. OQC tổng được tính theo số lỗi / số kiểm, không lấy trung bình tỷ lệ.')+'</p>'
+   const filters='<div class=qualityFilters><label>Tìm line<input id=qualitySearch type=search placeholder="Nhập tên line…" oninput="operations.filterQuality()"></label><label class=qualityCheck><input id=qualityAlerts type=checkbox onchange="operations.filterQuality()"> Chỉ line vượt ngưỡng</label><p id=qualityCount role=status>'+q.length+' / '+q.length+' line</p></div>'
+   return '<section class=qualityBoard>'+toolbar+intro+cards([['OQC ngày',rate(qualityRate(q)),'≤ '+rate(goals[1])],['OQC lũy kế',rate(qualityRate(monthRows)),'Theo SL kiểm đã nhập'],['Lỗi / Kiểm',rows.length?fmt(bad)+' / '+fmt(n):'—','EA · Có số lượng'],['Line vượt ngưỡng',fmt(selectQuality(q,goals,'',true).length),'OQC hoặc Loss']])+notice+
+   grid(plot('OQC · ≤ '+rate(goals[1]),q.map(r=>r.slice(0,2)),goals[1]),plot('Material Loss · ≤ '+rate(goals[2]),q.map(r=>[r[0],r[2]]),goals[2]))+
+   box('Chi tiết theo line',filters+'<div id=qualityRows>'+qualityTable(q,goals)+'</div><p class=sub>Bộ lọc chỉ áp dụng bảng chi tiết, không thay đổi tổng và biểu đồ. Ngưỡng OQC ≤ '+rate(goals[1])+' · Loss ≤ '+rate(goals[2])+'.</p>')+trend+'</section>'
   }
   if(!rows.length)return toolbar+empty+trend
   if(i===1){
@@ -173,5 +197,5 @@ const operations=(()=>{
    }
   }catch(e){out.textContent=e.message}
  }
- return {view,editor,edit,preview,loadFile,ratios,overview,parse,lossInfo,staffInfo,qualityRate}
+ return {view,editor,edit,preview,loadFile,ratios,overview,parse,lossInfo,staffInfo,qualityRate,selectQuality,filterQuality}
 })()

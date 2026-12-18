@@ -6,9 +6,10 @@ Các màn có nhãn Mô phỏng sử dụng dữ liệu minh họa. Không đưa
 
 ## Cập nhật giao diện
 
-Giữ tên hàm toàn cục của executive.js để các nút trong mẫu giao diện hoạt động. Chạy từ thư mục gốc khi đã cài esbuild và @supabase/supabase-js.
+Giữ tên hàm toàn cục của executive.js để các nút trong mẫu giao diện hoạt động. Chạy từ thư mục gốc khi đã cài esbuild và @supabase/supabase-js. Các lệnh ghi vào docs bên dưới dành cho bản phát hành đã được duyệt; khi phát triển dùng thư mục build riêng ở phần Cloud.
 
 ```sh
+esbuild src/operations.js --minify-whitespace --outfile=docs/operations.js
 esbuild src/executive.js --minify-whitespace --outfile=docs/executive.js
 esbuild src/app.js --bundle --minify --outfile=docs/app.js
 node --test tests/*.mjs
@@ -52,6 +53,7 @@ cd /workspace/ilsungtech-executive-dashboard
 mkdir -p /workspace/dashboard-tools /workspace/dashboard-build
 npm install --prefix /workspace/dashboard-tools --cache /workspace/.npm-cache --no-audit --no-fund --save-exact esbuild@0.28.2 @supabase/supabase-js@2.120.1 playwright-core@1.66.1
 cp -a docs/. /workspace/dashboard-build/
+/workspace/dashboard-tools/node_modules/.bin/esbuild src/operations.js --minify-whitespace --outfile=/workspace/dashboard-build/operations.js
 /workspace/dashboard-tools/node_modules/.bin/esbuild src/executive.js --minify-whitespace --outfile=/workspace/dashboard-build/executive.js
 NODE_PATH=/workspace/dashboard-tools/node_modules /workspace/dashboard-tools/node_modules/.bin/esbuild src/app.js --bundle --minify --outfile=/workspace/dashboard-build/app.js
 node --test tests/*.mjs
@@ -91,7 +93,7 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới h
 
 [Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
 
-PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 28 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
+PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 30 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
 
 
 Kiểm tra giao diện operations với dữ liệu giả lập (không đăng nhập hoặc gọi ERP thật), sau khi build và chạy server nội bộ theo hướng dẫn trên:
@@ -110,3 +112,10 @@ Script dùng Chromium tại `/usr/bin/chromium`; có thể đặt `CHROMIUM_PATH
 - Tìm kiếm không phân biệt dấu tiếng Việt; bộ lọc chỉ tác động bảng chi tiết, không thay đổi tổng báo cáo hoặc gọi lại API. Trạng thái rỗng, không tìm thấy, tải và lỗi được phân biệt.
 - `docs/operations-live.css` chứa style riêng, được liên kết trong index.html. Bảng cuộn nội bộ, tiêu đề bảng giữ vị trí, focus bàn phím rõ; mục điều hướng mobile tự cuộn vào vùng nhìn thấy.
 - Không thêm forecast hoặc lịch sản xuất giả vào báo cáo thật. Các biểu đồ chỉ trình bày trường có trong response; schema và số liệu vẫn cần đối chiếu staging.
+
+
+### Chất lượng theo line
+
+Màn hình Chất lượng vẫn dùng dữ liệu nhập trên trình duyệt. Có tìm line không phân biệt dấu tiếng Việt, lọc line vượt ngưỡng OQC hoặc Loss, trạng thái từng line và cảnh báo line thiếu cơ sở số kiểm. Bộ lọc chỉ tác động bảng chi tiết; không làm thay đổi tổng và biểu đồ. Ngưỡng bằng kế hoạch được coi là trong ngưỡng, chỉ lớn hơn mới cảnh báo.
+
+OQC tổng dùng số lỗi / số kiểm. Khi có line chỉ nhập tỷ lệ nhưng thiếu số kiểm, tổng có thể hiện dấu —; không dùng trung bình các tỷ lệ thay thế. Màu biểu đồ OQC xét theo ngưỡng OQC, độc lập với Loss. Ngày chưa có dữ liệu có hướng dẫn phù hợp quyền; nút nhập OQC chỉ xuất hiện cho quản trị viên.

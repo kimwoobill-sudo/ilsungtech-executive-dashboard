@@ -33,7 +33,7 @@ Các mục trên được xác nhận từ mã nguồn/test; chưa chạy đầy
 | Kiểm tra | Kết quả |
 | --- | --- |
 | Build executive.js và bundle app.js | Đạt; output ghi ngoài checkout |
-| Node test suite | 28 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
+| Node test suite | 30 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
 | Website trong Chromium headless | HTTP 200; kiểm tra operations với fixture ở 1440px/390px đạt, không pageerror; kiểm tra khóa khi logout và giữ dữ liệu nhập tay |
 | Dữ liệu thực trên website | Chưa đạt xác minh; UI báo không tải được báo cáo do kết nối ngoài bị chặn |
 | Supabase Auth settings | Proxy CONNECT 403; chưa tới được dịch vụ |
@@ -83,3 +83,13 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 - Stylesheet riêng cho operations: thanh ngày, nhóm chọn nguồn, thẻ KPI, cảnh báo, empty/error/loading, focus bàn phím, bảng cuộn và layout mobile. Navigation mobile giữ mục đang chọn trong khung nhìn.
 - Chromium đã kiểm tra desktop 1440px và mobile 390px với fixture, gồm filter kết hợp search, không tràn trang ngang, dữ liệu nhập tay không đổi và logout; ảnh kiểm tra chỉ chứa dữ liệu giả lập.
 - Các phần chưa hoàn tất phụ thuộc tích hợp: xác minh Google Login/ERP thật, schema chất lượng tự động, dữ liệu định biên chi tiết và kiểm chứng restore ở task mới. Không thêm API không được xác nhận hoặc dữ liệu mẫu vào chế độ thật.
+
+
+## Hoàn thiện màn hình Chất lượng
+
+- Thêm trạng thái thiếu SL kiểm, cảnh báo dữ liệu chưa đủ cơ sở và bảng line tìm kiếm không dấu/kết hợp lọc vượt ngưỡng. Giữ nguyên cách tính OQC có trọng số theo số kiểm.
+- Sửa lỗi màu biểu đồ OQC sử dụng nhầm tỷ lệ Loss làm cờ cảnh báo. Màu giờ chỉ phụ thuộc ngưỡng OQC; Chromium kiểm tra cả hai trường hợp trong/vượt ngưỡng.
+- Thiết kế toolbar ngày, nguồn dữ liệu, notice, badge và bảng cuộn cho desktop/mobile. Ngày rỗng có hướng dẫn theo quyền; quản trị có đường vào nhập OQC, người xem không có nút nhập.
+- Thêm 2 test Node cho lọc và cơ sở tính tổng; script Chromium kiểm tra quality trên 1440px/390px, trạng thái rỗng và đường vào editor bằng fixture.
+- Bước build src/operations.js vào thư mục disposable đã được thực thi và lưu vào install_script/start_skill trong bản nháp Cloud. Đây là cập nhật draft mới sau lần publish gần nhất, không tự áp dụng vào snapshot đã publish.
+- Chưa thêm API OQC chưa xác minh, chưa deploy và chưa ghi đè bundle đã xuất bản trong docs.
