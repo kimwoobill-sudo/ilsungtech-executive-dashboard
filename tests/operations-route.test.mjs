@@ -72,7 +72,7 @@ test('pending and manpower enforce access and use the correct ERP periods',async
  pending.currency='VND'
  assert.equal((await read('pending')).status,502)
  const {manpower}=await (await read('manpower')).json()
- assert.deepEqual(calls.at(-1),['get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''},'POST'])
+ assert.deepEqual(calls.at(-2),['get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''},'POST'])
  assert.equal(manpower.attendance,75)
  assert.equal(manpower.target,null)
  assert.equal(manpower.source,'attendance_report')

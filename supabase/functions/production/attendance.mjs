@@ -1,5 +1,5 @@
 // Daily figures from HR's uploaded attendance report.
-export function attendancePayload(message,date){
+export function attendancePayload(message,date,standard=null){
  if(message?.period!=='day'||message.date!==date||message.from_date!==date||message.to_date!==date||!Array.isArray(message.current)||!Array.isArray(message.daily))throw Error('Invalid attendance period')
  const count=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid attendance count');return n}
  const text=s=>{if(typeof s!=='string'||s.length>300)throw Error('Invalid attendance label');return s}
@@ -12,5 +12,19 @@ export function attendancePayload(message,date){
  const working=sum('working'),off=sum('off'),active=count(working+off)
  const days=message.daily.filter(r=>r.key===date)
  if(days.length!==1||count(days[0].total)!==active||count(days[0].work)!==working)throw Error('Attendance totals disagree')
- return {date,rows,working,off,active,target:null,attendance:active?100*working/active:null,warning:'Chưa xác minh định biên theo báo cáo nhân sự.',source:'attendance_report'}
+ let target=null,warning='Không tải được định biên theo bộ phận từ NextERP.'
+ if(standard?.from_date===date&&standard?.to_date===date&&Array.isArray(standard.current)&&standard.current.length){
+  const key=(d,s)=>JSON.stringify([d.trim().toLocaleLowerCase('vi'),s.trim().toLocaleLowerCase('vi')])
+  const known=new Set(),required=new Set(rows.filter(r=>(r.working+r.off)>0).map(r=>key(r.department,r.shift)))
+  let total=0,complete=true
+  for(const r of standard.current){
+   const id=key(text(r.dept),text(r.shift))
+   if(known.has(id)||!Number.isFinite(r.standard)||r.standard<0){complete=false;break}
+   known.add(id);total+=r.standard
+   if(!Number.isFinite(total)){complete=false;break}
+  }
+  if(complete&&[...required].every(id=>known.has(id))){target=total;warning=null}
+  else warning='Chưa đủ định biên theo bộ phận và ca, không tính thiếu hụt.'
+ }
+ return {date,rows,working,off,active,target,attendance:active?100*working/active:null,warning,source:'attendance_report'}
 }

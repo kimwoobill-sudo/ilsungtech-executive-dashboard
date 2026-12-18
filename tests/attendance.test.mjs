@@ -15,3 +15,9 @@ test('attendance rejects mismatched dates, totals and impossible counts',()=>{
  assert.throws(()=>attendancePayload(q,date))
  assert.throws(()=>attendancePayload(report(),'2026-12-17'))
 })
+
+test('standards require complete matching departments and shifts',()=>{
+ const standard={from_date:date,to_date:date,current:[{dept:'A',shift:'hc',standard:2},{dept:'B',shift:'d',standard:3.5}]}
+ assert.equal(attendancePayload(report(),date,standard).target,5.5)
+ for(const invalid of [{...standard,to_date:'2026-12-17'},{...standard,current:standard.current.slice(0,1)},{...standard,current:[...standard.current,standard.current[0]]},{...standard,current:[standard.current[0],{...standard.current[1],standard:-1}]}])assert.equal(attendancePayload(report(),date,invalid).target,null)
+})

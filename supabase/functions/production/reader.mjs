@@ -17,7 +17,7 @@ export function operationsReader(env, request = fetch) {
  const available = /^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method) ? reports : reports.slice(1)
  const key = env('ERP_KEY'), secret = env('ERP_SECRET')
  async function get(path, params) {
-  const post = path === 'ilsungtech_erp.api.workforce_report.get_attendance_report' || path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss'
+  const post = path === 'ilsungtech_erp.api.workforce_report.get_department_standard_report' || path === 'ilsungtech_erp.api.workforce_report.get_attendance_report' || path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss'
   const form = new URLSearchParams(params)
   const url = 'https://next.il-sungtech.com/api/method/' + path + (post ? '' : '?' + form)
   const response = await request(url, {
@@ -43,8 +43,11 @@ export function operationsReader(env, request = fetch) {
    const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'closing',date,line:'[]',model:'[]',refresh:'0'})
    return pendingPayload(result,start,date)
   }
-  const attendance=await get('ilsungtech_erp.api.workforce_report.get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''})
-  return attendancePayload(attendance,date)
+  const [attendance,standard]=await Promise.all([
+   get('ilsungtech_erp.api.workforce_report.get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''}),
+   get('ilsungtech_erp.api.workforce_report.get_department_standard_report',{period:'day',date,to_date:''}).catch(()=>null)
+  ])
+  return attendancePayload(attendance,date,standard)
  }
  return {available,read}
 }
