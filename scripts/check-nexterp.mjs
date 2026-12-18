@@ -6,7 +6,7 @@ function coverage(report, data) {
  const present = v => Array.isArray(v) ? v.length>0 : v!=null
  const missing = []
  const fields = {
-  quality:['rows','rate','goal','mtdRate','priorMtdRate','lossRate','lossGoal','models','hours','scrapModels'],
+  quality:data.basis==='ng/output'?['rows','rate','goal','teams','models','hours','previousRate']:['rows','rate','goal','mtdRate','priorMtdRate','lossRate','lossGoal','models','hours','scrapModels'],
   pending:['codes','trend','lossModels'],
   manpower:['rows','target','attendance','attendanceGoal','staffing','hires','tenure']
  }
@@ -33,13 +33,12 @@ export async function check(date,env,request) {
  const reader=operationsReader(env,request)
  const results={}
  for (const report of reports) {
-  const inspect=report==='quality'&&reader.inspectOqc
-  if (!inspect&&!reader.available.includes(report)) {
+  if (!reader.available.includes(report)) {
    results[report]={status:'method_not_configured'}
    continue
   }
   try {
-   results[report]=inspect?await inspect(date):coverage(report,await reader.read(report,date))
+   results[report]=coverage(report,await reader.read(report,date))
   } catch (error) {
    const status=/^ERP HTTP [45]\d\d$/.test(error?.message)?'http_'+error.message.slice(-3)
     :error?.name==='TimeoutError'?'timeout':error instanceof TypeError?'transport_or_schema_error':'invalid_report'

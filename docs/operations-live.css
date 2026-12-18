@@ -46,3 +46,8 @@
 @media(max-width:850px){.operationsLive .opGrid{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:900px){.operationsLive .cards.sixMetrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .operationsLive .opGrid article.enlarged{margin:0}
+.oqcColumns{display:flex;gap:6px;overflow-x:auto;padding:18px 0 10px}
+.oqcColumns>div{flex:1 0 48px;text-align:center;color:#325171;font-variant-numeric:tabular-nums}
+.oqcColumns b,.oqcColumns small{display:block;font-size:11px;white-space:nowrap}
+.oqcColumns>div>div{height:125px;display:flex;align-items:flex-end;justify-content:center;margin:8px 0;border-bottom:1px solid #ccdaea;background:repeating-linear-gradient(to top,#e8eff6 0 1px,transparent 1px 25%)}
+.oqcColumns span{display:block;width:55%;border-radius:4px 4px 0 0;background:linear-gradient(#13a28c,#115992)}

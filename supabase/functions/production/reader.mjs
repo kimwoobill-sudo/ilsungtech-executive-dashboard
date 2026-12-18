@@ -1,3 +1,4 @@
+import {nativeQuality} from './oqc.mjs'
 import {qualityPayload, pendingPayload, manpowerPayload} from './operations.mjs'
 
 export const oqcDashboard = 'ilsungtech_erp.il_sung_tech_erp.page.oqc_dashboard.oqc_dashboard.get_report'
@@ -12,7 +13,7 @@ export function validDay(date) {
 export function operationsReader(env, request = fetch) {
  const method = env('ERP_OQC_METHOD') || ''
  const nativeOqc = method === oqcDashboard
- const available = !nativeOqc && /^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method) ? reports : reports.slice(1)
+ const available = /^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method) ? reports : reports.slice(1)
  const key = env('ERP_KEY'), secret = env('ERP_SECRET')
  async function get(path, params) {
   const post = path === oqcDashboard
@@ -31,6 +32,10 @@ export function operationsReader(env, request = fetch) {
   if (!validDay(date)) throw new Error('Invalid date')
   if (!available.includes(report)) throw new Error('Unavailable report')
   if (!key || !secret) throw new Error('Missing ERP credentials')
+  if (report === 'quality' && nativeOqc) {
+   const message=await get(method,{period:'day',date,team:'[]',line:'[]',model:'[]',group:'[]',refresh:'0'})
+   return nativeQuality(message,date)
+  }
   if (report === 'quality') return qualityPayload(await get(method,{date}),date)
   if (report === 'pending') {
    const start = date.slice(0,8)+'01'
@@ -43,16 +48,5 @@ export function operationsReader(env, request = fetch) {
   ])
   return manpowerPayload(matrix,date,standard,standard===null)
  }
- // Diagnostic only until the dashboard counters are mapped. Do not expose raw rows.
- async function inspectOqc(date) {
-  if (!nativeOqc || !validDay(date) || !key || !secret) throw new Error('Invalid OQC configuration')
-  const data=await get(oqcDashboard,{period:'day',date,team:'[]',line:'[]',model:'[]',group:'[]',refresh:'0'})
-  if (data.period!=='day'||data.from_date!==date||data.to_date!==date||!Array.isArray(data.rows))
-   throw new Error('Invalid OQC period')
-  const known=['date','team','line','model','group','key','out','ng','mng','scrap','rate','target']
-  const fields=row=>known.filter(k=>row!=null&&Object.hasOwn(row,k))
-  const sections=Object.fromEntries(['rows','hourly','trend'].map(k=>[k,fields(Array.isArray(data[k])?data[k][0]:null)]))
-  return {status:'mapping_pending',...sections,previous:fields(data.previous)}
- }
- return {available,read,inspectOqc:nativeOqc?inspectOqc:null}
+ return {available,read}
 }

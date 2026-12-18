@@ -44,7 +44,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  }
  const details=(title,headers,rows,searchValues,filterValues,filterLabel,records,moneyUnit='')=>{
   const el=panel(title),tools=add(el,'div');tools.className='opsLiveFilters';el.className+=' opsDetails'
-  const label=add(tools,'label','Tìm kiếm');const search=add(label,'input');search.type='search';search.placeholder=report==='quality'?'Tên line…':report==='pending'?'Mã, tên hoặc model…':'Bộ phận hoặc loại lao động…';search.setAttribute('aria-label','Tìm trong báo cáo')
+  const label=add(tools,'label','Tìm kiếm');const search=add(label,'input');search.type='search';search.placeholder=report==='quality'?'Line, model hoặc ca…':report==='pending'?'Mã, tên hoặc model…':'Bộ phận hoặc loại lao động…';search.setAttribute('aria-label','Tìm trong báo cáo')
   const filterLabelEl=add(tools,'label',filterLabel),filter=add(filterLabelEl,'select');filter.setAttribute('aria-label',filterLabel)
   const all=add(filter,'option','Tất cả');all.value=''
   const values=[...new Set(filterValues)].sort((a,b)=>a.localeCompare(b,'vi'))
@@ -64,6 +64,10 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     return 'Tồn theo mã '+format(Number.isFinite(amount)?amount:null,moneyUnit)
    }
    if(report==='quality'){
+    if(records[0]?.output!=null){
+     const n=sum('output'),ng=sum('ng')
+     return 'Output '+format(n,'EA')+' · Lượt lỗi '+format(ng)+' · OQC '+format(n?100*ng/n:null,'%')+' · Scrap '+format(sum('scrapCount'),'EA')
+    }
     const n=sum('inspected'),bad=sum('defective')
     return 'SL kiểm '+format(n)+' · SL lỗi '+format(bad)+' · OQC '+format(n?100*bad/n:null,'%')
    }
@@ -128,7 +132,29 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    if(id!==revision||!root.isConnected)return
    let data=result?.[report]
    if(result?.date!==day||data?.date!==day)throw Error('Invalid report date')
-   if(report==='quality'){
+   if(report==='quality'&&data.basis==='ng/output'){
+    if(!Array.isArray(data.items)||!Array.isArray(data.rows))throw Error('Invalid OQC report')
+    for(const key of ['output','ng','scrapCount']){
+     if(!Number.isSafeInteger(data[key])||data[key]<0||data.items.some(r=>!Number.isSafeInteger(r[key])||r[key]<0)||
+        data.items.reduce((n,r)=>n+r[key],0)!==data[key])throw Error('Invalid OQC totals')
+    }
+    if(data.rate!==(data.output?100*data.ng/data.output:null))throw Error('Invalid OQC rate')
+    status.textContent='NextERP · OQC · '+day+' · Tất cả ca'
+    if(!data.items.length)empty(output,'Chưa có số liệu ngày chọn','Chọn ngày khác hoặc cập nhật sau.')
+    else{
+     cards([['Output',data.output,'EA'],['Lượt lỗi OQC',data.ng],['Tỷ lệ lỗi OQC',data.rate,'%'],['Scrap',data.scrapCount,'EA']])
+     cards([['OQC lũy kế tháng',data.mtdRate,'%'],['Kế hoạch OQC',data.goal,'%'],['Ngày trước',data.previousRate,'%'],['Tỷ lệ Scrap',data.scrap,'%']])
+     const over=data.rows.filter(r=>r.goal!=null&&r.rate!=null&&r.rate>r.goal).length
+     const note=add(output,'p',format(data.matchedNg)+' / '+format(data.ng)+' lượt lỗi khớp sản lượng · '+over+' line vượt ngưỡng. OQC = tổng lượt lỗi / Output.')
+     note.className=over||data.matchedNg!==data.ng?'opsLiveWarning':'sub'
+     if(data.mtdRate==null)add(output,'small','Chưa đủ dữ liệu từ đầu tháng để tính OQC lũy kế.')
+     const items=data.items.map(r=>({...r,rate:r.output?100*r.ng/r.output:null}))
+     const state=r=>!r.matched?'Chưa khớp':!r.output?'Thiếu Output':r.goal==null?'Thiếu mục tiêu':r.rate>r.goal?'Vượt ngưỡng':'Đạt'
+     details('Chi tiết OQC theo ca, line và model',['Ca','Line','Model','Output (EA)','Lượt lỗi','OQC (%)','Mục tiêu (%)','Scrap (EA)','Trạng thái'],
+      items.map(r=>[r.team,r.line,r.model,format(r.output),format(r.ng),format(r.rate),format(r.goal),format(r.scrapCount),state(r)]),
+      items.map(r=>[r.line,r.model,r.team].join(' ')),items.map(r=>r.team),'Ca sản xuất',items)
+    }
+   }else if(report==='quality'){
     const q=qualityPayload(data,day)
     if(data.previousRate==null&&options.available&&day>'2020-01-01'){
      const previous=new Date(Date.parse(day)-86400000).toISOString().slice(0,10)

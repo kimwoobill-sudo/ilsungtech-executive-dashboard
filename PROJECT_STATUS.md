@@ -141,3 +141,7 @@ Yêu cầu mới thay thế hướng chọn nguồn và nhập tay ở các ph�
 - Supabase Auth settings trả 200, NextERP ping trả pong, Edge Function trả 401 khi thiếu phiên. Chưa đọc số liệu thực. Kiểm tra ở Cloud trả missing_server_credentials. Xem OPERATIONS_ERP.md để chạy kiểm tra trên máy chủ đã có quyền.
 - Đã dùng chung mã đọc NextERP giữa Edge Function và công cụ kiểm tra. Ba màn tự cập nhật ngày hiện tại sau 5 phút, giữ bộ lọc và ngày lịch sử khi đang xem.
 - 51 kiểm thử Node, Deno check và hai script Chromium 1440px/390px đạt. Dữ liệu kiểm thử giả lập. Chưa phát hành lên production.
+
+## OQC gốc sau 068625b
+
+Ảnh DevTools đã xác nhận phương thức, tham số POST và các trường chính. Đã nối bộ đọc vào Edge Function và giao diện, thay trạng thái mapping_pending cho phương thức OQC gốc. Kết quả đối chiếu tỷ lệ theo ảnh khớp sau làm tròn. Đã kiểm thử với 57 test Node, Deno check và Chromium 1440px/390px trên dữ liệu giả lập. Kiểm tra trực tiếp tại Cloud vẫn trả missing_server_credentials. Chưa triển khai lên production. Xem OPERATIONS_ERP.md để xác nhận mục tiêu và Scrap.

@@ -26,6 +26,21 @@ export function renderPanels(report,data,day,ui){
   select.onchange()
  }
  const missing=(el,what)=>add(el,'p','NextERP chưa cung cấp '+what+'.').className='sub'
+ function dailyColumns(el,rows,field,unit){
+  if(!rows.some(r=>r[field]!=null))return missing(el,'số liệu theo ngày')
+  const chart=add(el,'div');chart.className='oqcColumns'
+  const max=Math.max(0.01,...rows.map(r=>r[field]??0))
+  for(const row of rows){
+   const value=row[field],column=add(chart,'div')
+   column.title=row.date+' · '+format(value,unit)
+   add(column,'b',format(value,unit))
+   const track=add(column,'div'),fill=add(track,'span')
+   fill.style.height=100*(value??0)/max+'%'
+   if(field==='rate'&&row.goal!=null&&value>row.goal)fill.style.background='#c65432'
+   add(column,'small',row.date.slice(8)+'/'+row.date.slice(5,7))
+  }
+  chart.scrollLeft=chart.scrollWidth
+ }
  function comparison(title,rows,period='Hôm trước'){
   const el=block(title)
   if(!rows?.length)return missing(el,'số liệu phân tích')
@@ -36,17 +51,36 @@ export function renderPanels(report,data,day,ui){
  }
  if(report==='quality'){
   const daily=(data.daily||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
+  const native=data.basis==='ng/output'
+  if(native&&data.teams.length){
+   const teams=block('OQC theo ca','Lượt lỗi khớp sản lượng được trình bày riêng.')
+   table(teams,['Ca','Output','Lượt lỗi','Đã khớp','OQC','Scrap (EA)'],data.teams.map(r=>[r.label,format(r.output),format(r.ng),format(r.matchedNg),format(r.rate,'%'),format(r.scrapCount)]))
+  }
+  if(native&&data.defectGroups?.length){
+   const group=block('Nhóm lỗi OQC','Top 10 theo lượt lỗi · Ngày chọn')
+   bars(group,[...data.defectGroups].sort((a,b)=>b.ng-a.ng).slice(0,10).map(r=>[r.label,r.ng]),'lượt')
+  }
   comparison('Tỷ lệ lỗi OQC theo model',data.models)
-  const trend=block('OQC theo ngày',data.goal==null?'Chưa có ngưỡng OQC từ NextERP':'Kế hoạch ≤ '+format(data.goal,'%'))
+  const trend=block(native?'Xu hướng lỗi OQC':'OQC theo ngày',native?'Theo các ngày NextERP trả về':data.goal==null?'Chưa có ngưỡng OQC từ NextERP':'Kế hoạch ≤ '+format(data.goal,'%'))
   const points=daily.filter(r=>!r.model&&r.rate!=null)
-  if(points.length)bars(trend,points.map(r=>[r.date,r.rate]),'%',data.goal)
+  if(native&&daily.length){
+   chooser(trend,'Chỉ số xu hướng',['Tỷ lệ OQC','Lượt lỗi OQC','Output'],(body,i)=>{
+    const field=['rate','ng','output'][i]
+    dailyColumns(body,daily,field,['%','','EA'][i])
+   })
+  }else if(points.length)bars(trend,points.map(r=>[r.date,r.rate]),'%',data.goal)
   else missing(trend,'lịch sử OQC')
-  comparison('OQC theo giờ',data.hours)
+  if(native){
+   const hours=block('OQC theo giờ')
+   if(data.hours.length)table(hours,['Giờ','Output','Lượt lỗi','OQC'],data.hours.map(r=>[r.label,format(r.output),format(r.ng),format(r.rate,'%')]))
+   else missing(hours,'số liệu theo giờ')
+  }else comparison('OQC theo giờ',data.hours)
   comparison('OQC theo line',data.rows.map(r=>({...r,label:r.line})))
-  comparison('Tỷ lệ Scrap theo model',data.scrapModels,'Cùng kỳ')
+  comparison('Tỷ lệ Scrap theo model',data.scrapModels,native?'Hôm trước':'Cùng kỳ')
   const scrap=block('Xu hướng Scrap theo ngày')
   const models=[...new Set(daily.map(r=>r.model).filter(Boolean))]
-  chooser(scrap,'Model Scrap',['Toàn nhà máy',...models],(body,i)=>{
+  if(native)dailyColumns(scrap,daily,'scrap','%')
+  else chooser(scrap,'Model Scrap',['Toàn nhà máy',...models],(body,i)=>{
    const rows=daily.filter(r=>(r.model||null)===(models[i-1]||null)&&r.scrap!=null)
    if(rows.length)bars(body,rows.map(r=>[r.date,r.scrap]),'%')
    else missing(body,'lịch sử Scrap')
