@@ -29,7 +29,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  }
  const cards=items=>{
   const cards=add(output,'div');cards.className='cards'+(items.length===6?' sixMetrics':'')
-  items.forEach(([label,value,unit])=>{const card=add(cards,'article');add(card,'b',label);add(card,'strong',format(value,unit)).setAttribute('style','color:#fff')})
+  items.forEach(([label,value,unit,note])=>{const card=add(cards,'article');add(card,'b',label);add(card,'strong',format(value,unit)).setAttribute('style','color:#fff');if(note)add(card,'small',note)})
  }
  const panel=(title,note,parent=output)=>{const el=add(parent,'article');el.className='opsLivePanel';add(el,'h2',title);if(note)add(el,'p',note).className='sub';return el}
  const empty=(parent,title,note)=>{const el=add(parent,'div');el.className='opsLiveEmpty';add(el,'b',title);if(note)add(el,'p',note)}
@@ -193,25 +193,47 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(!keys.every(k=>Number.isFinite(data.totals[k])))throw Error('Invalid amounts')
     // The owner confirmed that this NextERP Pending Loss report is in USD.
     const unit='USD'
+    const previousDay=new Date(Date.parse(day)-86400000).toISOString().slice(0,10)
+    const lastMonth=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7)-1,0))
+    lastMonth.setUTCDate(Math.min(+day.slice(-2),lastMonth.getUTCDate()))
+    const previousMonth=lastMonth.toISOString().slice(0,10)
+    const [yesterday,priorMonth]=await Promise.all([read(previousDay,true,{report}).catch(()=>null),read(previousMonth,true,{report}).catch(()=>null)])
+    if(id!==revision||!root.isConnected)return
+    const old=yesterday?.date===previousDay?yesterday.pending:null
+    const prior=priorMonth?.date===previousMonth?priorMonth.pending:null
+    const compare=(value,previous,label)=>Number.isFinite(value)&&Number.isFinite(previous)?(value-previous>=0?'▲ ':'▼ ')+format(Math.abs(value-previous),'USD')+' · '+label:null
     status.textContent='NextERP · '+data.start+' → '+day+' · '+unit
     if(data.ea)cards([['Pending Loss hiện tại',data.ea.current,'EA'],['Forecast cuối tháng',data.ea.forecast,'EA'],['Loss phát sinh',data.ea.issued,'EA'],['Giảm Loss',data.ea.reduced,'EA'],['Pending Loss đầu kỳ',data.ea.opening,'EA']])
     const positiveValue=data.codes.filter(r=>r.qty>0).reduce((sum,r)=>sum+r.remaining,0)
-    cards([['Pending Loss hiện tại',data.totals.current,unit],['Đầu kỳ',data.totals.opening,unit],['Phát sinh',data.totals.issued,unit],['Saving',data.totals.saving,unit],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit],['Tổng giá trị code dương',positiveValue,unit]])
+    const priorPositive=prior?.codes?.reduce((sum,r)=>sum+(r.qty>0?r.remaining:0),0)
+    cards([['Pending Loss hiện tại',data.totals.current,unit,compare(data.totals.current,old?.totals?.current,'so với cuối ngày trước')],['Đầu kỳ',data.totals.opening,unit,compare(data.totals.opening,prior?.totals?.opening,'so với đầu kỳ trước')],['Phát sinh',data.totals.issued,unit,compare(data.totals.issued,prior?.totals?.issued,'so với cùng ngày tháng trước')],['Saving',data.totals.saving,unit,compare(data.totals.saving,prior?.totals?.saving,'so với cùng ngày tháng trước')],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit,compare(data.dailyIssued,old?.dailyIssued,'so với cả ngày trước')],['Tổng giá trị code dương',positiveValue,unit,compare(positiveValue,priorPositive,'so với cùng ngày tháng trước')]])
     add(output,'p','Tổng giá trị code dương là tổng giá trị USD của các mã có số lượng tồn lớn hơn 0. Chưa có dữ liệu theo thời điểm để so sánh Loss với hôm trước.').className='sub'
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     add(output,'p','Giá trị tiền và số lượng EA được hiển thị riêng.')
     add(output,'p','Hiện tại = Đầu kỳ + Phát sinh − Saving − Offset + Điều chỉnh.')
     const top=data.codes.filter(r=>Number.isFinite(r.remaining)&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,6)
-    const topPanel=panel('Mã có giá trị tồn cao nhất','Tối đa 6 mã · '+unit+' · Không quy đổi sang số lượng')
+    const topPanel=panel('Top mã Pending Loss cao nhất','Tối đa 6 mã · '+unit+' · Không quy đổi sang số lượng')
     if(top.length)bars(topPanel,top.map(r=>[r.code+' · '+r.name,r.remaining]),unit)
     else empty(topPanel,'Không có mã có giá trị tồn dương','Các giá trị 0 hoặc âm vẫn được giữ trong bảng chi tiết.')
-    if(data.trend?.length){
-     const trend=panel('Diễn biến Pending Loss','Các kỳ do NextERP trả về; dấu — khi chưa có giá trị tồn.')
-     table(trend,['Từ ngày','Đến ngày','Phát sinh ('+unit+')','Tồn ('+unit+')'],data.trend.map(r=>[r.from,r.to,format(r.issued),format(r.current)]))
+    const byDate=new Map([...(old?.series||[]),...(data.series||[])].map(r=>[r.date,r]))
+    const last7=Array.from({length:7},(_,i)=>new Date(Date.parse(day)-(6-i)*86400000).toISOString().slice(0,10))
+    const daily=panel('Loss phát sinh · 7 ngày gần nhất','Giá trị phát sinh từng ngày · USD; — là chưa có dữ liệu.')
+    bars(daily,last7.map(d=>[d.slice(8)+'/'+d.slice(5,7),byDate.get(d)?.issued??null]),unit)
+    const cumulative=panel('Xu hướng Pending Loss lũy kế theo ngày','Số dư cuối mỗi ngày trong kỳ báo cáo · USD')
+    const history=(data.series||[]).filter(r=>r.current!=null).sort((a,b)=>a.date.localeCompare(b.date))
+    if(history.length){
+     const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 900 240');svg.setAttribute('role','img');svg.setAttribute('aria-label','Số dư Pending Loss theo ngày');svg.style.cssText='width:100%;min-height:180px'
+     const values=history.map(r=>r.current),min=Math.min(0,...values),max=Math.max(1,...values),range=max-min
+     const points=history.map((r,i)=>({x:50+i*800/Math.max(1,history.length-1),y:200-(r.current-min)*160/range,r}))
+     const line=doc.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',points.map(p=>p.x+','+p.y).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#159e97');line.setAttribute('stroke-width','3');svg.append(line)
+     for(const p of points){const dot=doc.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);dot.setAttribute('r','4');dot.setAttribute('fill','#164eaa');const title=doc.createElementNS(svg.namespaceURI,'title');title.textContent=p.r.date+' · '+format(p.r.current,unit);dot.append(title);svg.append(dot)}
+     cumulative.append(svg);add(cumulative,'p',history[0].date+' · '+format(history[0].current,unit)+' → '+history.at(-1).date+' · '+format(history.at(-1).current,unit)).className='sub'
     }
+    else empty(cumulative,'Chưa có số dư theo ngày','Cần dữ liệu series từ NextERP.')
     const positive=data.codes.filter(r=>r.qty>0).sort((a,b)=>b.qty-a.qty).slice(0,15)
     const topCodes=panel('Top 15 mã tồn dương','Xếp theo số lượng còn lại. Giá trị tiền hiển thị riêng bằng USD.')
-    if(positive.length)table(topCodes,['Mã','Tên','Loại','Model','Số lượng còn lại','Giá trị (USD)'],positive.map(r=>[r.code,r.name,r.kind,r.models,format(r.qty,r.unit),format(r.remaining,'USD')]))
+    const priorCodes=new Map((prior?.codes||[]).map(r=>[r.code,r]))
+    if(positive.length)bars(topCodes,positive.map(r=>{const p=priorCodes.get(r.code);return [r.code+' · '+r.name+(p?' · '+(r.qty-p.qty>=0?'▲ ':'▼ ')+format(Math.abs(r.qty-p.qty),r.unit)+' so với cùng ngày tháng trước':''),r.qty]}),'')
     else empty(topCodes,'Không có mã tồn dương','Không có số lượng còn lại lớn hơn 0 trong báo cáo.')
    }else{
     if(!Array.isArray(data.rows)||!['working','off','active'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||data.target!=null&&(!Number.isFinite(data.target)||data.target<0)||data.attendance!=null&&(!Number.isFinite(data.attendance)||data.attendance<0||data.attendance>100))throw Error('Invalid manpower report')

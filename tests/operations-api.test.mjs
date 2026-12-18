@@ -9,6 +9,7 @@ test('daily loss comes from the selected date and preserves missing or ambiguous
  const value=loss()
  value.series=[{key:'2026-01-01',issued:{amount:3}},{key:date,issued:{amount:7.5}}]
  assert.equal(pendingPayload(value,start,date).dailyIssued,7.5)
+ assert.deepEqual(pendingPayload(value,start,date).series,[{date:'2026-01-01',issued:3,current:null},{date,issued:7.5,current:null}])
  value.series.push({key:date,issued:{amount:1}})
  assert.equal(pendingPayload(value,start,date).dailyIssued,null)
  value.series=[{key:date,issued:{}}]
