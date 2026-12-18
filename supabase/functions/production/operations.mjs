@@ -7,7 +7,9 @@ export function pendingPayload(m, start, date) {
  if (m?.from_date !== start || m?.to_date !== date || !Array.isArray(m.codes)) throw Error('Invalid ERP period')
  const totals = Object.fromEntries(['opening','issued','saving','adjust','offset','current'].map(k => [k, number(m[k]?.amount)]))
  if (Math.abs(totals.opening + totals.issued - totals.saving - totals.offset + totals.adjust - totals.current) > .05) throw Error('Unbalanced loss')
- return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
+ const today=Array.isArray(m.series)?m.series.filter(r=>r?.key===date):[]
+ const dailyIssued=today.length===1&&Number.isFinite(today[0].issued?.amount)?today[0].issued.amount:null
+ return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,dailyIssued,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
   codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty),openingQty:optional(r.opening_qty,number),issuedQty:optional(r.issued_qty,number),savingQty:optional(r.saving_qty,number),adjustQty:optional(r.adjust_qty,number),price:optional(r.price,number),unit:optional(r.unit,text),plans:optional(r.plans,a=>a.map(isoDate)),idle:optional(r.idle_days)})),
   trend:(m.trend||[]).map(r=>({from:text(r.from),to:text(r.to),current:r.current==null?null:number(r.current),issued:number(r.issued)}))}
 }

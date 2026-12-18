@@ -4,6 +4,16 @@ import {qualityPayload,pendingPayload,manpowerPayload} from '../supabase/functio
 
 const date='2026-01-15',start='2026-01-01'
 const loss=()=>({from_date:start,to_date:date,opening:{amount:100},issued:{amount:20},saving:{amount:5},adjust:{amount:-2},offset:{amount:3},current:{amount:110},counted_from:start,generated_at:date,codes:[{code:'A',name:'Part',kind:'material',models:'M1',opening:100,issued:20,saving:5,adjust:-2,remaining:110,remaining_qty:11}],trend:[{from:start,to:date,current:null,issued:20}]})
+
+test('daily loss comes from the selected date and preserves missing or ambiguous values',()=>{
+ const value=loss()
+ value.series=[{key:'2026-01-01',issued:{amount:3}},{key:date,issued:{amount:7.5}}]
+ assert.equal(pendingPayload(value,start,date).dailyIssued,7.5)
+ value.series.push({key:date,issued:{amount:1}})
+ assert.equal(pendingPayload(value,start,date).dailyIssued,null)
+ value.series=[{key:date,issued:{}}]
+ assert.equal(pendingPayload(value,start,date).dailyIssued,null)
+})
 const row=()=>({department:'Assembly',employment_type:'CT',shift:'Day',work_qty:8,off_qty:2})
 const matrix=()=>({snapshot_date:date,rows:[row()]})
 const standard=(target=12)=>({plan_date:date,totals:{missing_line_shifts:0,standard_mp_total:target}})

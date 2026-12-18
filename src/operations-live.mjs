@@ -196,8 +196,8 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     status.textContent='NextERP · '+data.start+' → '+day+' · '+unit
     if(data.ea)cards([['Pending Loss hiện tại',data.ea.current,'EA'],['Forecast cuối tháng',data.ea.forecast,'EA'],['Loss phát sinh',data.ea.issued,'EA'],['Giảm Loss',data.ea.reduced,'EA'],['Pending Loss đầu kỳ',data.ea.opening,'EA']])
     const positiveValue=data.codes.filter(r=>r.qty>0).reduce((sum,r)=>sum+r.remaining,0)
-    cards([['Pending Loss hiện tại',data.totals.current,unit],['Đầu kỳ',data.totals.opening,unit],['Phát sinh',data.totals.issued,unit],['Saving',data.totals.saving,unit],['Loss phát sinh hôm nay',null,unit],['Tổng giá trị code dương',positiveValue,unit]])
-    add(output,'p','Tổng giá trị code dương là tổng giá trị USD của các mã có số lượng tồn lớn hơn 0. Chưa có dữ liệu phát sinh theo thời điểm để đối chiếu hôm nay với hôm trước.').className='sub'
+    cards([['Pending Loss hiện tại',data.totals.current,unit],['Đầu kỳ',data.totals.opening,unit],['Phát sinh',data.totals.issued,unit],['Saving',data.totals.saving,unit],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit],['Tổng giá trị code dương',positiveValue,unit]])
+    add(output,'p','Tổng giá trị code dương là tổng giá trị USD của các mã có số lượng tồn lớn hơn 0. Chưa có dữ liệu theo thời điểm để so sánh Loss với hôm trước.').className='sub'
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     add(output,'p','Giá trị tiền và số lượng EA được hiển thị riêng.')
     add(output,'p','Hiện tại = Đầu kỳ + Phát sinh − Saving − Offset + Điều chỉnh.')
