@@ -57,3 +57,16 @@ test('month report excludes future rows and checks the selected day matches',asy
  assert.throws(()=>nativeQualityMonth({...month,from_date:'2026-01-01'},date,{ng:10,output:200}))
  assert.equal(nativeQualityMonth({...month,rows:[]},date,{ng:0,output:0}),null)
 })
+
+test('month failure returns a safe diagnostic while preserving daily report',async()=>{
+ const {operationsReader,oqcDashboard}=await import('../supabase/functions/production/reader.mjs')
+ const env=k=>({ERP_OQC_METHOD:oqcDashboard,ERP_KEY:'k',ERP_SECRET:'s'})[k]
+ const reader=operationsReader(env,async(_url,init)=>{
+  const month=init.body.get('period')==='month'
+  return Response.json({message:month?{period:'month',from_date:'2026-02-01',to_date:'2026-02-28',rows:[]} :response})
+ })
+ const q=await reader.read('quality',date)
+ assert.equal(q.rate,5)
+ assert.equal(q.mtdRate,null)
+ assert.equal(q.mtdStatus,'snapshots_differ')
+})

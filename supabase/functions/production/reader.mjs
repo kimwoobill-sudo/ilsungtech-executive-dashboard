@@ -39,7 +39,14 @@ export function operationsReader(env, request = fetch) {
    try{
     const monthly=await get(method,{period:'month',date:date.slice(0,8)+'01',team:'[]',line:'[]',model:'[]',group:'[]',refresh:'0'})
     quality.mtdRate=nativeQualityMonth(monthly,date,quality)
-   }catch{quality.mtdRate=null}
+    quality.mtdStatus=quality.mtdRate==null?'no_output':'ready'
+   }catch(error){
+    quality.mtdRate=null
+    quality.mtdStatus=error?.message==='OQC snapshots differ'?'snapshots_differ':
+     error?.message==='Invalid OQC month'?'invalid_period':
+     error?.message==='Invalid OQC month row'?'invalid_row':
+     error?.message==='Invalid OQC count'?'invalid_count':'unavailable'
+   }
    return quality
   }
   if (report === 'quality') return qualityPayload(await get(method,{date}),date)
