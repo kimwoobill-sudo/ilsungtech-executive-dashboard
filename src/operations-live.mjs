@@ -1,6 +1,6 @@
 import {qualityPayload} from '../supabase/functions/production/operations.mjs'
 // Read-only report view. Keep ERP amounts separate from browser-entered EA snapshots.
-export function mountOperationsLive(root, report, read, initialDate) {
+export function mountOperationsLive(root, report, read, initialDate, options={}) {
  const doc=root.ownerDocument
  const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=String(value);parent.append(el);return el}
  root.className='operationsLive'
@@ -8,7 +8,12 @@ export function mountOperationsLive(root, report, read, initialDate) {
  const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày');add(heading,'small','Nguồn NextERP · Chỉ đọc')
  const label=add(form,'label','Ngày báo cáo')
  const date=add(label,'input');date.type='date';date.required=true;date.value=initialDate;date.min='2020-01-01'
+ if(options.today)date.max=options.today
  const refresh=add(form,'button','Cập nhật');refresh.type='submit'
+ if(options.today){
+  const reset=add(form,'button','Hôm nay');reset.type='button'
+  reset.onclick=()=>{date.value=options.today;load()}
+ }
  const status=add(root,'p');status.className='opsLiveStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite')
  const output=add(root,'div');output.className='opsLiveOutput'
  const format=(v,unit='')=>v==null?'—':v.toLocaleString('vi-VN',{maximumFractionDigits:2})+(unit?' '+unit:'')
@@ -41,21 +46,39 @@ export function mountOperationsLive(root, report, read, initialDate) {
   const values=[...new Set(filterValues)].sort((a,b)=>a.localeCompare(b,'vi'))
   values.forEach(value=>{add(filter,'option',value).value=value})
   const count=add(tools,'p');count.className='sub';count.setAttribute('role','status')
-  const body=add(el,'div')
+  const clear=add(tools,'button','Xóa bộ lọc');clear.type='button'
+  const pager=add(el,'div');pager.className='row'
+  const previous=add(pager,'button','Trang trước'),position=add(pager,'span'),next=add(pager,'button','Trang sau')
+  position.setAttribute('role','status')
+  const body=add(el,'div'),size=50
+  let page=0,indices=[]
   const normalize=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase()
-  const render=()=>{
-   body.replaceChildren();const term=normalize(search.value.trim())
-   const indices=rows.map((_,i)=>i).filter(i=>(!term||normalize(searchValues[i]).includes(term))&&(!filter.value||filterValues[i]===filter.value))
-   count.textContent=indices.length+' / '+rows.length+' dòng'
+  const showPage=()=>{
+   const pages=Math.ceil(indices.length/size)
+   pager.hidden=pages<=1
+   previous.disabled=page===0;next.disabled=page+1>=pages
+   position.textContent=pages>1?'Trang '+(page+1)+' / '+pages:''
+   body.replaceChildren()
    if(!indices.length){empty(body,'Không có kết quả phù hợp','Thử từ khóa khác hoặc chọn Tất cả.');return}
-   table(body,headers,indices.map(i=>rows[i]))
+   table(body,headers,indices.slice(page*size,(page+1)*size).map(i=>rows[i]))
   }
+  previous.onclick=()=>{if(page>0){page--;showPage()}}
+  next.onclick=()=>{if((page+1)*size<indices.length){page++;showPage()}}
+  const render=()=>{
+   page=0;const term=normalize(search.value.trim())
+   indices=rows.map((_,i)=>i).filter(i=>(!term||normalize(searchValues[i]).includes(term))&&(!filter.value||filterValues[i]===filter.value))
+   count.textContent=indices.length+' / '+rows.length+' dòng'
+   clear.disabled=!search.value&&!filter.value
+   showPage()
+  }
+  clear.onclick=()=>{search.value='';filter.value='';render()}
   search.oninput=render;filter.onchange=render;render()
  }
  let revision=0
  async function load(){
-  if(!date.validity.valid)return
+  if(!root.isConnected||!date.validity.valid)return
   const id=++revision,day=date.value
+  options.onDate?.(day)
   output.replaceChildren();status.textContent='Đang tải NextERP…';root.setAttribute('data-state','loading');output.setAttribute('aria-busy','true');refresh.disabled=true
   try{
    const result=await read(day,true,{report})
@@ -70,7 +93,15 @@ export function mountOperationsLive(root, report, read, initialDate) {
     }else{
      cards([['SL kiểm',q.inspected],['SL lỗi',q.defective],['OQC ngày',q.rate,'%']])
      add(output,'p','OQC = tổng số sản phẩm lỗi / tổng số sản phẩm kiểm. Dấu — khi chưa có số kiểm.')
-     details('OQC theo line',['Line','SL kiểm','SL lỗi','OQC (%)'],q.rows.map(r=>[r.line,format(r.inspected),format(r.defective),format(r.rate)]),q.rows.map(r=>r.line),q.rows.map(r=>r.inspected?'Đã kiểm':'Chưa kiểm'),'Trạng thái kiểm')
+     const goal=options.qualityGoal?.(day)
+     const hasGoal=Number.isFinite(goal)&&goal>=0
+     const labels=q.rows.map(r=>r.rate==null?'Chưa kiểm':!hasGoal?'Đã kiểm':r.rate>goal?'Vượt ngưỡng':'Trong ngưỡng')
+     if(hasGoal){
+      const over=labels.filter(label=>label==='Vượt ngưỡng').length
+      const note=add(output,'p','Kế hoạch OQC trên trình duyệt tháng '+day.slice(0,7)+' ≤ '+format(goal,'%')+' · '+over+' line vượt ngưỡng · '+labels.filter(label=>label==='Chưa kiểm').length+' line chưa kiểm')
+      note.className=over?'opsLiveWarning':'sub'
+     }
+     details('OQC theo line',['Line','SL kiểm','SL lỗi','OQC (%)','Trạng thái'],q.rows.map((r,i)=>[r.line,format(r.inspected),format(r.defective),format(r.rate),labels[i]]),q.rows.map(r=>r.line),labels,'Trạng thái kiểm')
     }
    }else if(report==='pending'){
     if(data.start!==day.slice(0,8)+'01'||data.codes.some(r=>!Number.isFinite(r.remaining)||!Number.isFinite(r.qty)))throw Error('Invalid loss detail')
@@ -121,6 +152,10 @@ export function mountOperationsLive(root, report, read, initialDate) {
   }catch(error){
    if(id!==revision||!root.isConnected)return
    output.replaceChildren();root.setAttribute('data-state','error');status.textContent='Không tải được báo cáo NextERP. Kiểm tra quyền truy cập và thử lại; dữ liệu nhập trên trình duyệt không bị thay đổi.'
+   if(error?.status===401||error?.status===403){
+    status.textContent=error.status===401?'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.':'Truy cập báo cáo bị từ chối. Kiểm tra tài khoản được duyệt và địa chỉ dashboard.'
+    return
+   }
    if(report==='quality'&&error?.status===501){
     status.textContent='Chưa cấu hình nguồn OQC trên NextERP.'
     return
@@ -129,6 +164,6 @@ export function mountOperationsLive(root, report, read, initialDate) {
   }finally{if(id===revision&&root.isConnected){refresh.disabled=false;output.setAttribute('aria-busy','false')}}
  }
  form.onsubmit=e=>{e.preventDefault();load()}
- date.onchange=()=>{revision++;output.replaceChildren();root.setAttribute('data-state','idle');output.setAttribute('aria-busy','false');refresh.disabled=false;status.textContent='Bấm Cập nhật để tải ngày đã chọn.'}
+ date.onchange=()=>{revision++;output.replaceChildren();root.setAttribute('data-state','idle');output.setAttribute('aria-busy','false');refresh.disabled=false;status.textContent=date.validity.valid?'Bấm Cập nhật để tải ngày đã chọn.':'Chọn ngày hợp lệ trong khoảng '+date.min+' đến '+date.max+'.'}
  load()
 }

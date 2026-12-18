@@ -129,3 +129,58 @@ test('attendance must agree with the snapshot after rounding',async()=>{
   assert.equal(f.root.attributes['data-state'],state)
  }
 })
+
+test('long reports paginate after filtering, clear filters and keep totals',async()=>{
+ const f=fixture(),result=pending()
+ result.pending.codes=Array.from({length:101},(_,i)=>({code:'P-'+i,name:'Item',kind:'K',models:'M',remaining:0,qty:i}))
+ let requests=0
+ mountOperationsLive(f.root,'pending',async()=>{requests++;return result},date)
+ await settle()
+ const button=label=>f.all().find(n=>n.tag==='button'&&n.textContent===label)
+ const body=()=>f.find('tbody')
+ assert.equal(body().children.length,50)
+ button('Trang sau').onclick()
+ assert.match(body().textContent,/P-50/)
+ button('Trang sau').onclick()
+ assert.equal(body().children.length,1)
+ assert.equal(button('Trang sau').disabled,true)
+ button('Trang trước').onclick()
+ assert.match(f.root.textContent,/Trang 2 \/ 3/)
+ const search=f.all().find(n=>n.type==='search')
+ search.value='P-100';search.oninput()
+ assert.equal(body().children.length,1)
+ button('Xóa bộ lọc').onclick()
+ assert.match(body().textContent,/P-0 /)
+ assert.match(f.root.textContent,/Trang 1 \/ 3/)
+ assert.equal(requests,1)
+})
+
+test('OQC compares the selected month with strict thresholds and distinguishes no inspection',async()=>{
+ const f=fixture(),days=[]
+ const rows=[{line:'A',inspected:100,defective:1},{line:'B',inspected:100,defective:2},{line:'C',inspected:0,defective:0}]
+ mountOperationsLive(f.root,'quality',async date=>({date,quality:{date,rows}}),date,{
+  today:'2026-02-01',onDate:d=>days.push(d),qualityGoal:d=>d===date?1:2
+ })
+ await settle()
+ assert.match(f.root.textContent,/1 line vượt ngưỡng · 1 line chưa kiểm/)
+ assert.match(f.find('tbody').children[0].textContent,/Trong ngưỡng/)
+ const filter=f.find('select')
+ filter.value='Vượt ngưỡng';filter.onchange()
+ assert.equal(f.find('tbody').children.length,1)
+ assert.match(f.find('tbody').textContent,/B /)
+ f.all().find(n=>n.textContent==='Hôm nay').onclick()
+ await settle()
+ assert.deepEqual(days,[date,'2026-02-01'])
+ assert.match(f.root.textContent,/0 line vượt ngưỡng · 1 line chưa kiểm/)
+})
+
+test('auth errors explain the next step without exposing server details',async()=>{
+ for(const [status,message] of [[401,/đăng nhập lại/],[403,/bị từ chối/]]){
+  const f=fixture()
+  mountOperationsLive(f.root,'pending',async()=>{throw {status,message:'hidden detail'}},date)
+  await settle()
+  assert.match(f.root.textContent,message)
+  assert.doesNotMatch(f.root.textContent,/hidden detail/)
+  assert.equal(f.find('button').disabled,false)
+ }
+})

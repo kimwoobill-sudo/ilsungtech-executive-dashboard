@@ -107,3 +107,8 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 - Kiểm thử Edge Function với Auth và ERP giả lập cho Pending Loss và Nhân sự bao gồm kiểm tra Origin, email, ngày, tham số kỳ, đơn vị tiền tệ và tình huống không tải được định biên.
 - Khi ERP không cung cấp currency, giao diện cảnh báo USD là giả định. Tỷ lệ có mặt được đối chiếu với tổng có mặt và nghỉ, cho phép sai số làm tròn 0,005 điểm phần trăm.
 - 38 test Node đạt. Deno 2.9.9 kiểm tra kiểu index.ts đạt. Build riêng và Chromium 1440px/390px với fixture đạt. Không deploy.
+
+## Cập nhật web sau 25691f9
+
+- Giữ ngày yêu cầu giữa ba báo cáo NextERP trong phiên, thêm nút Hôm nay, bộ lọc trạng thái OQC theo kế hoạch tháng trên trình duyệt, phân trang và xóa bộ lọc. Thông báo riêng cho HTTP 401 và 403.
+- Build riêng, 41 test Node và Chromium 1440px/390px đạt với dữ liệu giả lập, gồm kiểm tra đổi tài khoản sau đăng xuất. Chưa có phiên staging để đối chiếu dữ liệu thật. Không deploy.

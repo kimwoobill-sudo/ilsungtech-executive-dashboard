@@ -863,7 +863,7 @@ function route(){
 }
 window.addEventListener('hashchange',route)
 window.lockDashboard=()=>{
- operationsLive=false
+ operationsLive=false;operationsDay=null
  authorized=false;admin=false;adminTab=0;lineDate=""
  document.body.classList.add('locked')
  if(!$('screen').hidden)stopTV()
@@ -893,7 +893,7 @@ window.openDashboard=(id,read,loaded,show,target,growth,canEdit)=>{
  else if(page===2||page===8)show(page===2?'production':'action')
  else if(page===0)draw()
 }
-let operationsLive=false
+let operationsLive=false,operationsDay=null
 function drawSection(){
  const liveArea=(page===2||page===8)&&!sample
  $('live').hidden=!liveArea
@@ -906,7 +906,9 @@ function drawSection(){
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'+sourceToggle
  const liveOperations=[3,4,5].includes(page)&&operationsLive
  $('app').innerHTML=head+(liveOperations?'<div id=operationsLiveReport></div>':liveArea?'':[overview,report,production,...[0,1,2].map(i=>()=>operations.view(i)),adminPage,adminPage,actions][page]())
- if(liveOperations)window.mountOperationsLive($('operationsLiveReport'),page===3?'quality':page===4?'pending':'manpower',api,today)
+ if(liveOperations)window.mountOperationsLive($('operationsLiveReport'),page===3?'quality':page===4?'pending':'manpower',api,operationsDay||today,{
+  today,onDate:day=>{operationsDay=day},qualityGoal:day=>monthlyGoals(day.slice(0,7))[1]
+ })
  if(liveArea)showProduction(page===2?'production':'action')
 }
 
