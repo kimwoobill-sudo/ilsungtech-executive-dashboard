@@ -33,8 +33,8 @@ Các mục trên được xác nhận từ mã nguồn/test; chưa chạy đầy
 | Kiểm tra | Kết quả |
 | --- | --- |
 | Build executive.js và bundle app.js | Đạt; output ghi ngoài checkout |
-| Node test suite | 21 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
-| Website trong Chromium headless | HTTP 200, title đúng, login hiển thị, dashboard locked, không có pageerror |
+| Node test suite | 27 đạt, 0 lỗi, 0 bỏ qua trên Cloud; 15 test cũ cũng đã đạt trên laptop |
+| Website trong Chromium headless | HTTP 200; kiểm tra operations với fixture ở 1440px/390px đạt, không pageerror; kiểm tra khóa khi logout và giữ dữ liệu nhập tay |
 | Dữ liệu thực trên website | Chưa đạt xác minh; UI báo không tải được báo cáo do kết nối ngoài bị chặn |
 | Supabase Auth settings | Proxy CONNECT 403; chưa tới được dịch vụ |
 | Next ERP `/api/method/ping` | Proxy CONNECT 403; chưa chứng minh ERP hoạt động hay lỗi |
@@ -58,7 +58,8 @@ Trong lần kiểm tra ban đầu đã quét 29 commit reachable trong các ref 
 - Frontend reader kiểm tra ngày response, bỏ cache theo ngày khi request có filter và giữ giá trị 0/0%.
 - `tests/operations-api.test.mjs` có 6 test mới cho cân đối Pending Loss, giá trị không hữu hạn, ngày sai, attendance, định biên thiếu/0/âm, count không hợp lệ và tổng vượt giới hạn số nguyên an toàn.
 - Định biên âm bị từ chối; số FTE thập phân vẫn được giữ vì chưa xác minh ERP yêu cầu số nguyên. Lỗi tải API định biên có cảnh báo khác với chưa đủ lịch định biên; không đưa chi tiết lỗi hoặc credential vào response.
-- Giao diện hiện chưa gọi `report=pending`/`report=manpower`. Đây là hỗ trợ backend/reader; không tuyên bố Pending Loss và nhân lực trên màn hình đã chuyển sang dữ liệu live.
+- Hai màn hình có nút chọn nguồn “Nhập trên trình duyệt” (mặc định) và “NextERP · Thử nghiệm”. Chế độ NextERP gọi report tương ứng, hiển thị ngày/nguồn/cảnh báo và lỗi riêng. Không dùng dữ liệu nhập tay để thay thế API lỗi; không sửa localStorage. Pending Loss USD không được cộng vào EA. Đã kiểm tra với fixture, chưa xác minh dữ liệu live.
+- Thêm 6 test renderer cho USD/0, retry/lỗi, response sai ngày/đơn vị, thiếu định biên, đổi ngày và response đến sau khi rời trang. Script Chromium `scripts/check-operations-ui.cjs` kiểm tra hai viewport, nhãn HTML không thực thi, chuyển nguồn, giữ dữ liệu nhập tay và logout.
 - Chưa áp đặt khóa duy nhất cho dòng nhân lực khi chưa có hợp đồng ERP xác nhận department/type/shift là định danh đủ. Chưa xác minh đơn vị USD và schema thực tế với ERP.
 
 ## Công việc tiếp theo
@@ -67,7 +68,7 @@ Trong lần kiểm tra ban đầu đã quét 29 commit reachable trong các ref 
 2. Chủ dự án review/save/publish Cloud Environment; kiểm chứng khôi phục trong task mới. Allowlist Supabase đã lưu trong draft nhưng runtime vẫn chặn ở lần kiểm tra kết nối gần nhất.
 3. Chuẩn bị staging Supabase/Google OAuth và tài khoản test được duyệt; giữ credential server-side. Không sao chép ERP secrets vào Cloud/frontend.
 4. Khi network đã mở, xác minh settings, callback/redirect, Google login/logout, email được duyệt/bị từ chối và đối chiếu production/revenue/forecast/pending/manpower với ERP. Xác nhận USD, semantics định biên, dòng trùng và schema; không sửa production để thử.
-5. Thực hiện task riêng tích hợp hai báo cáo vào UI: thể hiện nguồn, đơn vị và cảnh báo; không trộn USD với EA hoặc dữ liệu nhập tay.
+5. Review chế độ UI thử nghiệm với người dùng trên staging. Đối chiếu số liệu/đơn vị trước khi chuyển nguồn mặc định hoặc mở rộng biểu đồ; không trộn USD với EA hoặc dữ liệu nhập tay.
 6. Kiểm thử navigation theo quyền, thời gian, mô phỏng, nhập Excel, trình chiếu, logout và mobile. Các test payload và route giả lập chưa thay thế các kiểm tra này.
 7. Cân nhắc manifest/lockfile dự án, CI build/test/secret scan và staging workflow. Dữ liệu localStorage vẫn chưa đồng bộ giữa thiết bị.
 

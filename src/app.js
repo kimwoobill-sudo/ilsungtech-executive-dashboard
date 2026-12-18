@@ -1,5 +1,7 @@
 import {rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget,groupOutput} from './production.mjs'
 import {createClient} from '@supabase/supabase-js'
+import {mountOperationsLive} from './operations-live.mjs'
+window.mountOperationsLive=mountOperationsLive
 const host=document.getElementById('live')
 const root=host.attachShadow({mode:'open'})
 root.append(document.getElementById('production').content.cloneNode(true))

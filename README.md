@@ -91,4 +91,13 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới h
 
 [Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
 
-PR bổ sung API Pending Loss/Manpower và frontend reader, chưa nối hai báo cáo mới vào màn hình. Bộ test hiện có 21 test, gồm 6 test payload mới. Pending Loss đang khai báo USD, trong khi màn hình Pending Loss hiện có dùng EA; cần xác minh hợp đồng ERP và thiết kế UI trước khi tích hợp. Chưa merge hoặc deploy production.
+PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 27 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
+
+
+Kiểm tra giao diện operations với dữ liệu giả lập (không đăng nhập hoặc gọi ERP thật), sau khi build và chạy server nội bộ theo hướng dẫn trên:
+
+```sh
+NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-operations-ui.cjs
+```
+
+Script dùng Chromium tại `/usr/bin/chromium`; có thể đặt `CHROMIUM_PATH` và `DASHBOARD_TEST_URL` cho môi trường khác. Kiểm tra nguồn nhập tay/NextERP, USD và giá trị 0, cảnh báo thiếu định biên, lỗi API, dữ liệu nhãn chứa HTML được hiển thị như văn bản, dữ liệu localStorage được giữ nguyên và dashboard khóa khi đăng xuất. Đây là kiểm tra với fixture, không phải xác nhận số liệu production.
