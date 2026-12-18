@@ -123,3 +123,9 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 - Sản xuất hiển thị tiến độ theo output và target ngày, số EA còn thiếu hoặc vượt và giờ có sản lượng cao nhất trong dữ liệu nhận được.
 - Nhân lực nhập tay phân biệt thiếu theo từng bộ phận trước bù trừ và thiếu ròng toàn bộ.
 - 44 test Node và hai script Chromium ở 1440px, 390px đạt. Ảnh trong review dùng fixture. Chưa xác minh báo cáo thật hoặc phát hành lên GitHub Pages.
+
+## Bản phát hành giao diện sau 61e67b2
+
+Chủ dự án cho phép deploy khi kiểm thử đạt. Bản build trong docs đã cập nhật mã và phiên bản URL tài nguyên. GitHub Pages lấy từ main/docs. Trạng thái phát hành xác minh qua GitHub Pages API.
+
+46 test Node và Deno check đạt. Hai script Chromium kiểm tra trên build docs tại 1440px và 390px với Auth và báo cáo giả lập, gồm máy chủ cũ, lọc trạng thái, đọc XLSX, xem trước và lưu OQC trên trình duyệt. Supabase Auth settings trả 200 và NextERP ping trả pong. Chưa có quyền triển khai Supabase trong Cloud hoặc phiên Google được duyệt để đối chiếu dữ liệu thật. Chưa triển khai Edge Function. Không hiển thị nút đọc báo cáo mà máy chủ chưa công bố.

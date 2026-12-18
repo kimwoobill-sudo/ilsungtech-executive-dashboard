@@ -26,3 +26,15 @@ test('quality total preserves true zero and does not average ratio-only lines',(
  assert.equal(op.qualityRate([['A',1,-1,100,1],['B',.2,-1,null,null]]),null)
  assert.equal(op.qualityRate([['A',-1,-1,0,0]]),null)
 })
+
+test('material deadlines are relative to the snapshot and cleared balances take priority',()=>{
+ const state=(plan,closed=0)=>op.issue(1,['M',3,2,closed,plan],100)
+ assert.equal(state(0),'Chưa có kế hoạch')
+ assert.equal(state(99),'Quá hạn')
+ assert.equal(state(100),'Đến hạn')
+ assert.equal(state(101),'Còn hạn')
+ assert.equal(state(99,5),'Đã xử lý')
+})
+test('department staffing compares attendance to target, not roster',()=>{
+ assert.deepEqual([4,5,6].map(w=>op.issue(2,['A',5,10,w])),['Thiếu người','Đủ người','Dư người'])
+})

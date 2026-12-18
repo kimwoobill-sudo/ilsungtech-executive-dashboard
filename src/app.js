@@ -193,7 +193,7 @@ function render(data,old,read,valid){
  hourly(hourlyDiff.map(h=>[h+' · Lũy kế','−'+num(B.get(h)-A.get(h))+' EA · '+change(diff(A.get(h),B.get(h)))]),slot?'':'Thiếu mốc so sánh')
  const pending=data.version!==2?'Cần cập nhật API':slot?'Đang đối chiếu…':'Thiếu mốc so sánh'
  modelAlert([],pending);lineAlert([],pending)
- add(alerts,'p','Xem dữ liệu NextERP thử nghiệm tại từng màn hình Chất lượng, Nhân sự và Pending Loss.','key')
+ add(alerts,'p','Xem Chất lượng, Nhân lực và Pending Loss trong từng mục. Kiểm tra nhãn nguồn dữ liệu trước khi đối chiếu.','key')
  let checked=false
  async function checkST(){
  if(checked)return

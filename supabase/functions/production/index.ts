@@ -17,6 +17,8 @@ Deno.serve(async req=>{
  const date=new URL(req.url).searchParams.get('date')||''
  if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return reply(400,{})
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
+ const method=env('ERP_OQC_METHOD')
+ const oqcEnabled=/^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method)
  const query=new URL(req.url).searchParams
  if(['quality','pending','manpower'].includes(query.get('report')||'')){
   const get=async(method:string,params:Record<string,string>)=>{
@@ -27,8 +29,7 @@ Deno.serve(async req=>{
    return result.message
   }
   if(query.get('report')==='quality'){
-   const method=env('ERP_OQC_METHOD')
-   if(!/^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method))return reply(501,{})
+   if(!oqcEnabled)return reply(501,{})
    return reply(200,{date,quality:qualityPayload(await get(method,{date}),date)})
   }
   if(query.get('report')==='pending'){
@@ -97,6 +98,6 @@ Deno.serve(async req=>{
  const {message:m}=await res.json()
  if((shift!=='All'&&m?.shift!==shift)||m?.plan_date!==start||(start!==date&&m.to_date!==date)||!Number.isFinite(m.kpi?.output)||!Array.isArray(m.hourly)||!Array.isArray(m.line_models))return reply(502,{})
  const {output,eff_st,lines_running,models_running,last_update}=m.kpi
- return reply(200,{date,revenueAvailable:true,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
+ return reply(200,{date,operationsReports:oqcEnabled?['quality','pending','manpower']:['pending','manpower'],revenueAvailable:true,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
  }catch{return reply(502,{})}
 })

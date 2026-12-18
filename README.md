@@ -93,7 +93,7 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới h
 
 [Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
 
-PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 44 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
+PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 46 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
 
 
 Kiểm tra giao diện operations với dữ liệu giả lập (không đăng nhập hoặc gọi ERP thật), sau khi build và chạy server nội bộ theo hướng dẫn trên:
@@ -139,3 +139,11 @@ Khi tìm kiếm hoặc chọn bộ lọc, **Tổng sau lọc** tính trên mọi
 ### Xem bản phát triển
 
 [Ảnh desktop và mobile với dữ liệu giả lập](review/README.md). GitHub Pages chạy từ main. Push nhánh phát triển không cập nhật trang đang dùng. Để tạo lại ảnh từ bản build riêng đang chạy cục bộ, dùng `NODE_PATH=/workspace/dashboard-tools/node_modules DASHBOARD_SCREENSHOT_DIR=review node scripts/check-dashboard-pages.cjs`. Script chặn yêu cầu ra ngoài, giả lập Auth và báo cáo ngay trong Chromium.
+
+## Báo cáo vận hành trên website
+
+- Chất lượng hiển thị OQC của các line được lọc theo tổng số lỗi và số kiểm. Không lấy trung bình các tỷ lệ.
+- Pending Loss nhập tay tính bằng EA. Tìm mã và lọc trạng thái theo ngày chốt. Mã hết tồn được xếp vào Đã xử lý dù từng có kế hoạch quá hạn.
+- Nhân lực cho phép tìm bộ phận và lọc thiếu, đủ hoặc dư người theo số có mặt so với định biên. Tỷ lệ đi làm dùng tổng có mặt chia tổng Active.
+- Các tổng ở đầu trang giữ nguyên khi lọc. Dữ liệu nhập tay nằm trong trình duyệt theo tài khoản. Tài khoản quản trị có thể nhập XLSX và kiểm tra trước khi lưu.
+- Nút NextERP thử nghiệm chỉ xuất hiện nếu báo cáo sản xuất trả về tên báo cáo trong `operationsReports`. Edge Function cũ không cung cấp trường này. Bản web hoạt động độc lập với việc cập nhật Edge Function. OQC cần thêm phương thức hợp lệ phía server.

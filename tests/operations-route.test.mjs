@@ -10,6 +10,7 @@ test('quality route requires authorization and a server-configured method',async
  globalThis.Deno={env:{get:key=>env[key]},serve:fn=>{handler=fn}}
  globalThis.fetch=async url=>{
   if(url===env.SUPABASE_URL+'/auth/v1/user')return Response.json({email,email_confirmed_at:date,app_metadata:{provider:'google'},identities:[{provider:'google',identity_data:{email_verified:true,email}}]})
+  if(new URL(url).pathname.endsWith('production_progress.get_report'))return Response.json({message:{plan_date:date,kpi:{output:0},hourly:[],line_models:[]}})
   erpCalls++
   assert.equal(new URL(url).pathname,'/api/method/ilsungtech_erp.api.fixture')
   assert.equal(new URL(url).search,'?date='+date)
@@ -17,12 +18,18 @@ test('quality route requires authorization and a server-configured method',async
  }
  await import('../supabase/functions/production/index.ts')
  const request=(authorization='Bearer mock')=>handler(new Request(origin+'/?date='+date+'&report=quality&method=ignored',{headers:{origin,authorization}}))
+ const capabilities=async()=>{
+  const result=await handler(new Request(origin+'/?date='+date,{headers:{origin,authorization:'Bearer mock'}}))
+  return (await result.json()).operationsReports
+ }
+ assert.deepEqual(await capabilities(),['pending','manpower'])
  assert.equal((await request('')).status,401)
  assert.equal((await request()).status,501)
  env.ERP_OQC_METHOD='ilsungtech_erp.api.fixture?override=true'
  assert.equal((await request()).status,501)
  assert.equal(erpCalls,0)
  env.ERP_OQC_METHOD='ilsungtech_erp.api.fixture'
+ assert.deepEqual(await capabilities(),['quality','pending','manpower'])
  const response=await request()
  assert.equal(response.status,200)
  const {quality}=await response.json()
