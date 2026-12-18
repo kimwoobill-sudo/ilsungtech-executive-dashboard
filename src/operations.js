@@ -132,13 +132,26 @@ const operations=(()=>{
   const d=current(i),goals=monthlyGoals(d.slice(0,7)),rows=read(i,d)
   const toolbar='<div class=opTools>'+issueDate(keys[i],d)+link(i)+(admin?'<button onclick="operations.edit('+i+')">Nhập dữ liệu</button>':'')+'</div>'
   const grid=(l,r)=>'<div class="grid opGrid">'+l+r+'</div>'
-  const recent=dates(first(d),d).reverse().find(x=>i===0?ratios(x).length:read(i,x).length)
-  const empty=box('Chưa có dữ liệu · '+short(d),recent?'<button onclick="'+keys[i]+'=&quot;'+recent+'&quot;;draw()">Xem '+short(recent)+'</button>':'Chọn ngày đã lưu trong Quản trị.')
   const trend=history(i,d)
+  const q=i===0?ratios(d):[]
+  if(!(i===0?q:rows).length){
+   const saved=Object.keys(data).map(k=>k.split(':')).filter(([type,date])=>
+    (type==='ops'+i||i===0&&type==='quality')&&/^20\d{2}-\d{2}-\d{2}$/.test(date)&&date<d
+   ).map(parts=>parts[1]).sort().pop()
+   const jump=saved?'<button onclick="'+keys[i]+'=&quot;'+saved+'&quot;;draw()">Xem ngày gần nhất · '+short(saved)+'</button>':''
+   const enter=admin?'<button class=primary onclick="operations.edit('+i+')">'+['Nhập OQC','Nhập tồn','Nhập nhân lực'][i]+'</button>':''
+   const headings=['Chưa ghi nhận chỉ số chất lượng','Chưa ghi nhận tồn vật tư','Chưa ghi nhận nhân lực']
+   const plan=[
+    [['OQC ngày','—','Mục tiêu ≤ '+rate(goals[1])],['Material Loss','—','Mục tiêu ≤ '+rate(goals[2])],['SL kiểm','—','Sản phẩm'],['SL lỗi','—','Sản phẩm']],
+    [['Tồn cuối kỳ','—','Mục tiêu ≤ '+fmt(goals[5])+' EA']],
+    [['Có mặt','—','Người'],['Tỷ lệ đi làm','—','Mục tiêu ≥ '+rate(goals[3])],['Vắng','—','Người'],['Thiếu định biên','—','Người']]
+   ]
+   const help='Chưa có bản ghi trên trình duyệt này. '+(admin?'Bạn có thể nhập dữ liệu hoặc thử đọc báo cáo NextERP.':'Chọn ngày đã lưu hoặc thử đọc báo cáo NextERP.')
+   const live=d<'2020-01-01'?'':'<button onclick="operationsDay='+keys[i]+';operationsLive=true;draw()">Thử NextERP · '+short(d)+'</button>'
+   return '<section class=qualityBoard>'+toolbar+cards(plan[i])+box(headings[i],'<div class=qualityEmpty><b>'+short(d)+'</b><p>'+help+'</p><div class=row>'+jump+live+enter+'</div></div>')+trend+'</section>'
+  }
   if(i===0){
-   const q=ratios(d)
    const intro='<div class=qualityIntro><div><b>Chất lượng theo line</b><p>OQC dựa trên số lỗi / số kiểm. Material Loss hiển thị theo tỷ lệ đã nhập.</p></div><span>Dữ liệu trên trình duyệt · '+short(d)+'</span></div>'
-   if(!q.length)return '<section class=qualityBoard>'+toolbar+intro+box('Chưa có dữ liệu · '+short(d),'<div class=qualityEmpty><b>Chưa ghi nhận chỉ số chất lượng</b><p>'+(admin?'Nhập OQC trong Quản trị hoặc chọn một ngày đã lưu.':'Chọn ngày đã lưu hoặc liên hệ người quản trị để bổ sung dữ liệu trên trình duyệt này.')+'</p>'+(recent?'<button onclick="qa=&quot;'+recent+'&quot;;draw()">Xem '+short(recent)+'</button>':admin?'<button class=primary onclick="operations.edit(0)">Nhập OQC</button>':'')+'</div>')+trend+'</section>'
    const monthRows=dates(first(d),d).flatMap(ratios)
    const n=sumAt(rows,1),bad=sumAt(rows,2)
    const missing=q.filter(r=>!(r[3]>0)).length
@@ -148,7 +161,6 @@ const operations=(()=>{
    grid(plot('OQC · ≤ '+rate(goals[1]),q.map(r=>r.slice(0,2)),goals[1]),plot('Material Loss · ≤ '+rate(goals[2]),q.map(r=>[r[0],r[2]]),goals[2]))+
    box('Chi tiết theo line',filters+'<div id=qualityRows>'+qualityTable(q,goals)+'</div><p class=sub>Bộ lọc chỉ áp dụng bảng chi tiết, không thay đổi tổng và biểu đồ. Ngưỡng OQC ≤ '+rate(goals[1])+' · Loss ≤ '+rate(goals[2])+'.</p>')+trend+'</section>'
   }
-  if(!rows.length)return toolbar+empty+trend
   if(i===1){
    const {opening,added,closed,end}=lossInfo(rows)
    const items=rows.map(([name,a,b,c,p])=>[name,a+b-c,p,a,b,c]).sort((a,b)=>b[1]-a[1])
@@ -160,8 +172,11 @@ const operations=(()=>{
    box('Đối chiếu vật tư',table('Mã|Đầu kỳ|Tăng|Giảm|Tồn|Kế hoạch',items.map(([name,n,p,a,b,c])=>[esc(name),fmt(a),fmt(b),fmt(c),fmt(n),p?short(day('1970-01-01',p)):'—'])))+trend
   }
   const h=staffInfo(rows),hours=data['hours'+d]
-  return toolbar+cards([['Working',fmt(h.working),'Định biên '+fmt(h.target)],['Đi làm',rate(h.attendance),'Mục tiêu '+rate(goals[3])],['Vắng',fmt(h.active-h.working),'Active '+fmt(h.active)],['Thiếu định biên',fmt(Math.max(0,h.target-h.working)),'Kế hoạch tháng '+fmt(goals[4])]])+
-  grid(plot('Có mặt · Người',rows.map(r=>[r[0],r[3]])),plot('Thiếu định biên · Người',rows.filter(r=>r[1]>r[3]).map(r=>[r[0],r[1]-r[3],true])))+
+  const shortTeams=rows.filter(([,t,,w])=>w<t)
+  const deficit=shortTeams.reduce((n,[,t,,w])=>n+t-w,0)
+  const summary=box('Phân bổ theo bộ phận','<p class="qualityNotice '+(deficit?'hasMissing':'')+'">'+shortTeams.length+' / '+rows.length+' bộ phận thiếu tổng cộng '+fmt(deficit)+' người trước khi bù trừ giữa các bộ phận.</p>')
+  return toolbar+cards([['Có mặt',fmt(h.working),'Định biên '+fmt(h.target)],['Đi làm',rate(h.attendance),'Mục tiêu '+rate(goals[3])],['Vắng',fmt(h.active-h.working),'Active '+fmt(h.active)],['Thiếu định biên',fmt(Math.max(0,h.target-h.working)),'Kế hoạch tháng '+fmt(goals[4])]])+
+  summary+grid(plot('Có mặt · Người',rows.map(r=>[r[0],r[3]])),plot('Thiếu định biên · Người',rows.filter(r=>r[1]>r[3]).map(r=>[r[0],r[1]-r[3],true])))+
   box('Nhân lực theo bộ phận',table('Bộ phận|Định biên|Active|Working|Vắng|Đi làm',rows.map(([name,t,a,w])=>[esc(name),fmt(t),fmt(a),fmt(w),fmt(a-w),rate(pct(w,a))]))+(hours?'<p class=sub>Giờ thường '+dec(hours[0])+' · OT '+dec(hours[1])+' · '+rate(pct(hours[1],sum(hours)))+'</p>':''))+trend
  }
  function edit(i){if(admin){adminTab=4+i;go(6)}}

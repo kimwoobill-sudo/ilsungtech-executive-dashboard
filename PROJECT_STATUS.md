@@ -116,3 +116,10 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 ## Đối chiếu sau lọc
 
 Đã bổ sung tổng theo tập dòng khớp và sắp xếp tăng/giảm trên ba màn NextERP. Build riêng, 43 kiểm thử Node và Chromium 1440px/390px đạt với fixture. Chưa kiểm chứng số liệu thật hoặc thay đổi production.
+
+## Ba màn điều hành
+
+- Khi thiếu dữ liệu nhập tay, hiển thị ngưỡng và dấu —, cho phép mở ngày gần nhất đã lưu trước ngày chọn kể cả tháng trước hoặc thử NextERP cùng ngày.
+- Sản xuất hiển thị tiến độ theo output và target ngày, số EA còn thiếu hoặc vượt và giờ có sản lượng cao nhất trong dữ liệu nhận được.
+- Nhân lực nhập tay phân biệt thiếu theo từng bộ phận trước bù trừ và thiếu ròng toàn bộ.
+- 44 test Node và hai script Chromium ở 1440px, 390px đạt. Ảnh trong review dùng fixture. Chưa xác minh báo cáo thật hoặc phát hành lên GitHub Pages.

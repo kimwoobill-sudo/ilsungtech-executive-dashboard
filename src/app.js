@@ -1,4 +1,4 @@
-import {rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget,groupOutput} from './production.mjs'
+import {productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget,groupOutput} from './production.mjs'
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
 window.mountOperationsLive=mountOperationsLive
@@ -138,6 +138,21 @@ function render(data,old,read,valid){
  mode.onchange=()=>{stMode=mode.value;refreshST()}
  refreshST()
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
+ const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
+ const plan=productionProgress(k)
+ if(plan){
+  const line=add(progress,'div','','pair')
+  add(line,'b',qty(k.output)+' / '+qty(k.target)+' EA')
+  add(line,'b',pct(plan.percent))
+  const bar=add(progress,'progress','')
+  bar.max=k.target;bar.value=Math.min(k.target,k.output);bar.ariaLabel='Sản lượng so với kế hoạch ngày'
+  bar.style.cssText='width:100%;height:18px;accent-color:'+(plan.gap<=0?'#008561':'#164eaa')
+  add(progress,'b',plan.gap===0?'Đạt kế hoạch':(plan.gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(plan.gap))+' EA')
+ }else add(progress,'small',k?'Chưa có mục tiêu ngày hợp lệ để tính tiến độ.':'Chưa có dữ liệu sản xuất ngày này.')
+ if(hours.length){
+  const peak=hours.reduce((best,row)=>row.output>best.output?row:best)
+  add(progress,'small',' · Cao nhất lúc '+peak.label+' · '+qty(peak.output)+' EA · '+hours.length+' mốc giờ có dữ liệu')
+ }
  const before=previousPeriod(d)
  const cutoff=live&&before.slice(-2)===d.slice(-2)?last:null
  const total=card('Lũy kế tháng · EA','–','')

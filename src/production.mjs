@@ -57,3 +57,9 @@ export function groupOutput(rows, models) {
   }
   return {totals,unknown:[...unknown]}
 }
+
+export function productionProgress(kpi) {
+ const {output,target}=kpi??{}
+ if(!Number.isFinite(output)||output<0||!Number.isFinite(target)||target<=0)return null
+ return {percent:100*output/target,gap:target-output}
+}

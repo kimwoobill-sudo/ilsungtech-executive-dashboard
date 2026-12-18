@@ -42,3 +42,11 @@ test('explicit Block 3 takes precedence over generic Smart mapping without count
  const groups=rows.map(({model})=>({model,group:model==='Q'?'Block 3':'Smart'}))
  assert.deepEqual(groupOutput(rows,groups).totals,{Block:5370,Smart:1469,Tab:0,'Khác':0})
 })
+
+test('daily plan preserves zero, overproduction and missing targets',async()=>{
+ const {productionProgress}=await import('../src/production.mjs')
+ assert.deepEqual(productionProgress({output:0,target:100}),{percent:0,gap:100})
+ assert.deepEqual(productionProgress({output:115,target:100}),{percent:115,gap:-15})
+ for(const target of [null,0,-1,undefined,Infinity])assert.equal(productionProgress({output:10,target}),null)
+ assert.equal(productionProgress(null),null)
+})
