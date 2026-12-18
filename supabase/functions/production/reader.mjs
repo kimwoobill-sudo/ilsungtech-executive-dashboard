@@ -1,5 +1,6 @@
+import {attendancePayload} from './attendance.mjs'
 import {nativeQuality} from './oqc.mjs'
-import {qualityPayload, pendingPayload, manpowerPayload} from './operations.mjs'
+import {qualityPayload, pendingPayload} from './operations.mjs'
 
 export const oqcDashboard = 'ilsungtech_erp.il_sung_tech_erp.page.oqc_dashboard.oqc_dashboard.get_report'
 export const reports = ['quality', 'pending', 'manpower']
@@ -16,7 +17,7 @@ export function operationsReader(env, request = fetch) {
  const available = /^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method) ? reports : reports.slice(1)
  const key = env('ERP_KEY'), secret = env('ERP_SECRET')
  async function get(path, params) {
-  const post = path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss'
+  const post = path === 'ilsungtech_erp.api.workforce_report.get_attendance_report' || path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss'
   const form = new URLSearchParams(params)
   const url = 'https://next.il-sungtech.com/api/method/' + path + (post ? '' : '?' + form)
   const response = await request(url, {
@@ -42,11 +43,8 @@ export function operationsReader(env, request = fetch) {
    const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'closing',date,line:'[]',model:'[]',refresh:'0'})
    return pendingPayload(result,start,date)
   }
-  const [matrix, standard] = await Promise.all([
-   get('ilsungtech_erp.api.weekly_manpower_entry.get_manpower_entry_matrix',{snapshot_date:date}),
-   get('ilsungtech_erp.api.standard_manpower.get_standard_manpower_view',{plan_date:date}).catch(()=>null)
-  ])
-  return manpowerPayload(matrix,date,standard,standard===null)
+  const attendance=await get('ilsungtech_erp.api.workforce_report.get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''})
+  return attendancePayload(attendance,date)
  }
  return {available,read}
 }

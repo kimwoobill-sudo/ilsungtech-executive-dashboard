@@ -41,7 +41,7 @@ test('quality route requires authorization and a server-configured method',async
 test('pending and manpower enforce access and use the correct ERP periods',async t=>{
  const date='2026-03-02',start='2026-03-01',origin='https://dashboard.test',email='viewer@example.test'
  const env={DASHBOARD_ORIGIN:origin,APPROVED_EMAILS:email,SUPABASE_URL:'https://auth.test',ERP_KEY:'mock',ERP_SECRET:'mock'}
- let handler,standardAvailable=false
+ let handler
  const calls=[],original=globalThis.fetch
  t.after(()=>{globalThis.fetch=original;delete globalThis.Deno})
  globalThis.Deno={env:{get:key=>env[key]},serve:fn=>{handler=fn}}
@@ -52,9 +52,7 @@ test('pending and manpower enforce access and use the correct ERP periods',async
   const {pathname,searchParams}=new URL(url)
   calls.push([pathname.split('.').at(-1),Object.fromEntries(options?.body || searchParams),options?.method])
   if(pathname.endsWith('.get_unplan_loss'))return Response.json({message:pending})
-  if(pathname.endsWith('.get_manpower_entry_matrix'))return Response.json({message:{snapshot_date:date,rows:[{department:'A',employment_type:'CT',shift:'Day',work_qty:3,off_qty:1}]}})
-  if(!standardAvailable)return new Response('upstream detail',{status:503})
-  return Response.json({message:{plan_date:date,totals:{missing_line_shifts:0,standard_mp_total:5}}})
+  return Response.json({message:{period:'day',date,from_date:date,to_date:date,current:[{dept:'A',etype:'CT',shift:'Day',work:3,total:4}],daily:[{key:date,work:3,total:4}]}})
  }
  await import('../supabase/functions/production/index.ts?operations')
  const read=(report,day=date,source=origin)=>handler(new Request(origin+'/?date='+day+'&report='+report,{headers:{origin:source,authorization:'Bearer mock'}}))
@@ -74,11 +72,8 @@ test('pending and manpower enforce access and use the correct ERP periods',async
  pending.currency='VND'
  assert.equal((await read('pending')).status,502)
  const {manpower}=await (await read('manpower')).json()
- assert.deepEqual(calls.slice(-2),[['get_manpower_entry_matrix',{snapshot_date:date},'GET'],['get_standard_manpower_view',{plan_date:date},'GET']])
+ assert.deepEqual(calls.at(-1),['get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''},'POST'])
  assert.equal(manpower.attendance,75)
  assert.equal(manpower.target,null)
- assert.match(manpower.warning,/Không tải được/)
- assert.doesNotMatch(manpower.warning,/upstream detail/)
- standardAvailable=true
- assert.equal((await (await read('manpower')).json()).manpower.target,5)
+ assert.equal(manpower.source,'attendance_report')
 })
