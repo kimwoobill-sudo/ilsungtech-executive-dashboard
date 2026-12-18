@@ -31,3 +31,19 @@ Mỗi response có thể bổ sung `message.dashboard`. Các trường dưới �
 ## Điều kiện phát hành
 
 Đối chiếu phương thức, quyền đọc, đơn vị, ngày, quy tắc tính và các trường tùy chọn với trả lời thực đã ẩn thông tin nhạy cảm. Cập nhật adapter nếu schema khác. Kiểm tra staging với tài khoản được duyệt và bị từ chối. Xác minh sản xuất, doanh thu và forecast cũ vẫn hoạt động. Triển khai Edge Function trước, xác minh operationsReports và kết quả ba báo cáo, sau đó mới đưa bundle giao diện sang main/docs. Không đưa token vào repo, chat hoặc frontend.
+
+## Kiểm tra trực tiếp từ máy chủ ERP
+
+Chạy trên máy chủ tin cậy đã có biến môi trường ERP_KEY và ERP_SECRET của tài khoản chỉ đọc. ERP_OQC_METHOD phải là tên phương thức đã được xác nhận. Không chuyển các khóa này sang Cloud hoặc frontend. Dùng Node 24 và chọn ngày đã có số liệu trên cả ba báo cáo.
+
+```sh
+node scripts/check-nexterp.mjs 2026-01-15
+```
+
+Script dùng chung reader.mjs với Edge Function, chỉ gọi GET đến NextERP, không theo chuyển hướng, không lưu phản hồi. Đầu ra JSON chỉ gồm trạng thái và danh sách trường cần kiểm tra. Mã thoát 0 khi tất cả nhóm được kiểm tra đều có dữ liệu, 1 khi cần kiểm tra thêm.
+
+- `missing_server_credentials` cho biết máy chạy lệnh thiếu cấu hình. Không suy ra trạng thái máy chủ khác.
+- `method_not_configured` cho biết phương thức OQC chưa được đặt hoặc tên không hợp lệ.
+- `partial` cho biết báo cáo đọc được nhưng còn nhóm chỉ số trống hoặc thiếu. Một ngày không phát sinh có thể dẫn đến trạng thái này. Hãy đối chiếu với ngày có dữ liệu.
+- `http_403` cho biết API từ chối yêu cầu. `invalid_report` và `transport_or_schema_error` yêu cầu kiểm tra phản hồi hoặc kết nối tại máy chủ.
+- `ok` xác nhận các kiểm tra cấu trúc đã đạt. Vẫn cần đối chiếu số liệu và kiểm thử phiên Google qua Supabase trước khi phát hành.

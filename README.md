@@ -105,3 +105,7 @@ Sau khi chạy server nội bộ theo hướng dẫn trên, dùng Chromium với
 NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-dashboard-pages.cjs
 NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-operations-ui.cjs
 ```
+
+### Tự cập nhật báo cáo NextERP
+
+Ngày sản xuất hiện tại tự tải lại sau 5 phút, kiểm tra mỗi 30 giây và khi quay lại tab. Mốc đổi ngày là 08:00 Việt Nam. Khi xem ngày lịch sử, lọc, sắp xếp, phân trang sau trang đầu, phóng to hoặc trình chiếu, hệ thống tạm dừng tự tải. Nút Cập nhật tải ngay và đặt lại bộ lọc. Thời gian hiện trên thanh báo cáo là lúc trình duyệt nhận dữ liệu, có thể khác thời điểm ERP ghi nhận nghiệp vụ.

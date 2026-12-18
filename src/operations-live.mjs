@@ -9,14 +9,17 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày');add(heading,'small','Nguồn NextERP · Chỉ đọc')
  const label=add(form,'label','Ngày báo cáo')
  const date=add(label,'input');date.type='date';date.required=true;date.value=initialDate;date.min='2020-01-01'
- if(options.today)date.max=options.today
+ const currentDay=()=>options.currentDay?.()||options.today
+ let followToday=initialDate===currentDay(),lastRequest=0
+ if(options.today)date.max=currentDay()
  const refresh=add(form,'button','Cập nhật');refresh.type='submit'
  if(options.today){
   const reset=add(form,'button','Hôm nay');reset.type='button'
-  reset.onclick=()=>{date.value=options.today;load()}
+  reset.onclick=()=>{date.max=date.value=currentDay();followToday=true;load()}
  }
  const status=add(root,'p');status.className='opsLiveStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite')
  const output=add(root,'div');output.className='opsLiveOutput'
+ const freshness=add(form,'small')
  const format=(v,unit='')=>v==null?'—':v.toLocaleString('vi-VN',{maximumFractionDigits:2})+(unit?' '+unit:'')
  const table=(parent,headers,rows)=>{
   const scroll=add(parent,'div');scroll.className='scroll'
@@ -77,7 +80,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
   const normalize=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase()
   const showPage=()=>{
    const pages=Math.ceil(indices.length/size)
-   pager.hidden=pages<=1
+   pager.hidden=pages<=1;pager.setAttribute('data-paged',String(page>0))
    previous.disabled=page===0;next.disabled=page+1>=pages
    position.textContent=pages>1?'Trang '+(page+1)+' / '+pages:''
    body.replaceChildren()
@@ -116,6 +119,8 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    refresh.disabled=true
    return
   }
+  lastRequest=Date.now()
+  freshness.textContent=''
   options.onDate?.(day)
   output.replaceChildren();status.textContent='Đang tải NextERP…';root.setAttribute('data-state','loading');output.setAttribute('aria-busy','true');refresh.disabled=true
   try{
@@ -206,6 +211,8 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    const detail=output.querySelector?.('.opsDetails')
    if(detail)output.append(detail)
    root.setAttribute('data-state','ready')
+   const time=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
+   freshness.textContent='Đã tải lúc '+time+' (VN)'+(followToday?' · Tự cập nhật 5 phút khi không lọc':'')
    options.onReady?.()
   }catch(error){
    if(id!==revision||!root.isConnected)return
@@ -224,8 +231,27 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  form.onsubmit=e=>{e.preventDefault();load()}
  date.onchange=()=>{
   revision++;output.replaceChildren();root.setAttribute('data-state','idle');output.setAttribute('aria-busy','false');refresh.disabled=false
+  followToday=date.value===currentDay()
   if(date.validity.valid)load()
   else status.textContent='Chọn ngày hợp lệ trong khoảng '+date.min+' đến '+date.max+'.'
  }
  load()
+ // One dashboard timer drives the current view. Detached views own no timers.
+ return function poll(now=Date.now()){
+  if(!root.isConnected||doc.hidden||options.available===false||!options.today)return
+  const today=currentDay()
+  date.max=today
+  if(!followToday||refresh.disabled||!date.validity.valid)return
+  if(date.value===today&&now-lastRequest<300000)return
+  if(root.querySelector?.('input:focus,select:focus,.enlarged')||doc.fullscreenElement)return
+  const filtering=output.querySelector?.('input[type=search]')?.value ||
+   Array.from(output.querySelectorAll?.('select')||[]).some(el=>el.selectedIndex>0) ||
+   output.querySelector?.('[data-paged=true]')
+  if(filtering){
+   freshness.textContent='Tạm dừng tự cập nhật khi lọc hoặc phân trang.'
+   return
+  }
+  date.value=today
+  return load()
+ }
 }

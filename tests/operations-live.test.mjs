@@ -244,3 +244,30 @@ test('unavailable service never calls a legacy report or opens manual entry',asy
  assert.match(f.root.textContent,/Máy chủ chưa bật/)
  assert.doesNotMatch(f.root.textContent,/Nhập|trình duyệt/)
 })
+
+test('poll follows production day, pauses with filters, and never polls a historical or detached view',async()=>{
+ const f=fixture(),calls=[]
+ let today=date
+ const poll=mountOperationsLive(f.root,'pending',async day=>{calls.push(day);return pending(day)},date,{today,currentDay:()=>today})
+ await settle()
+ await poll(Date.now()+1000)
+ assert.deepEqual(calls,[date])
+ const output=f.all().find(el=>el.className==='opsLiveOutput')
+ output.querySelector=()=>({value:'filter'})
+ await poll(Date.now()+301000)
+ assert.equal(calls.length,1)
+ output.querySelector=()=>null
+ await poll(Date.now()+301000)
+ assert.equal(calls.length,2)
+ today='2026-01-16'
+ await poll()
+ assert.equal(calls.at(-1),today)
+ const field=f.find('input')
+ field.value=date;field.onchange()
+ await settle()
+ await poll(Date.now()+301000)
+ assert.deepEqual(calls,[date,date,today,date])
+ f.root.isConnected=false
+ await poll(Date.now()+601000)
+ assert.equal(calls.length,4)
+})

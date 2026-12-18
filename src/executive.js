@@ -807,7 +807,7 @@ function route(){
 }
 window.addEventListener('hashchange',route)
 window.lockDashboard=()=>{
- operationsDay=null;availableReports=[]
+ refreshOperations=null;operationsDay=null;availableReports=[]
  authorized=false;admin=false;adminTab=0
  document.body.classList.add('locked')
  if(!$('screen').hidden)stopTV()
@@ -838,7 +838,7 @@ window.openDashboard=(id,read,loaded,show,target,growth,canEdit)=>{
  else if(page===2||page===8)show(page===2?'production':'action')
  else if(page===0)draw()
 }
-let operationsDay=null,availableReports=[]
+let operationsDay=null,availableReports=[],refreshOperations=null
 function drawSection(){
  const opsReport=operations.reports[page-3]
  const liveArea=(page===2||page===8)&&!sample
@@ -850,8 +850,9 @@ function drawSection(){
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
  $('app').innerHTML=head+(opsReport?'<div id=operationsLiveReport></div>':liveArea?'':[overview,report,production,null,null,null,adminPage,adminPage,actions][page]())
- if(opsReport)window.mountOperationsLive($('operationsLiveReport'),opsReport,api,operationsDay||today,{
-  today,onDate:day=>{operationsDay=day},available:operations.supports(availableReports,opsReport),onReady:decorate
+ refreshOperations=null
+ if(opsReport)refreshOperations=window.mountOperationsLive($('operationsLiveReport'),opsReport,api,operationsDay||today,{
+  today,currentDay:nowDay,onDate:day=>{operationsDay=day===nowDay()?null:day},available:operations.supports(availableReports,opsReport),onReady:decorate
  })
  if(liveArea)showProduction(page===2?'production':'action')
 }
@@ -1125,6 +1126,12 @@ function liveOverview(){
  html+='<div class=grid>'+box('Doanh thu theo model',legend+revenue)+box('Cơ cấu chi phí',c==null||past.total==null||past.missing||current.missing?cost:legend+cost)+'</div>'
  return html+liveDaily(cur,adj)
 }
+function pollOperations(){
+ if(!authorized||document.hidden||focusPanel>=0||$('pop').open||!$('screen').hidden)return
+ refreshOperations?.()
+}
+setInterval(pollOperations,30000)
+document.addEventListener('visibilitychange',pollOperations)
 setInterval(()=>{
  if(!authorized||document.hidden||page!==0||mode===2||isSample()||focusPanel>=0||$('pop').open||document.activeElement.matches('input,select'))return
  resetOverview();draw()

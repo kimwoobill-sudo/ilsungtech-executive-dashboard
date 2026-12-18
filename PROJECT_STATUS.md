@@ -135,3 +135,9 @@ Chủ dự án cho phép deploy khi kiểm thử đạt. Bản build trong docs 
 Yêu cầu mới thay thế hướng chọn nguồn và nhập tay ở các phần lịch sử bên trên. Nhánh phát triển chỉ đọc NextERP cho Chất lượng, Pending Loss và Nhân lực, bỏ tab nhập và chỉ số liên quan nhập tay. Dữ liệu cũ được giữ nguyên. Bố cục tham khảo fafe647, chưa đọc được nội dung phiên chat local. Xem OPERATIONS_ERP.md và review/README.md.
 
 47 kiểm thử Node, Deno check và hai script Chromium trên desktop và mobile đạt với dữ liệu giả lập. Chưa xác minh schema NextERP thực và chưa phát hành bản chỉ đọc. Cần quyền triển khai Edge Function cùng nguồn OQC hợp lệ trước khi thay giao diện đang chạy.
+
+## Kiểm tra nguồn và tự tải báo cáo sau 88731a4
+
+- Supabase Auth settings trả 200, NextERP ping trả pong, Edge Function trả 401 khi thiếu phiên. Chưa đọc số liệu thực. Kiểm tra ở Cloud trả missing_server_credentials. Xem OPERATIONS_ERP.md để chạy kiểm tra trên máy chủ đã có quyền.
+- Đã dùng chung mã đọc NextERP giữa Edge Function và công cụ kiểm tra. Ba màn tự cập nhật ngày hiện tại sau 5 phút, giữ bộ lọc và ngày lịch sử khi đang xem.
+- 51 kiểm thử Node, Deno check và hai script Chromium 1440px/390px đạt. Dữ liệu kiểm thử giả lập. Chưa phát hành lên production.

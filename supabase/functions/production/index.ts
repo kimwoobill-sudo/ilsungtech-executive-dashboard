@@ -1,4 +1,4 @@
-import {qualityPayload,pendingPayload,manpowerPayload} from './operations.mjs'
+import {operationsReader,reports,validDay} from './reader.mjs'
 const env=(key:string)=>Deno.env.get(key) || ''
 const headers={'Access-Control-Allow-Origin':env('DASHBOARD_ORIGIN'),'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'GET,OPTIONS','Cache-Control':'no-store','Content-Type':'application/json'}
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{headers,status})
@@ -15,34 +15,14 @@ Deno.serve(async req=>{
  const email=user.email?.toLowerCase()
  if(!email||!user.email_confirmed_at||user.app_metadata?.provider!=='google'||!user.identities?.some((x:any)=>x.provider==='google'&&x.identity_data?.email_verified===true&&x.identity_data?.email?.toLowerCase()===email)||!env('APPROVED_EMAILS').toLowerCase().split(',').map(s=>s.trim()).includes(email))return reply(403,{})
  const date=new URL(req.url).searchParams.get('date')||''
- if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return reply(400,{})
+ if(!validDay(date))return reply(400,{})
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
- const method=env('ERP_OQC_METHOD')
- const oqcEnabled=/^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method)
+ const reader=operationsReader(env)
  const query=new URL(req.url).searchParams
- if(['quality','pending','manpower'].includes(query.get('report')||'')){
-  const get=async(method:string,params:Record<string,string>)=>{
-   const response=await fetch('https://next.il-sungtech.com/api/method/'+method+'?'+new URLSearchParams(params),{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(25000)})
-   if(!response.ok)throw Error('ERP unavailable')
-   const result=await response.json()
-   if(!result.message||result.exc)throw Error('Invalid ERP response')
-   return result.message
-  }
-  if(query.get('report')==='quality'){
-   if(!oqcEnabled)return reply(501,{})
-   return reply(200,{date,quality:qualityPayload(await get(method,{date}),date)})
-  }
-  if(query.get('report')==='pending'){
-   const start=date.slice(0,8)+'01'
-   const result=await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'custom',date:start,to_date:date})
-   return reply(200,{date,pending:pendingPayload(result,start,date)})
-  }
-  let standardUnavailable=false
-  const [matrix,standard]=await Promise.all([
-   get('ilsungtech_erp.api.weekly_manpower_entry.get_manpower_entry_matrix',{snapshot_date:date}),
-   get('ilsungtech_erp.api.standard_manpower.get_standard_manpower_view',{plan_date:date}).catch(()=>{standardUnavailable=true;return null})
-  ])
-  return reply(200,{date,manpower:manpowerPayload(matrix,date,standard,standardUnavailable)})
+ const report=query.get('report')||''
+ if(reports.includes(report)){
+  if(!reader.available.includes(report))return reply(501,{})
+  return reply(200,{date,[report]:await reader.read(report,date)})
  }
  if(query.get('report')==='revenue'){
   const start=query.get('period')==='month'?date.slice(0,8)+'01':date
@@ -98,6 +78,6 @@ Deno.serve(async req=>{
  const {message:m}=await res.json()
  if((shift!=='All'&&m?.shift!==shift)||m?.plan_date!==start||(start!==date&&m.to_date!==date)||!Number.isFinite(m.kpi?.output)||!Array.isArray(m.hourly)||!Array.isArray(m.line_models))return reply(502,{})
  const {output,eff_st,lines_running,models_running,last_update}=m.kpi
- return reply(200,{date,operationsReports:oqcEnabled?['quality','pending','manpower']:['pending','manpower'],revenueAvailable:true,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
+ return reply(200,{date,operationsReports:reader.available,revenueAvailable:true,forecastAvailable:true,version:2,shift,team:m.team,start,kpi:last_update?{target:m.kpi.output_target,output,eff_st,lines_running,models_running,last_update}:null,rows:m.line_models.map(({line,model,output}:any)=>({line,model,output})),hours:m.hourly.filter((x:any)=>x.has_data).map(({label,output,eff_st}:any)=>({label,output,eff_st}))})
  }catch{return reply(502,{})}
 })
