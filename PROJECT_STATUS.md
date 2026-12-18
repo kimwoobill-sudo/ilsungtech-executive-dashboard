@@ -129,3 +129,9 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 Chủ dự án cho phép deploy khi kiểm thử đạt. Bản build trong docs đã cập nhật mã và phiên bản URL tài nguyên. GitHub Pages lấy từ main/docs. Trạng thái phát hành xác minh qua GitHub Pages API.
 
 46 test Node và Deno check đạt. Hai script Chromium kiểm tra trên build docs tại 1440px và 390px với Auth và báo cáo giả lập, gồm máy chủ cũ, lọc trạng thái, đọc XLSX, xem trước và lưu OQC trên trình duyệt. Supabase Auth settings trả 200 và NextERP ping trả pong. Chưa có quyền triển khai Supabase trong Cloud hoặc phiên Google được duyệt để đối chiếu dữ liệu thật. Chưa triển khai Edge Function. Không hiển thị nút đọc báo cáo mà máy chủ chưa công bố.
+
+## Tiếp theo sau bản phát hành 2e0dbf8
+
+Yêu cầu mới thay thế hướng chọn nguồn và nhập tay ở các phần lịch sử bên trên. Nhánh phát triển chỉ đọc NextERP cho Chất lượng, Pending Loss và Nhân lực, bỏ tab nhập và chỉ số liên quan nhập tay. Dữ liệu cũ được giữ nguyên. Bố cục tham khảo fafe647, chưa đọc được nội dung phiên chat local. Xem OPERATIONS_ERP.md và review/README.md.
+
+47 kiểm thử Node, Deno check và hai script Chromium trên desktop và mobile đạt với dữ liệu giả lập. Chưa xác minh schema NextERP thực và chưa phát hành bản chỉ đọc. Cần quyền triển khai Edge Function cùng nguồn OQC hợp lệ trước khi thay giao diện đang chạy.

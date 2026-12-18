@@ -6,8 +6,8 @@ export function pendingPayload(m, start, date) {
  if (m?.from_date !== start || m?.to_date !== date || !Array.isArray(m.codes)) throw Error('Invalid ERP period')
  const totals = Object.fromEntries(['opening','issued','saving','adjust','offset','current'].map(k => [k, number(m[k]?.amount)]))
  if (Math.abs(totals.opening + totals.issued - totals.saving - totals.offset + totals.adjust - totals.current) > .05) throw Error('Unbalanced loss')
- return {start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
-  codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty)})),
+ return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
+  codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty),unit:optional(r.unit,text),plans:optional(r.plans,a=>a.map(isoDate)),idle:optional(r.idle_days)})),
   trend:(m.trend||[]).map(r=>({from:text(r.from),to:text(r.to),current:r.current==null?null:number(r.current),issued:number(r.issued)}))}
 }
 export function manpowerPayload(m, date, standard = null, standardUnavailable = false) {
@@ -17,7 +17,7 @@ export function manpowerPayload(m, date, standard = null, standardUnavailable = 
  const active=count(working+off)
  const target=standard?.plan_date===date && standard?.totals?.missing_line_shifts===0 ? number(standard.totals.standard_mp_total) : null
  if(target!==null&&target<0)throw Error('Invalid ERP target')
- return {date,rows,working,off,active,target,attendance:active?100*working/active:null,warning:standardUnavailable?'Không tải được định biên từ NextERP; không tính thiếu hụt.':target==null?'Chưa đủ định biên theo lịch sản xuất; không tính thiếu hụt.':null}
+ return {...staffingExtras(m.dashboard??{},date),date,rows,working,off,active,target,attendance:active?100*working/active:null,warning:standardUnavailable?'Không tải được định biên từ NextERP; không tính thiếu hụt.':target==null?'Chưa đủ định biên theo lịch sản xuất; không tính thiếu hụt.':null}
 }
 
 // Proposed staging contract: one aggregate per line, counting defective units.
@@ -32,7 +32,45 @@ export function qualityPayload(m,date){
   seen.add(key)
   inspected=count(inspected+n)
   defective=count(defective+bad)
-  return {line,inspected:n,defective:bad,rate:n?100*bad/n:null}
+  return {line,previous:optional(r.previous,percent),inspected:n,defective:bad,rate:n?100*bad/n:null}
  })
- return {date,rows,inspected,defective,rate:inspected?100*defective/inspected:null}
+ return {...qualityExtras(m.dashboard??{},date),date,rows,inspected,defective,rate:inspected?100*defective/inspected:null}
+}
+
+// Optional aggregate fields for the original dashboard. Never forward raw ERP documents.
+const optional=(v,check=count)=>v==null?null:check(v)
+function percent(v){
+ if(number(v)<0||v>100)throw Error('Invalid ERP percentage')
+ return v
+}
+function isoDate(v){
+ if(!/^20\d\d-\d\d-\d\d$/.test(text(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error('Invalid ERP date')
+ return v
+}
+function rates(rows){
+ return (rows??[]).map(r=>({label:text(r.label),rate:optional(r.rate,percent),previous:optional(r.previous,percent)}))
+}
+function qualityExtras(d,date){
+ const daily=(d.daily??[]).map(r=>({
+  date:isoDate(r.date),rate:optional(r.rate,percent),scrap:optional(r.scrap,percent),model:optional(r.model,text)
+ }))
+ if(daily.some(r=>r.date>date||r.date<date.slice(0,8)+'01'))throw Error('Invalid daily OQC period')
+ return {lossGoal:optional(d.lossGoal,percent),goal:optional(d.goal,percent),mtdRate:optional(d.mtdRate,percent),previousRate:optional(d.previousRate,percent),
+  priorMtdRate:optional(d.priorMtdRate,percent),lossRate:optional(d.lossRate,percent),
+  models:rates(d.models),hours:rates(d.hours),scrapModels:rates(d.scrapModels),daily}
+}
+function staffingExtras(d,date){
+ const tenure=(d.tenure??[]).map(r=>{
+  if(!Array.isArray(r.buckets)||r.buckets.length!==5)throw Error('Invalid tenure buckets')
+  return {type:text(r.type),buckets:r.buckets.map(count)}
+ })
+ const hires=(d.hires??[]).map(r=>({type:text(r.type),today:count(r.today),week:count(r.week),month:count(r.month)}))
+ const staffing=(d.staffing??[]).map(r=>({date:isoDate(r.date),department:text(r.department),working:count(r.working),target:count(r.target)}))
+ if(staffing.some(r=>r.date>date||r.date<date.slice(0,8)+'01'))throw Error('Invalid staffing period')
+ return {tenure,hires,staffing,attendanceGoal:optional(d.attendanceGoal,percent)}
+}
+function lossExtras(d){
+ const ea=d.ea==null?null:Object.fromEntries(['opening','issued','reduced','current','forecast','goal'].map(k=>[k,optional(d.ea[k])]))
+ if(ea&&[ea.opening,ea.issued,ea.reduced,ea.current].every(Number.isFinite)&&ea.opening+ea.issued-ea.reduced!==ea.current)throw Error('Unbalanced EA')
+ return {ea,lossModels:rates(d.lossModels)}
 }

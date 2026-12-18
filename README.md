@@ -4,6 +4,13 @@ Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm
 
 Các màn có nhãn Mô phỏng sử dụng dữ liệu minh họa. Không đưa dữ liệu nhân viên, file Excel nội bộ hoặc khóa riêng vào mã nguồn. Không dùng thiết bị chung để nhập thông tin lương. Đăng xuất không xóa dữ liệu nhập trên máy.
 
+## Chất lượng, Pending Loss và Nhân lực
+
+Trên nhánh phát triển, ba màn chỉ đọc NextERP. Báo cáo tự tải khi mở màn hình hoặc đổi ngày. Ngày chọn dùng chung trong phiên và được đặt lại khi đăng xuất. Không còn bộ chọn nhập tay, biểu mẫu XLSX hoặc ngưỡng nhập tay cho ba báo cáo. Dữ liệu cũ của người dùng vẫn được giữ trên máy. Tổng quan chỉ dùng trường ERP tương ứng và để trống chỉ số thiếu nguồn. Chế độ Mô phỏng riêng của Tổng quan không phải dữ liệu thực.
+
+- [Ảnh kiểm thử giao diện](review/README.md)
+- [Hợp đồng dữ liệu và kiểm tra trước khi phát hành](OPERATIONS_ERP.md)
+
 ## Cập nhật giao diện
 
 Giữ tên hàm toàn cục của executive.js để các nút trong mẫu giao diện hoạt động. Chạy từ thư mục gốc khi đã cài esbuild và @supabase/supabase-js. Các lệnh ghi vào docs bên dưới dành cho bản phát hành đã được duyệt; khi phát triển dùng thư mục build riêng ở phần Cloud.
@@ -38,7 +45,7 @@ Luồng dữ liệu: trình duyệt → Supabase Auth (Google OAuth/PKCE) → Ed
 | `src/executive.js` | Giao diện điều hành, mô phỏng, chi phí, lịch làm việc, ST, nhập Excel và trình chiếu |
 | `src/app.js` | Supabase session, Google Login, gọi báo cáo, tích hợp dữ liệu thực |
 | `src/production.mjs` | Tính toán và kiểm tra dữ liệu sản xuất |
-| `src/operations.js` | Factory Action Center và liên kết nghiệp vụ |
+| `src/operations.js` | Chỉ số NextERP cho Tổng quan |
 | `supabase/functions/production/index.ts` | Xác thực, allowlist email, kiểm tra tham số, đọc API ERP |
 | `tests/*.mjs` | Bộ test Node cho sản xuất, lịch, lương, forecast, line và operations |
 
@@ -89,61 +96,12 @@ Mã chưa commit/chưa push trên laptop không tự xuất hiện trong Cloud. 
 Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới hạn kiểm tra và công việc tiếp theo.
 
 
-### Nhánh operations đang review
 
-[Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
+### Kiểm tra ba màn chỉ đọc
 
-PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 46 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
-
-
-Kiểm tra giao diện operations với dữ liệu giả lập (không đăng nhập hoặc gọi ERP thật), sau khi build và chạy server nội bộ theo hướng dẫn trên:
+Sau khi chạy server nội bộ theo hướng dẫn trên, dùng Chromium với dữ liệu giả lập. Script đầu kiểm tra dịch vụ cũ, script thứ hai kiểm tra báo cáo mới. Có thể đặt DASHBOARD_SCREENSHOT_DIR để lưu ảnh.
 
 ```sh
+NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-dashboard-pages.cjs
 NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-operations-ui.cjs
 ```
-
-Script dùng Chromium tại `/usr/bin/chromium`; có thể đặt `CHROMIUM_PATH` và `DASHBOARD_TEST_URL` cho môi trường khác. Kiểm tra nguồn nhập tay/NextERP, USD và giá trị 0, cảnh báo thiếu định biên, lỗi API, dữ liệu nhãn chứa HTML được hiển thị như văn bản, dữ liệu localStorage được giữ nguyên và dashboard khóa khi đăng xuất. Đây là kiểm tra với fixture, không phải xác nhận số liệu production.
-
-
-### Hoàn thiện thiết kế báo cáo operations
-
-- Pending Loss: bộ chọn nguồn có trạng thái đang chọn; thanh ngày báo cáo, thẻ tổng hợp USD, công thức cân đối, top 6 mã có giá trị tồn dương, diễn biến theo kỳ khi ERP có dữ liệu, tìm kiếm mã/tên/model và lọc loại vật tư.
-- Nhân lực: thẻ có mặt/nghỉ/active/định biên/tỷ lệ có mặt, cảnh báo nguồn, biểu đồ có mặt theo bộ phận và chi tiết lọc theo ca. Không suy ra định biên từng bộ phận từ định biên tổng.
-- Tìm kiếm không phân biệt dấu tiếng Việt; bộ lọc chỉ tác động bảng chi tiết, không thay đổi tổng báo cáo hoặc gọi lại API. Trạng thái rỗng, không tìm thấy, tải và lỗi được phân biệt.
-- `docs/operations-live.css` chứa style riêng, được liên kết trong index.html. Bảng cuộn nội bộ, tiêu đề bảng giữ vị trí, focus bàn phím rõ; mục điều hướng mobile tự cuộn vào vùng nhìn thấy.
-- Không thêm forecast hoặc lịch sản xuất giả vào báo cáo thật. Các biểu đồ chỉ trình bày trường có trong response; schema và số liệu vẫn cần đối chiếu staging.
-
-
-### Chất lượng theo line
-
-Màn hình Chất lượng mặc định dùng dữ liệu nhập trên trình duyệt. Có tìm line không phân biệt dấu tiếng Việt, lọc line vượt ngưỡng OQC hoặc Loss, trạng thái từng line và cảnh báo line thiếu cơ sở số kiểm. Bộ lọc chỉ tác động bảng chi tiết; không làm thay đổi tổng và biểu đồ. Ngưỡng bằng kế hoạch được coi là trong ngưỡng, chỉ lớn hơn mới cảnh báo.
-
-OQC tổng dùng số lỗi / số kiểm. Khi có line chỉ nhập tỷ lệ nhưng thiếu số kiểm, tổng có thể hiện dấu —; không dùng trung bình các tỷ lệ thay thế. Màu biểu đồ OQC xét theo ngưỡng OQC, độc lập với Loss. Ngày chưa có dữ liệu có hướng dẫn phù hợp quyền; nút nhập OQC chỉ xuất hiện cho quản trị viên.
-
-### Thử nghiệm NextERP cho Chất lượng
-
-Trong bản build phát triển, chọn Chất lượng → NextERP · Thử nghiệm để đọc `report=quality` theo ngày. Sau xác thực, Edge Function trả 501 nếu thiếu cấu hình hợp lệ. Chưa xác nhận phương thức OQC thật. Chỉ cấu hình `ERP_OQC_METHOD` phía server trên staging sau khi xác minh phương thức chỉ đọc thuộc `ilsungtech_erp`, quyền và ngày nghiệp vụ.
-
-Hợp đồng đề xuất cho GET với tham số `date` là `message.date` trùng ngày yêu cầu và `message.rows` có một dòng mỗi line gồm `line`, `inspected` (số sản phẩm kiểm), `defective` (số sản phẩm lỗi, không phải số lần phát hiện lỗi). OQC ngày bằng tổng sản phẩm lỗi chia tổng sản phẩm kiểm. Chưa kiểm hiển thị —. Không suy ra Material Loss từ OQC. Nếu nguồn có cấu trúc khác, cần điều chỉnh bộ chuyển đổi và kiểm thử trước khi bật.
-
-### Đối chiếu ba màn NextERP
-
-Chọn ngày và bấm **Cập nhật**. Chất lượng, Pending Loss và Nhân lực dùng chung ngày đã yêu cầu cho đến khi đăng xuất hoặc tải lại trang. **Hôm nay** quay về ngày sản xuất hiện tại. Ngày nhập tay vẫn độc lập.
-
-OQC so sánh tỷ lệ từng line với kế hoạch tháng lưu trên trình duyệt (mặc định 0,3%). Line chưa kiểm có trạng thái riêng. Tìm kiếm và lọc áp dụng trước khi chia trang 50 dòng. **Xóa bộ lọc** trở về trang đầu và giữ nguyên tổng báo cáo.
-
-Khi tìm kiếm hoặc chọn bộ lọc, **Tổng sau lọc** tính trên mọi trang khớp điều kiện. OQC dùng tổng số lỗi chia tổng số kiểm. Tỷ lệ có mặt dùng tổng có mặt chia tổng có mặt và nghỉ. Pending Loss chỉ cộng số tiền tồn theo mã, không cộng số lượng khác đơn vị. Các thẻ đầu trang giữ số liệu toàn báo cáo.
-
-**Sắp xếp** áp dụng trước khi chia trang, theo OQC, giá trị tồn hoặc số người có mặt. Line chưa kiểm luôn ở cuối khi sắp xếp theo OQC. **Xóa bộ lọc** cũng khôi phục thứ tự NextERP.
-
-### Xem bản phát triển
-
-[Ảnh desktop và mobile với dữ liệu giả lập](review/README.md). GitHub Pages chạy từ main. Push nhánh phát triển không cập nhật trang đang dùng. Để tạo lại ảnh từ bản build riêng đang chạy cục bộ, dùng `NODE_PATH=/workspace/dashboard-tools/node_modules DASHBOARD_SCREENSHOT_DIR=review node scripts/check-dashboard-pages.cjs`. Script chặn yêu cầu ra ngoài, giả lập Auth và báo cáo ngay trong Chromium.
-
-## Báo cáo vận hành trên website
-
-- Chất lượng hiển thị OQC của các line được lọc theo tổng số lỗi và số kiểm. Không lấy trung bình các tỷ lệ.
-- Pending Loss nhập tay tính bằng EA. Tìm mã và lọc trạng thái theo ngày chốt. Mã hết tồn được xếp vào Đã xử lý dù từng có kế hoạch quá hạn.
-- Nhân lực cho phép tìm bộ phận và lọc thiếu, đủ hoặc dư người theo số có mặt so với định biên. Tỷ lệ đi làm dùng tổng có mặt chia tổng Active.
-- Các tổng ở đầu trang giữ nguyên khi lọc. Dữ liệu nhập tay nằm trong trình duyệt theo tài khoản. Tài khoản quản trị có thể nhập XLSX và kiểm tra trước khi lưu.
-- Nút NextERP thử nghiệm chỉ xuất hiện nếu báo cáo sản xuất trả về tên báo cáo trong `operationsReports`. Edge Function cũ không cung cấp trường này. Bản web hoạt động độc lập với việc cập nhật Edge Function. OQC cần thêm phương thức hợp lệ phía server.

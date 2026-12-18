@@ -19,7 +19,7 @@ function fixture(){
 }
 const date='2026-01-15'
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
-const pending=(day=date)=>({date:day,pending:{date:day,start:'2026-01-01',currency:'USD',totals:{current:0,opening:0,issued:0,saving:0,adjust:0,offset:0},codes:[],warning:null}})
+const pending=(day=date)=>({date:day,pending:{date:day,start:'2026-01-01',currency:'USD',currencyConfirmed:true,totals:{current:0,opening:0,issued:0,saving:0,adjust:0,offset:0},codes:[],warning:null}})
 
 test('live pending requests selected report and displays zero in USD separately from EA',async()=>{
  const f=fixture(),calls=[]
@@ -27,8 +27,8 @@ test('live pending requests selected report and displays zero in USD separately 
  await settle()
  assert.deepEqual(calls,[[date,true,{report:'pending'}]])
  assert.match(f.root.textContent,/0 USD/)
- assert.match(f.root.textContent,/USD là giả định/)
- assert.match(f.root.textContent,/không cộng với dữ liệu EA/)
+ assert.doesNotMatch(f.root.textContent,/chưa xác nhận đơn vị/)
+ assert.doesNotMatch(f.root.textContent,/Nhập trên trình duyệt/)
  assert.match(f.root.textContent,/Không có mã/)
 })
 
@@ -64,13 +64,15 @@ test('pending rejects a different currency rather than showing amounts as USD',a
  assert.doesNotMatch(f.root.textContent,/0 USD/)
 })
 
-test('date changes discard an older request and stale values until refresh',async()=>{
- const f=fixture();let resolve
- mountOperationsLive(f.root,'pending',()=>new Promise(r=>resolve=r),date)
+test('date change automatically fetches and discards the earlier request',async()=>{
+ const f=fixture(),calls=[]
+ mountOperationsLive(f.root,'pending',day=>new Promise(resolve=>calls.push({day,resolve})),date)
  const input=f.find('input');input.value='2026-01-16';input.onchange()
- resolve(pending());await settle()
- assert.doesNotMatch(f.root.textContent,/0 USD/)
- assert.match(f.root.textContent,/Bấm Cập nhật/)
+ assert.deepEqual(calls.map(x=>x.day),[date,input.value])
+ calls[1].resolve(pending(input.value));await settle()
+ calls[0].resolve(pending());await settle()
+ assert.match(f.root.textContent,/2026-01-16/)
+ assert.doesNotMatch(f.root.textContent,/2026-01-15/)
  assert.equal(f.find('button').disabled,false)
 })
 
@@ -90,7 +92,7 @@ test('detail search ignores Vietnamese accents and combines with category withou
  mountOperationsLive(f.root,'pending',async()=>{calls++;return result},date)
  await settle()
  const search=f.all().find(n=>n.type==='search'),filter=f.find('select')
- const lastBody=()=>f.all().filter(n=>n.tag==='tbody').at(-1)
+ const lastBody=()=>f.find('tbody')
  search.value='vat lieu';search.oninput()
  assert.match(lastBody().textContent,/Vật liệu nhỏ/)
  assert.doesNotMatch(lastBody().textContent,/Rear/)
@@ -158,8 +160,8 @@ test('long reports paginate after filtering, clear filters and keep totals',asyn
 test('OQC compares the selected month with strict thresholds and distinguishes no inspection',async()=>{
  const f=fixture(),days=[]
  const rows=[{line:'A',inspected:100,defective:1},{line:'B',inspected:100,defective:2},{line:'C',inspected:0,defective:0}]
- mountOperationsLive(f.root,'quality',async date=>({date,quality:{date,rows}}),date,{
-  today:'2026-02-01',onDate:d=>days.push(d),qualityGoal:d=>d===date?1:2
+ mountOperationsLive(f.root,'quality',async date=>({date,quality:{date,rows,goal:date==='2026-01-15'?1:2}}),date,{
+  today:'2026-02-01',onDate:d=>days.push(d)
  })
  await settle()
  assert.match(f.root.textContent,/1 line vượt ngưỡng · 1 line chưa kiểm/)
@@ -220,4 +222,25 @@ test('pending sorts signed numbers across pages and totals all matching codes',a
  f.all().find(n=>n.textContent==='Xóa bộ lọc').onclick()
  assert.equal(order.value,'')
  assert.doesNotMatch(f.root.textContent,/Tổng sau lọc/)
+})
+
+test('NextERP supplies yesterday when the quality snapshot omits it',async()=>{
+ const f=fixture(),days=[]
+ mountOperationsLive(f.root,'quality',async day=>{
+  days.push(day)
+  return {date:day,quality:{date:day,rows:[{line:'Line A',inspected:100,defective:day===date?2:1}]}}
+ },date,{available:true})
+ await settle()
+ assert.deepEqual(days,[date,'2026-01-14'])
+ assert.match(f.root.textContent,/Ngày trước 1 %/)
+ assert.match(f.root.textContent,/⚠/)
+})
+test('unavailable service never calls a legacy report or opens manual entry',async()=>{
+ const f=fixture()
+ let calls=0
+ mountOperationsLive(f.root,'quality',()=>{calls++},date,{available:false})
+ await settle()
+ assert.equal(calls,0)
+ assert.match(f.root.textContent,/Máy chủ chưa bật/)
+ assert.doesNotMatch(f.root.textContent,/Nhập|trình duyệt/)
 })
