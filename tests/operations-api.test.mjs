@@ -84,3 +84,17 @@ test('OQC rejects invalid dates, duplicates, impossible counts and overflow',()=
 test('pending rejects explicit non-USD currency',()=>{
  assert.throws(()=>pendingPayload({...loss(),currency:'VND'},start,date))
 })
+
+
+test('closing report retains quantities and unknown unit without inventing currency',()=>{
+ const value=loss()
+ value.period='closing'
+ Object.assign(value.codes[0],{opening_qty:10,issued_qty:3,saving_qty:1,adjust_qty:-1,remaining_qty:11,price:9.39})
+ const result=pendingPayload(value,start,date)
+ assert.equal(result.currencyConfirmed,false)
+ assert.deepEqual([result.codes[0].openingQty,result.codes[0].issuedQty,result.codes[0].savingQty,result.codes[0].adjustQty,result.codes[0].qty,result.codes[0].price],[10,3,1,-1,11,9.39])
+ assert.equal(result.codes[0].unit,null)
+ assert.throws(()=>pendingPayload({...value,period:'day'},start,date))
+ assert.throws(()=>pendingPayload({...value,offset:null},start,date))
+ assert.throws(()=>pendingPayload({...value,codes:[{...value.codes[0],price:Infinity}]},start,date))
+})
