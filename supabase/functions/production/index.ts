@@ -1,4 +1,4 @@
-import {pendingPayload,manpowerPayload} from './operations.mjs'
+import {qualityPayload,pendingPayload,manpowerPayload} from './operations.mjs'
 const env=(key:string)=>Deno.env.get(key) || ''
 const headers={'Access-Control-Allow-Origin':env('DASHBOARD_ORIGIN'),'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'GET,OPTIONS','Cache-Control':'no-store','Content-Type':'application/json'}
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{headers,status})
@@ -18,13 +18,18 @@ Deno.serve(async req=>{
  if(!/^20\d\d-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return reply(400,{})
  if(!env('ERP_KEY')||!env('ERP_SECRET'))return reply(503,{})
  const query=new URL(req.url).searchParams
- if(['pending','manpower'].includes(query.get('report')||'')){
+ if(['quality','pending','manpower'].includes(query.get('report')||'')){
   const get=async(method:string,params:Record<string,string>)=>{
    const response=await fetch('https://next.il-sungtech.com/api/method/'+method+'?'+new URLSearchParams(params),{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(25000)})
    if(!response.ok)throw Error('ERP unavailable')
    const result=await response.json()
    if(!result.message||result.exc)throw Error('Invalid ERP response')
    return result.message
+  }
+  if(query.get('report')==='quality'){
+   const method=env('ERP_OQC_METHOD')
+   if(!/^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method))return reply(501,{})
+   return reply(200,{date,quality:qualityPayload(await get(method,{date}),date)})
   }
   if(query.get('report')==='pending'){
    const start=date.slice(0,8)+'01'

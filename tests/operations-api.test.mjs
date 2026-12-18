@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pendingPayload,manpowerPayload} from '../supabase/functions/production/operations.mjs'
+import {qualityPayload,pendingPayload,manpowerPayload} from '../supabase/functions/production/operations.mjs'
 
 const date='2026-01-15',start='2026-01-01'
 const loss=()=>({from_date:start,to_date:date,opening:{amount:100},issued:{amount:20},saving:{amount:5},adjust:{amount:-2},offset:{amount:3},current:{amount:110},counted_from:start,generated_at:date,codes:[{code:'A',name:'Part',kind:'material',models:'M1',opening:100,issued:20,saving:5,adjust:-2,remaining:110,remaining_qty:11}],trend:[{from:start,to:date,current:null,issued:20}]})
@@ -65,4 +65,22 @@ test('manpower rejects overflow within either aggregate and combined headcount',
   [{...row(),work_qty:0,off_qty:max},row()],
   [{...row(),work_qty:max,off_qty:1}]
  ])assert.throws(()=>manpowerPayload({snapshot_date:date,rows},date))
+})
+
+test('OQC weights by inspected units and preserves missing denominators',()=>{
+ const rows=[{line:'A',inspected:10,defective:2},{line:'B',inspected:90,defective:0},{line:'C',inspected:0,defective:0}]
+ const q=qualityPayload({date,rows},date)
+ assert.equal(q.rate,2)
+ assert.deepEqual(q.rows.map(r=>r.rate),[20,0,null])
+ assert.equal(qualityPayload({date,rows:[]},date).rate,null)
+})
+test('OQC rejects invalid dates, duplicates, impossible counts and overflow',()=>{
+ const row={line:'A',inspected:2,defective:1}
+ for(const patch of [{line:' a '},{line:' '},{inspected:0},{defective:-1},{inspected:2.2},{inspected:Number.MAX_SAFE_INTEGER}]){
+  assert.throws(()=>qualityPayload({date,rows:[row,{...row,line:'B',...patch}]},date))
+ }
+ assert.throws(()=>qualityPayload({date:start,rows:[]},date))
+})
+test('pending rejects explicit non-USD currency',()=>{
+ assert.throws(()=>pendingPayload({...loss(),currency:'VND'},start,date))
 })

@@ -21,6 +21,7 @@ const path=require('node:path')
     const read=async(date,force,filter)=>{
      window.testCalls.push({date,filter})
      if(window.testFailure)throw Error('fake upstream error')
+     if(filter.report==='quality')return {date,quality:{date,rows:[{line:'Line Đỏ',inspected:100,defective:1},{line:'Line B',inspected:0,defective:0}]}}
      if(filter.report==='pending')return {date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{current:1200,opening:1000,issued:300,saving:100,adjust:0,offset:0},codes:[{code:'<img src=x onerror=alert(1)>',name:'Test part',kind:'Material',models:'M1',remaining:0,qty:0},{code:'REAR-A',name:'Rear assembly',kind:'Rear',models:'M2',remaining:1200,qty:40},{code:'MAT-B',name:'Vật liệu nhỏ',kind:'Material',models:'M3',remaining:0,qty:0}],trend:[{from:date.slice(0,8)+'01',to:date,current:null,issued:300}],warning:null}}
      return {date,manpower:{date,working:10,off:2,active:12,target:null,attendance:100*10/12,rows:[{department:'Assembly',type:'CT',shift:'Day',working:8,off:2},{department:'Packing',type:'CT',shift:'Night',working:2,off:0}],warning:'Không tải được định biên từ NextERP; không tính thiếu hụt.'}}
     }
@@ -87,6 +88,12 @@ const path=require('node:path')
    assert.equal(await page.locator('#qualityRows tr').count(),5)
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
    if(process.env.DASHBOARD_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.DASHBOARD_SCREENSHOT_DIR,'quality-'+width+'.png'),fullPage:true})
+   await page.evaluate(()=>window.testFailure=false)
+   await page.getByRole('button',{name:'NextERP · Thử nghiệm',exact:true}).click()
+   await page.locator('#operationsLiveReport').getByText('1 %',{exact:true}).waitFor()
+   await page.getByLabel('Tìm trong báo cáo').fill('do')
+   assert.equal(await page.locator('#operationsLiveReport tbody tr').count(),1)
+   await page.getByRole('button',{name:'Nhập trên trình duyệt',exact:true}).click()
    await page.locator('.qualityBoard .opTools input[type=date]').fill('2020-01-01')
    await page.locator('.qualityBoard .opTools input[type=date]').press('Tab')
    await page.getByText('Chưa ghi nhận chỉ số chất lượng',{exact:true}).waitFor()

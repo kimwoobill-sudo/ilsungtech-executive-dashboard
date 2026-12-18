@@ -100,3 +100,21 @@ test('detail search ignores Vietnamese accents and combines with category withou
  assert.equal(calls,1)
  assert.match(f.root.textContent,/0 USD/)
 })
+
+test('unconfigured OQC has a separate message and no sample values',async()=>{
+ const f=fixture()
+ mountOperationsLive(f.root,'quality',async()=>{throw {status:501}},date)
+ await settle()
+ assert.match(f.root.textContent,/Chưa cấu hình nguồn OQC/)
+ assert.equal(f.find('table'),undefined)
+})
+test('inconsistent manpower totals and wrong pending start fail closed',async()=>{
+ const bad=pending()
+ bad.pending.start=date
+ for(const [report,value] of [['pending',bad],['manpower',{date,manpower:{date,rows:[],working:1,off:0,active:1,attendance:100}}]]){
+  const f=fixture()
+  mountOperationsLive(f.root,report,async()=>value,date)
+  await settle()
+  assert.equal(f.root.attributes['data-state'],'error')
+ }
+})

@@ -93,7 +93,7 @@ Xem [PROJECT_STATUS.md](PROJECT_STATUS.md) để biết bằng chứng, giới h
 
 [Draft PR #1](https://github.com/kimwoobill-sudo/ilsungtech-executive-dashboard/pull/1) dùng nhánh `codex/operations-live-data`, base `main`. Chọn nhánh này khi tiếp tục công việc trên Cloud; không mặc định coi mã trên main đã có thay đổi của PR.
 
-PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 30 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
+PR bổ sung API Pending Loss/Manpower và chế độ đọc riêng “NextERP · Thử nghiệm” trong hai màn hình. Mặc định vẫn dùng dữ liệu nhập trên trình duyệt; nút chọn nguồn không sửa dữ liệu đã lưu. Pending Loss API hiển thị USD riêng với số lượng, không cộng vào EA nhập tay. Nhân lực hiển thị snapshot và cảnh báo khi thiếu/lỗi định biên. Chưa xác minh schema/đơn vị với ERP thật; chưa merge hoặc deploy production. Bộ test Node hiện có 36 test, cùng kiểm tra Chromium giả lập ở 1440px và 390px.
 
 
 Kiểm tra giao diện operations với dữ liệu giả lập (không đăng nhập hoặc gọi ERP thật), sau khi build và chạy server nội bộ theo hướng dẫn trên:
@@ -116,6 +116,12 @@ Script dùng Chromium tại `/usr/bin/chromium`; có thể đặt `CHROMIUM_PATH
 
 ### Chất lượng theo line
 
-Màn hình Chất lượng vẫn dùng dữ liệu nhập trên trình duyệt. Có tìm line không phân biệt dấu tiếng Việt, lọc line vượt ngưỡng OQC hoặc Loss, trạng thái từng line và cảnh báo line thiếu cơ sở số kiểm. Bộ lọc chỉ tác động bảng chi tiết; không làm thay đổi tổng và biểu đồ. Ngưỡng bằng kế hoạch được coi là trong ngưỡng, chỉ lớn hơn mới cảnh báo.
+Màn hình Chất lượng mặc định dùng dữ liệu nhập trên trình duyệt. Có tìm line không phân biệt dấu tiếng Việt, lọc line vượt ngưỡng OQC hoặc Loss, trạng thái từng line và cảnh báo line thiếu cơ sở số kiểm. Bộ lọc chỉ tác động bảng chi tiết; không làm thay đổi tổng và biểu đồ. Ngưỡng bằng kế hoạch được coi là trong ngưỡng, chỉ lớn hơn mới cảnh báo.
 
 OQC tổng dùng số lỗi / số kiểm. Khi có line chỉ nhập tỷ lệ nhưng thiếu số kiểm, tổng có thể hiện dấu —; không dùng trung bình các tỷ lệ thay thế. Màu biểu đồ OQC xét theo ngưỡng OQC, độc lập với Loss. Ngày chưa có dữ liệu có hướng dẫn phù hợp quyền; nút nhập OQC chỉ xuất hiện cho quản trị viên.
+
+### Thử nghiệm NextERP cho Chất lượng
+
+Trong bản build phát triển, chọn Chất lượng → NextERP · Thử nghiệm để đọc `report=quality` theo ngày. Sau xác thực, Edge Function trả 501 nếu thiếu cấu hình hợp lệ. Chưa xác nhận phương thức OQC thật. Chỉ cấu hình `ERP_OQC_METHOD` phía server trên staging sau khi xác minh phương thức chỉ đọc thuộc `ilsungtech_erp`, quyền và ngày nghiệp vụ.
+
+Hợp đồng đề xuất cho GET với tham số `date` là `message.date` trùng ngày yêu cầu và `message.rows` có một dòng mỗi line gồm `line`, `inspected` (số sản phẩm kiểm), `defective` (số sản phẩm lỗi, không phải số lần phát hiện lỗi). OQC ngày bằng tổng sản phẩm lỗi chia tổng sản phẩm kiểm. Chưa kiểm hiển thị —. Không suy ra Material Loss từ OQC. Nếu nguồn có cấu trúc khác, cần điều chỉnh bộ chuyển đổi và kiểm thử trước khi bật.

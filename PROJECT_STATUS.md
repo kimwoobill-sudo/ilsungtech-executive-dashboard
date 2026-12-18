@@ -93,3 +93,10 @@ Hướng dẫn thao tác Web/Mobile và kiến trúc nằm trong README.md. Mã 
 - Thêm 2 test Node cho lọc và cơ sở tính tổng; script Chromium kiểm tra quality trên 1440px/390px, trạng thái rỗng và đường vào editor bằng fixture.
 - Bước build src/operations.js vào thư mục disposable đã được thực thi và lưu vào install_script/start_skill trong bản nháp Cloud. Đây là cập nhật draft mới sau lần publish gần nhất, không tự áp dụng vào snapshot đã publish.
 - Chưa thêm API OQC chưa xác minh, chưa deploy và chưa ghi đè bundle đã xuất bản trong docs.
+
+## Kiểm tra lại trên nhánh operations sau ff7d0e4
+
+- Máy mới truy cập được Supabase Auth settings (HTTP 200, Google và email bật, anonymous tắt) và NextERP ping (HTTP 200, pong). Email đang bật khác hướng dẫn chỉ dùng Google. Không thay đổi cấu hình. Chưa xác minh OAuth, quyền báo cáo, phiên bản ERP hay số liệu thật.
+- Cài lại công cụ theo README ngoài checkout, build riêng và khởi động server nội bộ thành công. Chưa xác nhận cache công cụ được khôi phục tự động.
+- Đã thêm lựa chọn OQC NextERP theo hợp đồng đề xuất trong README, mặc định chưa cấu hình. Pending Loss từ chối đơn vị khác USD nếu nguồn chỉ rõ đơn vị, kiểm tra ngày đầu tháng và số liệu chi tiết. Nếu thiếu đơn vị vẫn dùng giả định USD cũ, cần đối chiếu staging. Nhân sự kiểm tra tổng có mặt, nghỉ và active so với chi tiết.
+- 36 test Node đạt, gồm route OQC với Auth và ERP giả lập. Chromium 1440px và 390px đạt với fixture. Bundle Edge Function đạt, chưa kiểm tra kiểu bằng Deno. Không thay đổi bundle docs hoặc deploy.

@@ -899,14 +899,14 @@ function drawSection(){
  $('live').hidden=!liveArea
  const sim=isSample()
  $('source').classList.toggle('simulation',sim)
- $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[4,5].includes(page)&&operationsLive?'NextERP · Thử nghiệm':[3,4,5].includes(page)?'Dữ liệu nhập trên trình duyệt':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'':page===1&&simMode==='forecast'?'Forecast':'NextERP'
+ $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':[3,4,5].includes(page)&&operationsLive?'NextERP · Thử nghiệm':[3,4,5].includes(page)?'Dữ liệu nhập trên trình duyệt':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'':page===1&&simMode==='forecast'?'Forecast':'NextERP'
  $('source').style.display=$('source').textContent?'':'none'
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
- const sourceToggle=[4,5].includes(page)?'<div class="operationsSources" role="group" aria-label="Nguồn dữ liệu"><button onclick="operationsLive=false;draw()" aria-pressed="'+!operationsLive+'">Nhập trên trình duyệt</button><button onclick="operationsLive=true;draw()" aria-pressed="'+operationsLive+'">NextERP · Thử nghiệm</button></div>':''
+ const sourceToggle=[3,4,5].includes(page)?'<div class="operationsSources" role="group" aria-label="Nguồn dữ liệu"><button onclick="operationsLive=false;draw()" aria-pressed="'+!operationsLive+'">Nhập trên trình duyệt</button><button onclick="operationsLive=true;draw()" aria-pressed="'+operationsLive+'">NextERP · Thử nghiệm</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'+sourceToggle
- const liveOperations=[4,5].includes(page)&&operationsLive
+ const liveOperations=[3,4,5].includes(page)&&operationsLive
  $('app').innerHTML=head+(liveOperations?'<div id=operationsLiveReport></div>':liveArea?'':[overview,report,production,...[0,1,2].map(i=>()=>operations.view(i)),adminPage,adminPage,actions][page]())
- if(liveOperations)window.mountOperationsLive($('operationsLiveReport'),page===4?'pending':'manpower',api,today)
+ if(liveOperations)window.mountOperationsLive($('operationsLiveReport'),page===3?'quality':page===4?'pending':'manpower',api,today)
  if(liveArea)showProduction(page===2?'production':'action')
 }
 

@@ -1,10 +1,11 @@
+import {qualityPayload} from '../supabase/functions/production/operations.mjs'
 // Read-only report view. Keep ERP amounts separate from browser-entered EA snapshots.
 export function mountOperationsLive(root, report, read, initialDate) {
  const doc=root.ownerDocument
  const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=String(value);parent.append(el);return el}
  root.className='operationsLive'
  const form=add(root,'form');form.className='row opsLiveToolbar'
- const heading=add(form,'div');add(heading,'b',report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày');add(heading,'small','Nguồn NextERP · Chỉ đọc')
+ const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày');add(heading,'small','Nguồn NextERP · Chỉ đọc')
  const label=add(form,'label','Ngày báo cáo')
  const date=add(label,'input');date.type='date';date.required=true;date.value=initialDate;date.min='2020-01-01'
  const refresh=add(form,'button','Cập nhật');refresh.type='submit'
@@ -34,7 +35,7 @@ export function mountOperationsLive(root, report, read, initialDate) {
  }
  const details=(title,headers,rows,searchValues,filterValues,filterLabel)=>{
   const el=panel(title),tools=add(el,'div');tools.className='opsLiveFilters'
-  const label=add(tools,'label','Tìm kiếm');const search=add(label,'input');search.type='search';search.placeholder=report==='pending'?'Mã, tên hoặc model…':'Bộ phận hoặc loại lao động…';search.setAttribute('aria-label','Tìm trong báo cáo')
+  const label=add(tools,'label','Tìm kiếm');const search=add(label,'input');search.type='search';search.placeholder=report==='quality'?'Tên line…':report==='pending'?'Mã, tên hoặc model…':'Bộ phận hoặc loại lao động…';search.setAttribute('aria-label','Tìm trong báo cáo')
   const filterLabelEl=add(tools,'label',filterLabel),filter=add(filterLabelEl,'select');filter.setAttribute('aria-label',filterLabel)
   const all=add(filter,'option','Tất cả');all.value=''
   const values=[...new Set(filterValues)].sort((a,b)=>a.localeCompare(b,'vi'))
@@ -61,7 +62,18 @@ export function mountOperationsLive(root, report, read, initialDate) {
    if(id!==revision||!root.isConnected)return
    const data=result?.[report]
    if(result?.date!==day||data?.date!==day)throw Error('Invalid report date')
-   if(report==='pending'){
+   if(report==='quality'){
+    const q=qualityPayload(data,day)
+    status.textContent='NextERP · OQC · '+day
+    if(!q.rows.length){
+     empty(output,'Chưa có dữ liệu OQC','Chọn ngày khác để đối chiếu.')
+    }else{
+     cards([['SL kiểm',q.inspected],['SL lỗi',q.defective],['OQC ngày',q.rate,'%']])
+     add(output,'p','OQC = tổng số sản phẩm lỗi / tổng số sản phẩm kiểm. Dấu — khi chưa có số kiểm.')
+     details('OQC theo line',['Line','SL kiểm','SL lỗi','OQC (%)'],q.rows.map(r=>[r.line,format(r.inspected),format(r.defective),format(r.rate)]),q.rows.map(r=>r.line),q.rows.map(r=>r.inspected?'Đã kiểm':'Chưa kiểm'),'Trạng thái kiểm')
+    }
+   }else if(report==='pending'){
+    if(data.start!==day.slice(0,8)+'01'||data.codes.some(r=>!Number.isFinite(r.remaining)||!Number.isFinite(r.qty)))throw Error('Invalid loss detail')
     if(data.currency!=='USD'||!Array.isArray(data.codes)||!data.totals)throw Error('Invalid pending report')
     const keys=['current','opening','issued','saving','adjust','offset']
     if(!keys.every(k=>Number.isFinite(data.totals[k])))throw Error('Invalid amounts')
@@ -82,6 +94,11 @@ export function mountOperationsLive(root, report, read, initialDate) {
     else empty(panel('Đối chiếu theo mã'),'Không có mã trong báo cáo.','Chọn ngày khác để đối chiếu; hệ thống không tạo dữ liệu thay thế.')
    }else{
     if(!Array.isArray(data.rows)||!['working','off','active'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||data.target!=null&&(!Number.isFinite(data.target)||data.target<0)||data.attendance!=null&&(!Number.isFinite(data.attendance)||data.attendance<0||data.attendance>100))throw Error('Invalid manpower report')
+    const total=key=>data.rows.reduce((sum,row)=>{
+     if(!Number.isSafeInteger(row[key])||row[key]<0)throw Error('Invalid headcount')
+     return sum+row[key]
+    },0)
+    if(total('working')!==data.working||total('off')!==data.off||data.active!==data.working+data.off)throw Error('Inconsistent snapshot')
     status.textContent='NextERP · Snapshot '+day
     cards([['Có mặt',data.working,'người'],['Nghỉ',data.off,'người'],['Active',data.active,'người'],['Định biên',data.target,''],['Tỷ lệ có mặt',data.attendance,'%']])
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
@@ -94,9 +111,13 @@ export function mountOperationsLive(root, report, read, initialDate) {
     if(data.rows.length)details('Nhân lực chi tiết',['Bộ phận','Loại lao động','Ca','Có mặt','Nghỉ'],data.rows.map(r=>[r.department,r.type,r.shift,format(r.working),format(r.off)]),data.rows.map(r=>[r.department,r.type].join(' ')),data.rows.map(r=>r.shift),'Ca làm việc')
    }
    root.setAttribute('data-state','ready')
-  }catch{
+  }catch(error){
    if(id!==revision||!root.isConnected)return
    output.replaceChildren();root.setAttribute('data-state','error');status.textContent='Không tải được báo cáo NextERP. Kiểm tra quyền truy cập và thử lại; dữ liệu nhập trên trình duyệt không bị thay đổi.'
+   if(report==='quality'&&error?.status===501){
+    status.textContent='Chưa cấu hình nguồn OQC trên NextERP.'
+    return
+   }
    empty(output,'Báo cáo chưa sẵn sàng','Bấm Cập nhật để thử lại, hoặc chuyển về Nhập trên trình duyệt để xem dữ liệu đã lưu.')
   }finally{if(id===revision&&root.isConnected){refresh.disabled=false;output.setAttribute('aria-busy','false')}}
  }

@@ -178,7 +178,7 @@ function render(data,old,read,valid){
  hourly(hourlyDiff.map(h=>[h+' · Lũy kế','−'+num(B.get(h)-A.get(h))+' EA · '+change(diff(A.get(h),B.get(h)))]),slot?'':'Thiếu mốc so sánh')
  const pending=data.version!==2?'Cần cập nhật API':slot?'Đang đối chiếu…':'Thiếu mốc so sánh'
  modelAlert([],pending);lineAlert([],pending)
- add(alerts,'p','Chưa kết nối OQC, nhân lực và Pending Loss.','key')
+ add(alerts,'p','Xem dữ liệu NextERP thử nghiệm tại từng màn hình Chất lượng, Nhân sự và Pending Loss.','key')
  let checked=false
  async function checkST(){
  if(checked)return
@@ -592,7 +592,7 @@ async function main(){
  const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+(await client.auth.getSession()).data.session?.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
  if(!res.ok)throw Object.assign(Error(),{status:res.status})
  const value=await res.json()
- if(['pending','manpower'].includes(filter?.report)){
+ if(['quality','pending','manpower'].includes(filter?.report)){
  if(value.date!==day||value[filter.report]?.date!==day)throw Error('Invalid operations response')
  return value
  }
