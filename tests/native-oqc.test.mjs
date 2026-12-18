@@ -48,3 +48,12 @@ test('group breakdown and server target must agree with selected day totals',()=
  assert.equal(read(current).defectGroups.length,2)
  assert.deepEqual(read({...current,ng:11}).defectGroups,[])
 })
+
+test('month report excludes future rows and checks the selected day matches',async()=>{
+ const {nativeQualityMonth}=await import('../supabase/functions/production/oqc.mjs')
+ const month={period:'month',from_date:'2026-02-01',to_date:'2026-02-28',rows:[{date:'2026-02-01',ng:60,output:1000},{date,ng:10,output:200},{date:'2026-02-03',ng:900,output:1000}]}
+ assert.equal(nativeQualityMonth(month,date,{ng:10,output:200}),70/1200*100)
+ assert.throws(()=>nativeQualityMonth(month,date,{ng:11,output:200}))
+ assert.throws(()=>nativeQualityMonth({...month,from_date:'2026-01-01'},date,{ng:10,output:200}))
+ assert.equal(nativeQualityMonth({...month,rows:[]},date,{ng:0,output:0}),null)
+})

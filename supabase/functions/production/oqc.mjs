@@ -79,3 +79,20 @@ export function nativeQuality(m,date){
   rows,models,teams,hours,daily,items,defectGroups,
   scrapModels:models.map(r=>({label:r.label,rate:r.scrap,previous:r.previousScrap}))}
 }
+
+// Monthly rows must cover the complete range claimed by the requested month.
+export function nativeQualityMonth(message,date,day){
+ const start=date.slice(0,8)+'01'
+ const last=new Date(Date.UTC(+date.slice(0,4),+date.slice(5,7),0)).toISOString().slice(0,10)
+ if(message?.period!=='month'||message.from_date!==start||message.to_date!==last||!Array.isArray(message.rows))throw Error('Invalid OQC month')
+ const rows=message.rows.map(r=>{
+  if(typeof r.date!=='string'||r.date<start||r.date>last||!/^20\d\d-\d\d-\d\d$/.test(r.date)||!Number.isFinite(Date.parse(r.date))||new Date(r.date).toISOString().slice(0,10)!==r.date)throw Error('Invalid OQC month row')
+  const matched=r.match_status==='matched'
+  return {date:r.date,ng:count(r.ng),output:r.output==null&&!matched?0:count(r.output)}
+ })
+ const today=rows.filter(r=>r.date===date)
+ // Reject snapshots that changed while the daily and monthly reports were loading.
+ if(sum(today,'ng')!==day.ng||sum(today,'output')!==day.output)throw Error('OQC snapshots differ')
+ const included=rows.filter(r=>r.date<=date)
+ return ratio(sum(included,'ng'),sum(included,'output'))
+}

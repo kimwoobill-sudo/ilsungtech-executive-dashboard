@@ -1,5 +1,5 @@
 import {attendancePayload} from './attendance.mjs'
-import {nativeQuality} from './oqc.mjs'
+import {nativeQuality,nativeQualityMonth} from './oqc.mjs'
 import {qualityPayload, pendingPayload} from './operations.mjs'
 
 export const oqcDashboard = 'ilsungtech_erp.il_sung_tech_erp.page.oqc_dashboard.oqc_dashboard.get_report'
@@ -35,7 +35,12 @@ export function operationsReader(env, request = fetch) {
   if (!key || !secret) throw new Error('Missing ERP credentials')
   if (report === 'quality' && nativeOqc) {
    const message=await get(method,{period:'day',date,team:'[]',line:'[]',model:'[]',group:'[]',refresh:'0'})
-   return nativeQuality(message,date)
+   const quality=nativeQuality(message,date)
+   try{
+    const monthly=await get(method,{period:'month',date:date.slice(0,8)+'01',team:'[]',line:'[]',model:'[]',group:'[]',refresh:'0'})
+    quality.mtdRate=nativeQualityMonth(monthly,date,quality)
+   }catch{quality.mtdRate=null}
+   return quality
   }
   if (report === 'quality') return qualityPayload(await get(method,{date}),date)
   if (report === 'pending') {
