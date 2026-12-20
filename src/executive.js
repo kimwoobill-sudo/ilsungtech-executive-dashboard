@@ -16,6 +16,7 @@ if(pl)for(let d=day(a,-6);d<=b;d=day(d,1))if(period(d)===a.slice(0,7))salary[2]+
 cost[0]=sum(salary);return {cost,salary,rev,n}}
 function draw(){
 if(!authorized)return
+if(page!==0&&document.body.classList.contains('tvBoard'))stopTV()
 today=nowDay()
 
 $('crumb').textContent=names[page];$('nav').innerHTML=each([0,8,1,2,3,4,5,...(admin?[6]:[])],i=>(i===0?'<p>ĐIỀU HÀNH</p>':i===6?'<p>THIẾT LẬP</p>':'')+'<button class="'+(page===i?'on':'')+'" onclick="go('+i+')">'+icon([0,1,2,3,1,4,5,5,3][i])+names[i]+'</button>')
@@ -27,6 +28,7 @@ if(activeNav){
 board.stop()
 document.body.classList.toggle('tower',page===0)
 drawSection()
+if(document.body.classList.contains('tvBoard'))showTV()
 decorate();document.querySelectorAll('.mhscroll').forEach(x=>x.scrollLeft=x.scrollWidth)
 }
 const clock=()=>new Date(Date.now()-3600000).toISOString(),nowDay=()=>clock().slice(0,10),short=d=>d.split('-').reverse().join('/'),first=d=>d.slice(0,7)+'-01',last=d=>day(first(day(first(d),31)),-1),prior=d=>{let e=day(first(d),-1);return e.slice(0,8)+(d===last(d)?e.slice(-2):String(Math.min(+e.slice(-2),+d.slice(-2))).padStart(2,'0'))},index=d=>Date.parse(d)/86400000
@@ -376,7 +378,22 @@ let rows=order.flatMap(i=>{
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
 return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(partial?' · Tạm tính':'')+'</p><div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+box('Biến động theo tuần',hist(weeks))+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · Số âm trong ngoặc · Theo ngày phát sinh</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
+function showBoardTV(n){
+ slide=(slide+n+3)%3
+ const titles=['Tài chính và sản lượng','Hiệu suất, nhân lực và OQC','Vật tư và cơ cấu chi phí']
+ const screen=$('screen')
+ if(!screen.querySelector('#tvTitle')){
+  screen.innerHTML='<b id="tvTitle"></b><span id="tvPeriod"></span><div><button aria-label="Trang trước" onclick="showTV(-1)">‹</button> <button id="tvPlay" onclick="playing=!playing;showTV()"></button> <button aria-label="Trang sau" onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div>'
+ }
+ $('tvTitle').textContent='IL-SUNG TECH · '+titles[slide]+' · '+(slide+1)+'/3'
+ $('tvPeriod').textContent=$('tower').querySelector('.tdate').textContent
+ $('tvPlay').textContent=playing?'Tạm dừng':'Phát'
+ $('tower').querySelectorAll('[data-index]').forEach(el=>el.hidden=Math.floor(Number(el.dataset.index)/3)!==slide)
+ clearTimeout(rotation)
+ if(playing)rotation=setTimeout(()=>showTV(1),15000)
+}
 function showTV(n=0){
+if(document.body.classList.contains('tvBoard'))return showBoardTV(n)
 slide=(slide+n+3)%3
 let el=$('screen'),tmp=document.createElement('div')
 tmp.innerHTML=overview()
@@ -384,8 +401,23 @@ let selected=s=>tmp.querySelector(s).outerHTML
 el.innerHTML='<div class=row><b>IL-SUNG TECH　 /　 '+['Tổng quan điều hành','Chỉ số vận hành','Revenue Simulation'][slide]+'</b><span class=tag>'+(slide===2?(simMode==='forecast'?'Forecast':'Thực tế'):sample?'Mô phỏng':mode===2?'Kế hoạch':'NextERP')+' · '+(slide===2?month:tmp.querySelector('.sub').innerText.split('　')[0])+'</span><div><button onclick="showTV(-1)">‹</button> <button onclick="playing=!playing;showTV()">'+(playing?'Tạm dừng':'Phát')+'</button> <button onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div></div><div id=stage>'+(slide===2?box('Biến động theo tuần · '+month,weeklyTV()):selected('.cards')+(slide===0?selected('.grid:not(.labor)'):selected('.ops')))+'</div>'
 let st=$('stage');st.style.zoom=Math.min(1.4,(innerHeight*.91-70)/st.scrollHeight,innerWidth/1270)
 clearTimeout(rotation);if(playing)rotation=setTimeout(()=>showTV(1),15000)}
-function startTV(){if(!authorized)return;ensureOverview();slide=page===1?2:0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
-function stopTV(){clearTimeout(rotation);$('screen').hidden=true;$('screen').replaceChildren();document.body.classList.remove('tv');if(document.fullscreenElement)document.exitFullscreen()}
+let tvOrigin=0
+function startTV(){
+if(!authorized)return
+tvOrigin=scrollY
+if($('tower')){
+ document.body.classList.add('tvBoard')
+ scrollTo(0,0)
+}else ensureOverview()
+slide=page===1?2:0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
+function stopTV(){
+ clearTimeout(rotation)
+ if(document.body.classList.contains('tvBoard')){
+  document.body.classList.remove('tvBoard')
+  document.querySelectorAll('#tower [data-index]').forEach(el=>el.hidden=false)
+  requestAnimationFrame(()=>scrollTo(0,tvOrigin))
+ }
+ $('screen').hidden=true;$('screen').replaceChildren();document.body.classList.remove('tv');if(document.fullscreenElement)document.exitFullscreen()}
 document.onfullscreenchange=()=>{if(!document.fullscreenElement)stopTV()}
 window.onresize=()=>{if(!$('screen').hidden)showTV()}
 document.onkeydown=e=>{if(!$('screen').hidden){if(e.key==='Escape')stopTV();if(e.key==='ArrowRight')showTV(1);if(e.key==='ArrowLeft')showTV(-1)}}

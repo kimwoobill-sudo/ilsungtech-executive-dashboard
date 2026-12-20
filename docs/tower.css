@@ -89,3 +89,27 @@
  .tower .tperiod button:last-child{max-width:54px;line-height:1.1}
  .tower #nav button:nth-of-type(3){order:0}
 }
+
+/* Keep the selected dashboard and its live Chart.js instances mounted in TV mode. */
+body.tvBoard{background:#edf3fa;overflow:auto}
+.tvBoard #screen{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:0;background:#16364b;color:white;padding:10px 2vw}
+.tvBoard #tvTitle{font-size:clamp(17px,1.3vw,28px)}
+.tvBoard #tvPeriod{font-size:clamp(14px,1vw,22px)}
+.tvBoard #screen button{color:#16364b}
+body.tvBoard main{display:block;margin:0;padding:2vh 2vw}
+.tvBoard header,.tvBoard .tbar,.tvBoard #tower form,.tvBoard .tdate,.tvBoard .tgrid button{display:none}
+.tvBoard .tkpis{grid-template-columns:repeat(4,minmax(0,1fr));font-size:clamp(16px,1.2vw,26px)}
+.tvBoard .tkpis strong{font-size:clamp(26px,2.2vw,52px)}
+.tvBoard .tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tvBoard .tgrid h2{font-size:clamp(17px,1.25vw,30px);margin-right:0}
+.tvBoard .plot{height:clamp(220px,calc(80vh - 300px),53vh)}
+.tvBoard .tnote,.tvBoard #twarn{font-size:clamp(15px,1.1vw,24px)}
+.tvBoard #twarn{order:1;grid-column:1/-1;padding:10px 16px}
+.tvBoard #twarn h2{min-height:0;margin-bottom:4px}
+.tvBoard #twarn div{display:flex;flex-wrap:wrap;gap:0 24px}
+.tvBoard #twarn p{border:none;padding:4px 0}
+.tvBoard .tgrid:has([data-index="7"]:not([hidden])) #twarn{grid-column:auto}
+@media(max-width:900px){
+ .tvBoard .tkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tvBoard .tgrid{grid-template-columns:minmax(0,1fr)}
+}
