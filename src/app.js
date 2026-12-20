@@ -1,4 +1,4 @@
-import {productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget,groupOutput} from './production.mjs'
+import {productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
 window.mountOperationsLive=mountOperationsLive
@@ -87,7 +87,7 @@ let showPage=()=>{}
 let activate=()=>{}
 const retry=add(status.parentNode,'button','Thử lại')
 retry.hidden=true
-for(const [id,label] of [['hour','Theo giờ'],['models','Theo model'],['lines','Theo line'],['mix','Nhóm model'],['month','Lũy kế tháng'],['st','ST Final']]){
+for(const [id,label] of [['hour','Theo giờ'],['models','Theo model'],['lines','Theo line'],['month','Lũy kế tháng'],['st','ST Final']]){
  add(el('links'),'button',label).onclick=()=>el(id)?.scrollIntoView({behavior:'smooth'})
 }
 function render(data,old,read,valid){
@@ -343,19 +343,19 @@ function render(data,old,read,valid){
  add(info,'b','● Kế hoạch')
  add(info,'b','● Thực tế')
  const wrap=add(fc,'div','','scroll'),strip=add(wrap,'div','')
- strip.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);min-width:760px;gap:4px'
+ strip.className='weekChart'
  const peak=Math.max(1,...[...actual,...calendar.map(x=>x.qty)].filter(Number.isFinite))
  calendar.forEach((x,i)=>{
   const cell=add(strip,'button','')
   cell.style.cssText='min-width:0;padding:8px 1px;background:'+(x.day===d?'#eaf3ff':'transparent')+';border:0'
   cell.onclick=()=>{date.value=x.day;date.dispatchEvent(new Event('change'))}
   const pair=add(cell,'div','')
-  pair.style.cssText='display:flex;align-items:end;justify-content:center;gap:2px;height:178px;border-bottom:1px solid #cedbea;margin-bottom:6px'
+  pair.className='weekPair'
   for(const [v,color] of [[x.qty,'#164eaa'],[actual[i],'#008561']]){
    const bar=add(pair,'div','')
-   bar.style.cssText='width:47%;max-width:68px;font-size:12px;font-weight:600;color:'+color
+   bar.style.color=color
    add(bar,'span',v===undefined?'Lỗi':Number.isFinite(v)?qty(v):'—')
-   add(bar,'div','').style.cssText='border-radius:4px 4px 0 0;margin:4px 7% 0;background:'+color+';height:'+(Number.isFinite(v)?148*v/peak:0)+'px'
+   add(bar,'i','').style.setProperty('--ratio',Number.isFinite(v)?v/peak:0)
   }
   add(cell,'b',vn(x.day).slice(0,5))
  })
@@ -480,37 +480,6 @@ function render(data,old,read,valid){
  if(slot&&data.version===2)sync()
  else unpaired(summary.textContent)
  showPage(host.dataset.view)
- const mix=panel(grid,'Cơ cấu sản lượng · EA','mix')
- async function drawMix(){
- const pending=add(mix,'small','Đang đọc nhóm model…')
- const report=rows.length&&data.revenueAvailable?await dayRevenue().catch(()=>null):null
- if(!valid())return
- pending.remove()
- const {totals,unknown}=groupOutput(rows,report?.models||[])
- const groups=Object.entries(totals),sum=groups.reduce((a,[,v])=>a+v,0)
- if(!sum){add(mix,'small','Chưa có sản lượng');return}
- const colors=['#164eaa','#13a477','#d68a23','#aab9cb']
- let offset=0
- const ring=add(mix,'div','','ring')
- ring.style.background='conic-gradient('+groups.map(([,v],i)=>colors[i]+' '+offset+'% '+(offset+=100*v/sum)+'%').join(',')+')'
- add(ring,'b',num(sum)+' EA')
- groups.forEach(([name,v],i)=>{
- if(!v&&i>=2)return
- const row=add(mix,'div','','pair')
- add(row,'b','● '+(name==='Block'?'Block 3':name)).style.color=['#164eaa','#008561','#a56000','#64758d'][i]
- add(row,'span',!v&&unknown.length?'Chưa xác định':qty(v)+' EA · '+rate(v*100/sum))
- })
- if(unknown.length)add(mix,'small','Khác · '+unknown.join(', ')+'. ')
- if(!data.revenueAvailable||report?.models.length&&!report.models.some(m=>m.group))add(mix,'small','Cần cập nhật hàm production để đọc nhóm model từ NextERP.')
- else if(!report)add(mix,'small','Chưa đọc được nhóm từ NextERP. Kiểm tra quyền báo cáo GMES.')
- }
- drawMix()
- let pairs=panel(grid,'Chi tiết line và model','pairs')
- let select=add(pairs,'select','');select.ariaLabel='Lọc line';select.add(new Option('Tất cả line',''))
- for(let l of new Set(rows.map(r=>r.line)))select.add(new Option(l,l))
- let target=add(pairs,'div','');target.style='max-height:335px;overflow:auto'
- select.onchange=()=>{target.replaceChildren();bars(target,rows.filter(r=>!select.value||r.line===select.value).map(r=>({...r,name:r.line+' · '+r.model})),[],'name',false)}
- select.onchange()
  let month=panel(out,'Sản lượng và hiệu suất ST · '+vn(d).slice(3),'month'),msg=add(month,'p','Đang tổng hợp…')
  let days=[data],cursor=d,failed=false
  async function collect(){

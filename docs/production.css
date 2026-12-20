@@ -52,3 +52,30 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 #st .track{height:6px}
 #results>.ticker{width:100%;min-width:0;box-sizing:border-box}
 #hour .compareTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 8px;padding-top:10px;border-top:1px solid #e5ebf4}
+
+.weekChart{display:grid;grid-template-columns:repeat(7,1fr);min-width:760px;gap:4px}
+.weekPair{display:flex;align-items:end;justify-content:center;gap:2px;height:178px;border-bottom:1px solid #cedbea;margin-bottom:6px}
+.weekPair>div{width:47%;max-width:68px;font-size:12px;font-weight:600}
+.weekPair i{display:block;border-radius:4px 4px 0 0;margin:4px 7% 0;background:currentColor;height:calc(148px * var(--ratio))}
+@media(max-width:850px){
+ .weekChart{min-width:0;grid-template-columns:1fr}
+ .weekChart button{display:flex;align-items:center;gap:10px;text-align:left}
+ .weekChart button>b{order:-1;min-width:46px;text-align:center}
+ .weekPair{display:grid;flex:1;height:auto;border:0;margin:0;gap:4px}
+ .weekPair>div{width:auto;max-width:none;display:grid;grid-template-columns:1fr 58px;align-items:center;text-align:right;padding-right:6px}
+ .weekPair i{order:-1;margin:0;border-radius:0 3px 3px 0;width:calc(100% * var(--ratio));height:10px}
+}
+@media(max-width:600px){
+ #links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #links button,#links .stSettings select{padding:4px 2px;min-height:40px;width:100%;font-size:12px;min-width:0}
+ #filters{display:flex;flex-wrap:wrap;gap:5px;width:100%}
+ #filters input{flex:1;min-width:0;padding:4px}
+ #filters>*{min-height:40px}
+ #results>.cards article{padding:12px}
+ #results .heading{display:grid;grid-template-columns:1fr auto;gap:6px}
+ #results .heading h2{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+ .heading button{min-width:40px;min-height:40px}
+ #hour>.key button{flex:1;min-height:40px}
+ .pair{gap:5px;overflow-wrap:anywhere}
+ .scroll{overscroll-behavior-x:contain}
+}

@@ -7,7 +7,7 @@ const path=require('node:path')
  assert.ok(['localhost','127.0.0.1'].includes(url.hostname))
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']})
  try{
-  for(const width of [1440,390]){
+  for(const width of [1440,390,320,430]){
    const page=await browser.newPage({viewport:{width,height:980},reducedMotion:'reduce'})
    page.setDefaultTimeout(4500)
    const errors=[]
@@ -56,6 +56,12 @@ const path=require('node:path')
    }
    await page.locator('#dailyProgress progress').waitFor()
    assert.match(await page.locator('#dailyProgress').textContent(),/75%.*3\.000 EA.*11:00/)
+   assert.equal(await page.locator('#mix,#pairs').count(),0)
+   await page.locator('#forecast .weekPair').first().waitFor()
+   if(width<600){
+    assert.ok(await page.locator('.weekChart').evaluate(el=>el.scrollWidth<=el.clientWidth))
+    assert.ok(await page.locator('#results article:visible').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)))
+   }
    await shot('production')
    const tv=async title=>{
     await page.evaluate(()=>startTV())
