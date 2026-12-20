@@ -147,3 +147,18 @@ test('ERP key-based savings reconcile positive usage once and retain unknown sub
  input.saving_error=true
  assert.equal(parts(),null)
 })
+
+test('closing saving uses matched subtotals plus positive usage when gross includes unmatched items',()=>{
+ const input=loss()
+ input.saving_total={amount:7}
+ input.positive_used={amount:1}
+ input.saving_by_type=[{key:'Claim Fee',amount:3,matched:2},{key:'Rework QC',amount:4,matched:2}]
+ const report=pendingPayload(input,start,date)
+ assert.deepEqual(report.savingParts,{claim:2,rework:2,positive:1})
+ assert.deepEqual(report.savingCheck,{version:3,status:'matched_positive',groups:2,matched:4,amount:7,positive:1})
+ delete input.saving_by_type[0].matched
+ const partial=pendingPayload(input,start,date)
+ assert.equal(partial.savingParts,null)
+ assert.equal(partial.savingCheck.status,'mismatch')
+ assert.equal(partial.savingCheck.matched,undefined)
+})

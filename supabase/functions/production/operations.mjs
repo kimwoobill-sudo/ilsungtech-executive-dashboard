@@ -1,43 +1,61 @@
 const number = v => { if (!Number.isFinite(v)) throw Error('Invalid ERP number'); return v }
 const count = v => { number(v); if (v < 0 || !Number.isSafeInteger(v)) throw Error('Invalid ERP count'); return v }
 const text = v => { if (typeof v !== 'string' || v.length > 300) throw Error('Invalid ERP label'); return v }
-// Export only reconciled USD subtotals, never the underlying ERP transactions.
-function savingParts(m,total){
- if(m.saving_error)return null
+// Only send approved aggregate categories and reconciliation figures to the browser.
+function reconcileSaving(m,total){
+ const rows=Array.isArray(m.saving_by_type)?m.saving_by_type:[]
+ const positive=m.positive_used?.amount
+ const summary={version:3,groups:rows.length,positive:Number.isFinite(positive)?positive:null}
+ const result=(status,savingParts=null)=>({savingParts,savingCheck:{...summary,status}})
+ if(m.saving_error)return result('source_error')
  const names=new Map([
   ['unplan','unplan'],['unplansamsung','unplan'],['samsungunplan','unplan'],
-  ['claimfee','claim'],['vendor','vendor'],['vendorsupport','vendor'],
-  ['rework','rework'],['qcrework','rework'],['reworkgiamloss','rework']
+  ['claimfee','claim'],['vendor','vendor'],['vendorsupport','vendor'],['supportvendor','vendor'],
+  ['rework','rework'],['qcrework','rework'],['reworkqc','rework'],['reworkgiamloss','rework']
  ])
+ const category=name=>names.get(String(name).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'').replace(/^saving/,'').replace(/amount$/,''))
+ const matches=n=>Math.abs(n-total)<.005
+ const amountOK=n=>Number.isFinite(n)&&n>=0
+ const sum=p=>Object.values(p).reduce((a,b)=>a+b,0)
+ // The closing balance can use matched amounts instead of the gross amounts.
+ // Compare complete sets independently, never combine gross and matched rows.
+ if(rows.length){
+  const candidates=[]
+  for(const field of ['matched','amount']){
+   if(!rows.every(row=>amountOK(row?.[field])&&(row.currency==null||row.currency==='USD')))continue
+   const parts={}
+   for(const row of rows){
+    const k=category(row.key??row.type??row.source??row.label)??'other'
+    parts[k]=(parts[k]??0)+row[field]
+   }
+   const subtotal=sum(parts)
+   summary[field]=subtotal
+   candidates.push({field,parts,subtotal})
+  }
+  for(const {field,parts,subtotal} of candidates){
+   if(amountOK(positive)&&positive>0&&matches(subtotal+positive))return result(field+'_positive',{...parts,positive})
+   if(matches(subtotal))return result(field,parts)
+  }
+  return result(candidates.length?'mismatch':'invalid')
+ }
+ if(amountOK(positive)&&positive>0&&matches(positive))return result('positive',{positive})
  for(const source of [m.saving_breakdown,m.saving?.breakdown,m.saving_by_type,m.saving_details,m.saving,m.dashboard?.savingBreakdown,m]){
   if(!source||typeof source!=='object')continue
   const items=Array.isArray(source)?source.map(r=>[r?.key??r?.type??r?.source??r?.label,r]):Object.entries(source)
   const parts={}
   let valid=true
   for(const [name,item] of items){
-   const key=String(name).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'').replace(/^saving/,'').replace(/amount$/,'')
-   const category=names.get(key)??(source===m.saving_by_type&&Array.isArray(source)?'other':null)
-   if(!category)continue
+   const k=category(name)
+   if(!k)continue
    const amount=item?.amount??item
-   if(!Number.isFinite(amount)||amount<0||(item?.currency!=null&&item.currency!=='USD')||(!Array.isArray(source)&&category in parts)){
+   if(!amountOK(amount)||(item?.currency!=null&&item.currency!=='USD')||(!Array.isArray(source)&&k in parts)){
     valid=false;break
    }
-   parts[category]=(parts[category]??0)+amount
+   parts[k]=(parts[k]??0)+amount
   }
-  if(!valid)continue
-  const subtotal=Object.values(parts).reduce((a,b)=>a+b,0)
-  const matches=value=>Math.abs(value-total)<.005
-  if(source===m.saving_by_type&&Array.isArray(source)){
-   // ERP can include positive stock usage in saving but omit it from saving_by_type.
-   if(matches(subtotal)&&subtotal>0)return parts
-   const used=m.positive_used?.amount
-   if(Number.isFinite(used)&&used>0&&matches(subtotal+used)&&
-      (m.saving_total?.amount==null||Math.abs(m.saving_total.amount-subtotal)<.005)){
-    return {...parts,positive:used}
-   }
-  }else if(['rework','vendor','unplan'].every(k=>k in parts)&&matches(subtotal))return parts
+  if(valid&&['rework','vendor','unplan'].every(k=>k in parts)&&matches(sum(parts)))return result('breakdown',parts)
  }
- return null
+ return result('empty')
 }
 export function pendingPayload(m, start, date) {
  if(m?.currency!=null&&m.currency!=="USD")throw Error("Unexpected loss currency")
@@ -49,7 +67,7 @@ export function pendingPayload(m, start, date) {
  const dailyIssued=today.length===1&&Number.isFinite(today[0].issued?.amount)?today[0].issued.amount:null
  const series=Array.isArray(m.series)?m.series.filter(r=>typeof r?.key==='string'&&/^20\d\d-\d\d-\d\d$/.test(r.key)&&r.key>=start&&r.key<=date).map(r=>({date:r.key,issued:Number.isFinite(r.issued?.amount)?r.issued.amount:null,current:Number.isFinite(r.current?.amount)?r.current.amount:null})):[]
  if(new Set(series.map(r=>r.date)).size!==series.length)series.length=0
- return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,savingParts:savingParts(m,totals.saving),dailyIssued,series,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
+ return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,...reconcileSaving(m,totals.saving),dailyIssued,series,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
   codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty),openingQty:optional(r.opening_qty,number),issuedQty:optional(r.issued_qty,number),savingQty:optional(r.saving_qty,number),adjustQty:optional(r.adjust_qty,number),price:optional(r.price,number),unit:optional(r.unit,text),plans:optional(r.plans,a=>a.map(isoDate)),idle:optional(r.idle_days)})),
   trend:(m.trend||[]).map(r=>({from:text(r.from),to:text(r.to),current:r.current==null?null:number(r.current),issued:number(r.issued)}))}
 }

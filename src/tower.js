@@ -42,6 +42,15 @@ const board=(()=>{
  }
  const lossNumber=n=>Math.abs(n)<.5?'0':n.toLocaleString('vi-VN',{maximumFractionDigits:0})
  // All steps use source precision. Round only when painting the chart.
+ function savingNote(pending){
+  const check=pending.savingCheck
+  if(!check||check.version!==3)return 'API chưa trả thông tin đối chiếu Saving v3.'
+  if(check.status==='source_error')return 'NextERP báo lỗi nguồn Saving.'
+  if(check.status==='empty')return 'NextERP chưa trả phân loại Saving cho kỳ chốt.'
+  if(check.status==='invalid')return 'Chi tiết Saving thiếu số tiền hợp lệ.'
+  const fields=[['Tổng',pending.totals.saving],['Theo loại',check.amount],['Đã khớp',check.matched],['Tồn dương',check.positive]]
+  return 'Chưa khớp · '+fields.filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+' '+lossNumber(v)).join(' · ')
+ }
  function lossSteps(loss,parts){
   const savings=[
    ['QC Rework',parts?.rework],
@@ -382,7 +391,7 @@ const board=(()=>{
     demo?{opening:800,issued:400,saving:300,current:900}:loss,
     demo?{rework:120,vendor:100,unplan:80}:pending.savingParts)
    const note='Lũy kế tháng đến '+short(b)+(demo?' · triệu VND':' · USD')+
-    (!detailed&&loss.saving?' · Chưa có chi tiết Saving khớp với tổng.':'')
+    (!detailed&&loss.saving?' · '+savingNote(pending):'')
    return {water:true,labels:lossLabels,note,sets:[series('Loss',values,values.map(([from,to],j)=>!j||j===values.length-1?'#347ea4':to>from?red:teal))]}
   }
   observer=new IntersectionObserver(entries=>{
