@@ -63,3 +63,52 @@ export function productionProgress(kpi) {
  if(!Number.isFinite(output)||output<0||!Number.isFinite(target)||target<=0)return null
  return {percent:100*output/target,gap:target-output}
 }
+
+// Minutes from the production-day boundary (08:00), with exclusive end times.
+export function workingMinutes(periods) {
+  const minutes = Array(24).fill(0)
+  let previousEnd = 0
+  for (const [start,end] of periods) {
+    if (!Number.isInteger(start) || !Number.isInteger(end) ||
+        start < previousEnd || end <= start || end > 1440) throw Error('Invalid working period')
+    for (let h=0;h<24;h++) {
+      minutes[h] += Math.max(0,Math.min(end,60*(h+1))-Math.max(start,60*h))
+    }
+    previousEnd = end
+  }
+  return minutes
+}
+
+export function hourlyGoals(total,labels,shift,minutes) {
+  if (!(total>0) || !Number.isFinite(total) || minutes?.length!==24) return []
+  const elapsed=[0]
+  for(const n of minutes){
+    if(!Number.isInteger(n)||n<0||n>60)return []
+    elapsed.push(elapsed.at(-1)+n)
+  }
+  if(!elapsed[24])return []
+  // Round cumulative targets once so A + C equals the full day, even for odd totals.
+  const target=i=>Math.round(total*elapsed[i]/elapsed[24])
+  const baseline=shift==='C'?target(12):0
+  return labels.map(label=>target(rank(label)+1)-baseline)
+}
+
+export function shiftMinutes(day,night){
+  const periods=[]
+  for(const [offset,source] of [[0,day],[720,night]]){
+    if(source.trim()==='0')continue
+    const minute=time=>{
+      if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('Invalid time')
+      return (Number(time.slice(0,2))*60+Number(time.slice(3))+960)%1440
+    }
+    for(const interval of source.split(',')){
+      const pair=interval.split(/[-–]/).map(t=>minute(t.trim()))
+      if(pair.length!==2)throw Error('Invalid range')
+      if(pair[1]===0&&offset===720)pair[1]=1440
+      if(pair[0]<offset||pair[1]>offset+720)throw Error('Outside shift')
+      periods.push(pair)
+    }
+  }
+  if(!periods.length)throw Error('No work')
+  return workingMinutes(periods)
+}

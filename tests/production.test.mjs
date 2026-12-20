@@ -50,3 +50,22 @@ test('daily plan preserves zero, overproduction and missing targets',async()=>{
  for(const target of [null,0,-1,undefined,Infinity])assert.equal(productionProgress({output:10,target}),null)
  assert.equal(productionProgress(null),null)
 })
+
+import {workingMinutes,hourlyGoals} from '../src/production.mjs'
+test('Line Confirm accounts for breaks, missing readings, midnight and shift rounding',()=>{
+ const minutes=workingMinutes([[0,30],[120,720],[720,960],[990,1440]])
+ assert.deepEqual(hourlyGoals(1320,['08h','09h','10h','19h','23h','00h','07h'],'All',minutes),[30,30,90,630,870,900,1320])
+ assert.deepEqual(hourlyGoals(1320,['20h','00h','07h'],'C',minutes),[60,270,690])
+ assert.equal(hourlyGoals(38491,['19h'],'A',minutes)[0]+hourlyGoals(38491,['07h'],'C',minutes)[0],38491)
+ assert.deepEqual(hourlyGoals(10,['08h'],'A',Array(24).fill(0)),[])
+})
+import {shiftMinutes} from '../src/production.mjs'
+test('shift periods exclude meals, support days off and validate boundaries',()=>{
+ const m=shiftMinutes('08:00-12:00, 12:45-20:00','20:00-00:00, 01:00-08:00')
+ assert.equal(m[4],15)
+ assert.equal(m[16],0)
+ assert.equal(m[23],60)
+ assert.equal(shiftMinutes('08:00-17:00','0')[12],0)
+ assert.throws(()=>shiftMinutes('08:00-20:30','0'))
+ assert.throws(()=>shiftMinutes('08:00-17:00, 16:00-18:00','0'))
+})

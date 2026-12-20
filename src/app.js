@@ -1,4 +1,4 @@
-import {productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
+import {shiftMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
 window.mountOperationsLive=mountOperationsLive
@@ -45,16 +45,23 @@ let syncGoal=()=>{}
 const qty=v=>v===0?'0':num(v)
 const rate=v=>v===0?'0%':pct(v)
 
-function plot(box,labels,series,unit='',goal=0){
+function plot(box,labels,series,unit='',goals=[]){
  if(!labels.length)return add(box,'small','Chưa có dữ liệu')
  const compact=!!box.closest('#month')
- let scroll=add(box,'div','','scroll'),w=compact?Math.max(620,labels.length*68):Math.max(900,labels.length*79),max=Math.max(goal,unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>compact?138-102*v/max:258-210*v/max
+ let scroll=add(box,'div','','scroll'),w=compact?Math.max(620,labels.length*68):Math.max(900,labels.length*79),max=Math.max(...goals,unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>compact?138-102*v/max:258-210*v/max
  let svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('viewBox','0 0 '+w+(compact?' 180':' 312'));svg.style.minWidth=w+'px';svg.classList.add('plot');scroll.append(svg)
  function draw(tag,props,txt=''){let n=document.createElementNS(svg.namespaceURI,tag);for(let k in props)n.setAttribute(k,props[k]);n.textContent=txt;svg.append(n);return n}
  const label=(i,h,t,color='#546c88')=>draw('text',{x:x(i),y:h,'text-anchor':'middle','font-size':13,'font-weight':600,fill:color,stroke:'white','stroke-width':3,'paint-order':'stroke'},t)
  for(let i=0;i<=4;i++)draw('path',{d:'M25 '+y(max*i/4)+' H'+(w-20),stroke:'#dde7f2','stroke-dasharray':'5 4'})
- if(goal)draw('path',{d:'M25 '+y(goal)+' H'+(w-20),stroke:'#dc7414','stroke-width':2.5,'stroke-dasharray':'9 5'})
+ if(goals.length){
+  const color='#dc7414'
+  draw('polyline',{points:goals.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:color,'stroke-width':2.5,'stroke-dasharray':'9 5'})
+  goals.forEach((v,i)=>{
+   label(i,18,qty(v),color)
+   draw('circle',{cx:x(i),cy:y(v),r:4,fill:color})
+  })
+ }
  if(unit)draw('path',{d:'M25 '+y(stTarget)+' H'+(w-20),stroke:'#e48228','stroke-width':2,'stroke-dasharray':'6 4'})
  labels.forEach((l,i)=>label(i,compact?168:302,l))
  series.forEach((s,j)=>{
@@ -92,7 +99,7 @@ for(const [id,label] of [['hour','Theo giờ'],['models','Theo model'],['lines',
 }
 function render(data,old,read,valid){
  const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=previous(d)
- status.textContent='NextERP · '+vn(d)+(k?.last_update?' · '+String(k.last_update).split('.')[0]:k?'':' · Chưa có dữ liệu')
+ status.textContent=k?'':'Chưa có dữ liệu'
  const cards=add(out,'div','','cards')
  function card(title,value,note){
  let c=add(cards,'article','');add(c,'b',title);add(c,'strong',value);add(c,'small',note);return c
@@ -141,11 +148,15 @@ function render(data,old,read,valid){
  refreshST()
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
- let dailyGoal=0
+ let dailyGoal=0,minutes=null
  async function showProgress(){
  const loading=add(progress,'small','Đang tải Line Confirm từ NextERP…')
  let target=null
- try{target=(await read(d,true,{report:'line-confirm'})).lineConfirm}catch{}
+ try{
+  const plan=await read(d,true,{report:'line-confirm'})
+  target=plan.lineConfirm
+  if(plan.workPeriods)minutes=shiftMinutes(plan.workPeriods.A,plan.workPeriods.C)
+ }catch{}
  if(!valid())return
  loading.remove()
  dailyGoal=target>0?target:0
@@ -304,20 +315,22 @@ function render(data,old,read,valid){
   const selected=r=>hourlyShift==='All'||(rank(r.label)<12?'A':'C')===hourlyShift
   const a=cum(hours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
   const ls=[...a.keys()],common=ls.filter(l=>b.has(l)).at(-1)
-  if(dailyGoal)add(legend,'strong','┄ Line Confirm cả ngày · '+qty(dailyGoal)+' EA').style.color='#ac5500'
-  plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',dailyGoal)
+  const goals=dailyGoal?hourlyGoals(dailyGoal,ls,hourlyShift,minutes):[]
+  if(dailyGoal&&!minutes)add(legend,'span','Chưa có lịch làm việc để phân bổ Line Confirm.')
+  if(goals.length)add(legend,'strong','┄ Line Confirm · phân bổ theo phút làm việc').style.color='#ac5500'
+  plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
   if(common){
    const delta=a.get(common)-b.get(common)
    add(chart,'b','Đến '+common+' · '+qty(a.get(common))+' / '+qty(b.get(common))+' EA · '+(delta>0?'+':'')+qty(delta)+' EA so với hôm trước')
   }
-  if(dailyGoal&&ls.length){
-   const end=ls.at(-1),gap=dailyGoal-A.get(end)
-   add(chart,'div','Cả ngày đến '+end+' · '+qty(A.get(end))+' EA · '+(gap===0?'Đạt Line Confirm':(gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(gap))+' EA so với Line Confirm')).style.color=gap>0?'#ac5500':'#008561'
+  if(goals.length){
+   const end=ls.at(-1),gap=goals.at(-1)-a.get(end)
+   add(chart,'div','Line Confirm đến '+end+' · '+qty(goals.at(-1))+' EA · '+(gap===0?'Đạt Line Confirm':(gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(gap))+' EA')).style.color=gap>0?'#ac5500':'#008561'
   }
  }
  paintHours()
  if(data.forecastAvailable){
- const fc=panel(out,'NextERP · Sản lượng tuần (EA)','forecast')
+ const fc=panel(out,'Sản lượng tuần (EA)','forecast')
  const info=add(fc,'div','Đang tải…','key')
  const monday=Date.parse(d)-((new Date(d).getUTCDay()+6)%7)*86400000
  const weekDates=Array.from({length:7},(_,i)=>iso(monday+i*86400000))
@@ -641,7 +654,7 @@ async function main(){
  render(data,old,read,valid)
  }
  el("filters").hidden=false
- status.textContent='NextERP · '+vn(d)
+ status.textContent=data.kpi?"":"Chưa có dữ liệu"
  const verified=await client.auth.getUser().then(r=>r.data.user).catch(()=>null)
  if(!valid())return
  const emailBytes=new TextEncoder().encode(verified?.email?.trim().toLowerCase()||'')

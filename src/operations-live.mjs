@@ -6,7 +6,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=String(value);parent.append(el);return el}
  root.className='operationsLive'
  const form=add(root,'form');form.className='row opsLiveToolbar'
- const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày');add(heading,'small','Nguồn NextERP · Chỉ đọc')
+ const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày')
  const label=add(form,'label','Ngày báo cáo')
  const date=add(label,'input');date.type='date';date.required=true;date.value=initialDate;date.min='2020-01-01'
  const currentDay=()=>options.currentDay?.()||options.today
@@ -139,7 +139,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
         data.items.reduce((n,r)=>n+r[key],0)!==data[key])throw Error('Invalid OQC totals')
     }
     if(data.rate!==(data.output?100*data.ng/data.output:null))throw Error('Invalid OQC rate')
-    status.textContent='NextERP · OQC · '+day+' · Tất cả ca'
+    status.textContent='Tất cả ca'
     if(!data.items.length)empty(output,'Chưa có số liệu ngày chọn','Chọn ngày khác hoặc cập nhật sau.')
     else{
      cards([['Output',data.output,'EA'],['Lượt lỗi OQC',data.ng],['Tỷ lệ lỗi OQC',data.rate,'%'],['Scrap',data.scrapCount,'EA']])
@@ -168,7 +168,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
      }catch{/* A missing comparison must not replace the selected snapshot. */}
      if(id!==revision||!root.isConnected)return
     }
-    status.textContent='NextERP · OQC · '+day
+    status.textContent=''
     cards([['OQC lũy kế',data.mtdRate,'%'],['Kế hoạch OQC',data.goal,'%'],['Ngày chọn',q.rate,'%'],['Ngày trước',data.previousRate,'%']])
     add(output,'p','Cùng kỳ tháng trước '+format(data.priorMtdRate,'%')+' · SL kiểm '+format(q.inspected)+' · SL lỗi '+format(q.defective))
     if(!q.rows.length){
@@ -202,7 +202,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     const old=yesterday?.date===previousDay?yesterday.pending:null
     const prior=priorMonth?.date===previousMonth?priorMonth.pending:null
     const compare=(value,previous,label)=>Number.isFinite(value)&&Number.isFinite(previous)?(value-previous>=0?'▲ ':'▼ ')+format(Math.abs(value-previous),'USD')+' · '+label:null
-    status.textContent='NextERP · '+data.start+' → '+day+' · '+unit
+    status.textContent=data.start+' → '+day+' · '+unit
     if(data.ea)cards([['Pending Loss hiện tại',data.ea.current,'EA'],['Forecast cuối tháng',data.ea.forecast,'EA'],['Loss phát sinh',data.ea.issued,'EA'],['Giảm Loss',data.ea.reduced,'EA'],['Pending Loss đầu kỳ',data.ea.opening,'EA']])
     const positiveValue=data.codes.filter(r=>r.qty>0).reduce((sum,r)=>sum+r.remaining,0)
     const priorPositive=prior?.codes?.reduce((sum,r)=>sum+(r.qty>0?r.remaining:0),0)
@@ -251,7 +251,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(total('working')!==data.working||total('off')!==data.off||data.active!==data.working+data.off)throw Error('Inconsistent snapshot')
     const attendance=data.active?100*data.working/data.active:null
     if(attendance===null?data.attendance!=null:data.attendance==null||Math.abs(attendance-data.attendance)>0.005)throw Error('Inconsistent attendance')
-    status.textContent='NextERP · Snapshot '+day+(data.scopeLabel?' · '+data.scopeLabel:'')
+    status.textContent=data.scopeLabel||''
     cards([['Working hiện tại',data.working,'người'],['Active hiện tại',data.active,'người'],['Tỷ lệ đi làm tổng',data.attendance,'%'],['Nghỉ',data.off,'người'],['Định biên',data.target,''],['Thiếu định biên',data.target==null?null:Math.max(0,data.target-data.working),'người']])
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     if(data.target==null&&!data.warning)add(output,'p','Chưa có định biên hợp lệ; không tính thiếu hụt.')
