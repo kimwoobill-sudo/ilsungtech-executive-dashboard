@@ -25,7 +25,7 @@ test('live pending requests selected report and displays zero in USD separately 
  const f=fixture(),calls=[]
  mountOperationsLive(f.root,'pending',async(...args)=>{calls.push(args);return pending()},date)
  await settle()
- assert.deepEqual(calls,[[date,true,{report:'pending'}]])
+ assert.deepEqual(calls,[date,'2026-01-14','2025-12-15'].map(d=>[d,true,{report:'pending'}]))
  assert.match(f.root.textContent,/0 USD/)
  assert.doesNotMatch(f.root.textContent,/chưa xác nhận đơn vị/)
  assert.doesNotMatch(f.root.textContent,/Nhập trên trình duyệt/)
@@ -66,7 +66,7 @@ test('pending rejects a different currency rather than showing amounts as USD',a
 
 test('date change automatically fetches and discards the earlier request',async()=>{
  const f=fixture(),calls=[]
- mountOperationsLive(f.root,'pending',day=>new Promise(resolve=>calls.push({day,resolve})),date)
+ mountOperationsLive(f.root,'pending',day=>calls.length>=2?Promise.resolve(pending(day)):new Promise(resolve=>calls.push({day,resolve})),date)
  const input=f.find('input');input.value='2026-01-16';input.onchange()
  assert.deepEqual(calls.map(x=>x.day),[date,input.value])
  calls[1].resolve(pending(input.value));await settle()
@@ -188,25 +188,27 @@ test('poll follows production day, pauses with filters, and never polls a histor
  const poll=mountOperationsLive(f.root,'pending',async day=>{calls.push(day);return pending(day)},date,{today,currentDay:()=>today})
  await settle()
  await poll(Date.now()+1000)
- assert.deepEqual(calls,[date])
+ const requests=[date,'2026-01-14','2025-12-15']
+ assert.deepEqual(calls,requests)
  const output=f.all().find(el=>el.className==='opsLiveOutput')
  output.querySelector=()=>({value:'filter'})
  await poll(Date.now()+301000)
- assert.equal(calls.length,1)
+ assert.equal(calls.length,3)
  output.querySelector=()=>null
  await poll(Date.now()+301000)
- assert.equal(calls.length,2)
+ assert.equal(calls.length,6)
  today='2026-01-16'
  await poll()
- assert.equal(calls.at(-1),today)
+ await settle()
+ assert.equal(calls.at(-3),today)
  const field=f.find('input')
  field.value=date;field.onchange()
  await settle()
  await poll(Date.now()+301000)
- assert.deepEqual(calls,[date,date,today,date])
+ assert.deepEqual(calls,[...requests,...requests,today,date,'2025-12-16',...requests])
  f.root.isConnected=false
  await poll(Date.now()+601000)
- assert.equal(calls.length,4)
+ assert.equal(calls.length,12)
 })
 
 
@@ -228,14 +230,9 @@ test('Pending Loss shows top positive quantities without an API unit field',asyn
  result.pending.codes.push({code:'NEGATIVE',name:'Part',kind:'rear',models:'M',remaining:1,qty:-1,unit:null})
  mountOperationsLive(f.root,'pending',async()=>result,date)
  await settle()
- const heading=f.all().find(n=>n.tag==='h2'&&n.textContent==='Top 15 mã tồn dương')
+ const heading=f.all().find(n=>n.tag==='h2'&&n.textContent==='Top 10 mã tồn dương')
  assert.ok(heading)
- const panel=f.all().find(n=>n.children.includes(heading)),body=panel.children.flatMap(n=>[n,...n.children]).find(n=>n.tag==='table')
- const tableBody=body.children.find(n=>n.tag==='tbody')
- assert.equal(tableBody.children.length,15)
- assert.match(tableBody.children[0].textContent,/P19/)
- assert.doesNotMatch(panel.textContent,/NEGATIVE|P1 /)
- assert.match(f.root.textContent,/Top 7 mã Pending Loss > 2.000/)
- assert.match(f.root.textContent,/P19/)
- assert.doesNotMatch(f.root.textContent,/Đối chiếu theo mã/)
+ const panel=f.all().find(n=>n.children.includes(heading))
+ assert.deepEqual(panel.textContent.match(/P\d+/g),Array.from({length:10},(_,i)=>'P'+(19-i)))
+ assert.doesNotMatch(panel.textContent,/NEGATIVE/)
 })

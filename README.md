@@ -18,6 +18,7 @@ Giữ tên hàm toàn cục của executive.js để các nút trong mẫu giao 
 ```sh
 esbuild src/operations.js --minify-whitespace --outfile=docs/operations.js
 esbuild src/executive.js --minify-whitespace --outfile=docs/executive.js
+esbuild src/tower.js --minify-whitespace --outfile=docs/tower.js
 esbuild src/app.js --bundle --minify --outfile=docs/app.js
 node --test tests/*.mjs
 ```
@@ -109,3 +110,8 @@ NODE_PATH=/workspace/dashboard-tools/node_modules node scripts/check-operations-
 ### Tự cập nhật báo cáo NextERP
 
 Ngày sản xuất hiện tại tự tải lại sau 5 phút, kiểm tra mỗi 30 giây và khi quay lại tab. Mốc đổi ngày là 08:00 Việt Nam. Khi xem ngày lịch sử, lọc, sắp xếp, phân trang sau trang đầu, phóng to hoặc trình chiếu, hệ thống tạm dừng tự tải. Nút Cập nhật tải ngay và đặt lại bộ lọc. Thời gian hiện trên thanh báo cáo là lúc trình duyệt nhận dữ liệu, có thể khác thời điểm ERP ghi nhận nghiệp vụ.
+## Tổng quan trên điện thoại và PWA
+
+Mở trang qua HTTPS hoặc localhost. Trong Tổng quan, chọn **Thêm → Cài ứng dụng**. Trên iPhone, mở trang bằng Safari, chọn Chia sẻ → Thêm vào Màn hình chính. Icon khởi động ở Tổng quan. Người dùng vẫn cần kết nối mạng và tài khoản được cấp quyền. Service worker chỉ trả trang thông báo khi mất mạng, không lưu dữ liệu ERP. Dữ liệu nhập trong trình duyệt có thể tách biệt giữa trình duyệt và ứng dụng đã cài.
+
+Biểu đồ dùng bản UMD Chart.js 4.6.3 trong `docs/chart.js` và giấy phép đi kèm. Màn Tổng quan chỉ tải thư viện và truy vấn theo ca khi vùng biểu đồ tương ứng gần xuất hiện. Chi tiết số liệu mở bằng nút góc trên bên phải. Với kỳ dài, biểu đồ 03–05 hiển thị 7 ngày cuối hoặc theo tháng khi chọn quý và năm. Số nhân lực là ảnh chụp tại ngày chốt. Loss là lũy kế từ đầu tháng tới ngày chốt, tính theo USD từ NextERP. Dữ liệu tiền không được suy từ số lượng EA.

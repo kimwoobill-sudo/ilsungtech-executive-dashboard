@@ -1,0 +1,340 @@
+// The overview owns its requests. Leaving it invalidates pending work and charts.
+const board=(()=>{
+ const titles=['Doanh thu, chi phí và lợi nhuận','Biên lợi nhuận và dự báo','Sản lượng kế hoạch và thực tế','Hiệu suất ST theo ca','Cơ cấu và biến động nhân lực','Tỷ lệ lỗi OQC','Biến động Material Loss','Cơ cấu chi phí trên doanh thu']
+ const blue='#4389e9',green='#41b57b',orange='#ee883d',red='#d95551',teal='#19846e'
+ const palette=[blue,green,orange,'#9caabb',teal]
+ const finite=Number.isFinite
+ const ratio=(x,y)=>finite(x)&&y>0?100*x/y:null
+ const number=x=>finite(x)?x.toLocaleString('vi-VN',{maximumFractionDigits:2}):'—'
+ let observer,library,install,anchor='',periodIndex=2,charts=[]
+ window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();install=e
+  if($('installApp'))$('installApp').hidden=false
+ })
+ function loadLibrary(){
+  if(!library)library=new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src='./chart.js';script.onload=resolve
+   script.onerror=()=>{library=null;reject(Error())}
+   document.head.append(script)
+  })
+  return library
+ }
+ function stop(){
+  observer?.disconnect()
+  charts.forEach(c=>c.destroy());charts=[]
+ }
+ function bounds(d,i){
+  const monday=day(d,1-(new Date(d).getUTCDay()||7))
+  const quarter=d.slice(0,5)+String(Math.floor((Number(d.slice(5,7))-1)/3)*3+1).padStart(2,'0')+'-01'
+  const a=[d,monday,first(d),d.slice(0,4)+'-01-01',start,quarter][i]
+  const until=[d,day(monday,6),last(d),d.slice(0,4)+'-12-31',end,last(day(quarter,65))][i]
+  return [a,until>today?today:until]
+ }
+ function groups(ds,key){
+  const map=new Map()
+  for(const d of ds){
+   const k=key(d)
+   if(!map.has(k))map.set(k,[])
+   map.get(k).push(d)
+  }
+  return [...map.values()]
+ }
+ function mount(toggle){
+  data=readLocal('cost',data)
+  const mobileNames=['Tổng quan','Tác vụ','Tài chính','Sản xuất','Chất lượng','Loss','Nhân lực','Quản trị']
+  document.querySelectorAll('#nav button').forEach((btn,i)=>{
+   const full=btn.lastChild.textContent
+   btn.lastChild.remove()
+   btn.insertAdjacentHTML('beforeend','<span class="wideName">'+full+'</span><span class="shortName">'+mobileNames[i]+'</span>')
+  })
+  const demo=sample,when=anchor||today
+  if(periodIndex===4)mode=5
+  const [a,b]=bounds(when,periodIndex),days=dates(a,b)
+  const root=document.createElement('section')
+  root.id='tower'
+  $('app').replaceChildren(root)
+  const id=revision,valid=()=>authorized&&root.isConnected&&revision===id
+  const periods=['Ngày','Tuần','Tháng','Năm','Tùy chọn','Quý']
+  const controls=each([0,1,2,5,3,4],i=>'<button data-period="'+i+'" aria-pressed="'+(i===periodIndex)+'">'+periods[i]+'</button>')
+  root.innerHTML=`<div class="tbar"><div class="tperiod">${controls}</div>
+  <input type="date" aria-label="Ngày trong kỳ" min="2020-01-01" max="${today}" value="${when}" ${periodIndex===4?'hidden':''}>
+  <details><summary>Thêm</summary><div>${toggle}
+  <button id="installApp">Cài ứng dụng</button>
+  <button onclick="board.more(1)">Forecast tháng</button><button onclick="board.more(2)">Kế hoạch</button>
+  <button onclick="board.more(0)">Phân tích chi tiết</button></div></details></div>
+  ${periodIndex===4?rangeForm():''}
+  <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':'GMES & dữ liệu đã nhập'} · VND</div>
+  <div class="tkpis">${each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],t=>'<div>'+t+'<strong>…</strong></div>')}</div>
+  <div class="tgrid"><section id="twarn"><h2>Cảnh báo quản trị</h2><div aria-live="polite"></div></section>
+  ${each(titles,(t,i)=>`<article data-index="${i}"><h2><span>0${i+1}</span>${t}</h2><button aria-label="Chi tiết ${t}" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><div class="plot">Đang tải…</div><div class="tnote"></div></article>`)}</div>`
+  root.querySelectorAll('.tperiod button').forEach(el=>el.onclick=()=>{
+   periodIndex=Number(el.dataset.period);mode=periodIndex===4?5:0;draw()
+  })
+  root.querySelector('input').onchange=e=>{
+   if(e.target.value&&e.target.validity.valid){anchor=e.target.value;draw()}
+  }
+  $('installApp').hidden=matchMedia('(display-mode: standalone)').matches
+  $('installApp').onclick=async()=>{
+   if(!install)return alert('iPhone/iPad: mở bằng Safari → Chia sẻ → Thêm vào Màn hình chính. Android hoặc máy tính: mở menu Chrome/Edge → Cài đặt ứng dụng hoặc Tạo lối tắt.')
+   await install.prompt();install=null
+  }
+  const warnings=new Map()
+  function warn(k,msg,color=orange){
+   if(!valid())return
+   if(msg)warnings.set(k,[msg,color])
+   else warnings.delete(k)
+   root.querySelector('#twarn div').innerHTML=each([...warnings.values()],([s,c])=>'<p style="--flag:'+c+'">'+esc(s)+'</p>')||'Chưa ghi nhận cảnh báo từ dữ liệu đã tải.'
+  }
+  warn('loading','Đang kiểm tra dữ liệu…',blue)
+  const goals=demo?[60,.3]:monthlyGoals(b.slice(0,7))
+  const months=groups(days,d=>d.slice(0,7))
+  const multiMonth=[3,5].includes(periodIndex)
+  const byWeek=!multiMonth&&months.length<=2&&(days.length>9||periodIndex===2)
+  const buckets=multiMonth||months.length>2?months:byWeek?groups(days,wk):days.map(d=>[d])
+  const label=ds=>multiMonth||months.length>2||ds.length>8?'T'+Number(ds[0].slice(5,7)):byWeek?wk(ds[0]).slice(5):short(ds[0]).slice(0,5)
+  const labels=buckets.map(label)
+  const reports=[]
+  async function finance(){
+   if(!demo)for(const ds of months){
+    if(!valid())return
+    const r=await reportRange(ds[0],ds.at(-1),id).catch(()=>null)
+    if(!r){warn('api','Không đọc được doanh thu GMES.',red);break}
+    reports.push(r)
+   }
+   if(!valid())return
+   const daily=new Map(reports.flatMap(r=>r.daily.map(x=>[x.date,x.amount])))
+   const complete=reports.length===months.length
+   const missing=reports.some(r=>r.missing)
+   const amounts=ds=>{
+    const from=ds[0],to=ds.at(-1)
+    const costs=demo?calc(from,to):costsFor(from,to)
+    const base=ds===days?sum(reports.map(r=>r.amount)):months.includes(ds)?reports[months.indexOf(ds)]?.amount:sum(ds.map(d=>daily.get(d)||0))
+    const v=demo?sum(ds.map(liveRev)):complete?revenueFor(from,to,base).total:null
+    const c=demo?sum(costs.cost):costs.total
+    const p=v!=null&&c!=null&&!missing?v-c:null
+    return {v,c,p,m:ratio(p,v),costs}
+   }
+   const total=amounts(days),{v,c,p,m,costs}=total
+   root.querySelectorAll('.tkpis strong').forEach((el,i)=>{
+    const x=[v,c,p,m][i]
+    el.textContent=x==null?'—':i===3?number(x)+'%':money(x)
+    if(x<0||i===3&&x!=null&&x<20)el.style.color=red
+   })
+   if(missing)warn('price','Thiếu giá sản phẩm. Chưa tính lợi nhuận.',red)
+   if(v>0&&!costs.missing&&c!=null&&(costs.cost[0]+costs.cost[2])/v>=.55)warn('pay','Lương và bảo hiểm chiếm từ 55% doanh thu.')
+   if(costs.missing||c==null){
+    warn('cost',c==null?'Chưa nhập chi phí.':'Chi phí và lợi nhuận tạm tính, còn thiếu dữ liệu.')
+    root.querySelector('.tdate').append(' · Chi phí chưa đầy đủ')
+   }
+   if(m!=null&&m<20)warn('margin','Biên lợi nhuận '+number(m)+'% dưới mục tiêu 20%.',red)
+   warn('loading')
+   const detailOK=demo||buckets===months||reports.every(r=>Math.abs(sum(r.daily.map(x=>x.amount))-r.amount)<1)
+   return {total,rows:detailOK?buckets.map(amounts):[],missing}
+  }
+  const financial=finance()
+  const monthlyPoints=multiMonth
+  const points=monthlyPoints?months.map(ds=>ds.at(-1)):days.slice(-7)
+  const ticks=points.map(d=>monthlyPoints?'T'+Number(d.slice(5,7)):short(d).slice(0,5))
+  // Check the closing date immediately, even if the charts are below the fold.
+  const cache=new Map()
+  function kpi(d,shift){
+   const key=d+shift
+   if(!cache.has(key))cache.set(key,readKpi(d,shift))
+   return cache.get(key)
+  }
+  const scope=monthlyPoints?'Theo tháng':days.length>7?'7 ngày cuối kỳ':'Theo ngày'
+  const readKpi=async(d,shift)=>{
+   const response=await api(d,true,{period:monthlyPoints?'month':'day',shift}).catch(()=>null)
+   if(response?.shift!==shift)return null
+   if(shift!=='All'||monthlyPoints||!valid())return response.kpi
+   const plan=await api(d,true,{report:'line-confirm'}).catch(()=>null)
+   return {...response.kpi,target:plan?.lineConfirm??null}
+  }
+  async function readReport(report,d){
+   if(demo||!valid()||!operations.supports(availableReports,report))return null
+   const result=await api(d,true,{report}).catch(()=>null)
+   return result?.date===d&&result[report]?.date===d?result[report]:null
+  }
+  const quality=readReport('quality',b)
+  quality.then(q=>{
+   const rate=demo ? .8 : q?.rate,goal=demo ? .3 : q?.goal
+   if(finite(rate)&&finite(goal)&&rate>goal)warn('oqc','OQC '+short(b)+' vượt '+number(goal)+'%.',red)
+  })
+  if(!demo){
+   kpi(b,'All').then(k=>{
+    if(k?.target>0&&finite(k.output)&&k.output<k.target)warn('qty','Sản lượng '+ticks.at(-1)+' đạt '+number(k.output/k.target*100)+'% kế hoạch.')
+    if(finite(k?.eff_st)&&k.eff_st<goals[0])warn('st','ST '+ticks.at(-1)+' dưới '+number(goals[0])+'%.',red)
+   })
+  }else{
+   const j=points.length-1
+   if(34500+Math.round(Math.sin(j*2)*2100)<36000)warn('qty','Sản lượng chưa đạt kế hoạch.')
+   if(49+j*1.4<60)warn('st','Có ca chưa đạt mục tiêu ST 60%.',red)
+  }
+  const series=(name,values,color)=>({name,values,color})
+  const target=(n,x)=>series('Mục tiêu',Array(n).fill(x),orange)
+  async function spec(i){
+   if(i===0||i===1||i===7){
+    const result=await financial
+    if(!result)return
+    const {rows,total:{costs,v,p,m}}=result
+    if(i===7){
+     if(!(v>0)||p==null||p<0||costs.missing||costs.cost.some(x=>x<0))return {note:'Cần doanh thu dương, đủ chi phí và lợi nhuận không âm.'}
+     const [pay,fixed,insurance,meal]=costs.cost
+     const loss=demo?Math.min(fixed,v*.04):0
+     const values=[pay+insurance,meal,...(demo?[loss]:[]),fixed-loss,p].map(x=>100*x/v)
+     return {type:'doughnut',labels:['Lương & BH','Ăn',...(demo?['Material Loss']:[]),'Khác','Lợi nhuận'],values,center:number(m)+'%',note:demo?'% doanh thu':'% doanh thu · Chưa có giá trị Loss bằng VND'}
+    }
+    if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
+    if(i===0)return {labels,note:'Triệu VND',sets:['v','c','p'].map((key,j)=>series(['Doanh thu','Chi phí','Lợi nhuận'][j],rows.map(r=>r[key]==null?null:r[key]/1e6)))}
+    const horizon=periodIndex===2?last(b):b
+    const future=horizon>b?groups(dates(a,horizon),wk):buckets
+    const forecastLabels=future===buckets?labels:future.map(ds=>wk(ds[0]).slice(5))
+    let forecast=future.map((r,j)=>demo?16+6*(j+1)/future.length:null)
+    if(!demo&&!monthlyPoints&&months.length===1&&Object.keys(data).some(k=>/^20\d\d-\d\d-\d\d$/.test(k))){
+     const fc=await fetchForecast(a,future.at(-1).at(-1),valid).catch(()=>null)
+     if(!valid())return
+     if(fc?.price!=null){
+      const plan=projectDays(a,future.at(-1).at(-1),fc.weeks,fc.outputs)
+      const bases=new Map(plan.map(r=>[r.d,r.base]))
+      forecast=future.map(ds=>{
+       const part=plan.filter(r=>ds.includes(r.d))
+       if(part.some(r=>r.qty==null))return null
+       const revenue=revenueFor(ds[0],ds.at(-1),Math.round(sum(part.map(r=>r.qty))*fc.price)).total
+       const cost=costsFor(ds[0],ds.at(-1),bases)
+       return cost.missing||cost.total==null?null:ratio(revenue-cost.total,revenue)
+      })
+     }
+    }
+    return {type:'line',labels:forecastLabels,note:forecast.some(finite)?'% · Dự báo theo kế hoạch sản lượng':'% · Chưa có dự báo cho kỳ này',sets:[series('Thực tế',rows.map(r=>r.m)),series('Dự báo',forecast),target(future.length,20)]}
+   }
+   if(i===2||i===3){
+    const values=[]
+    for(const [j,d] of points.entries()){
+     if(!valid())return
+     if(demo){
+      const scale=monthlyPoints?22:1
+      values.push(i===2?[36000*scale,(34500+Math.round(Math.sin(j*2)*2100))*scale]:[52+j*1.6,49+j*1.4])
+     }else if(i===2){
+      const k=await kpi(d,'All')
+      values.push([k?.target,k?.output])
+     }else{
+      const shifts=await Promise.all(['Day','Night'].map(s=>kpi(d,s)))
+      values.push(shifts.map(k=>k?.eff_st))
+     }
+    }
+    const [x,y]=values.at(-1)
+    if(i===2&&x>0&&finite(y)&&y<x)warn('qty','Sản lượng '+ticks.at(-1)+' đạt '+number(y/x*100)+'% kế hoạch.')
+    if(i===3&&[x,y].some(n=>finite(n)&&n<goals[0]))warn('st','ST có ca dưới '+number(goals[0])+'% vào '+ticks.at(-1)+'.',red)
+    const sets=(i===2?['Kế hoạch','Thực tế']:demo?['Ca A','Ca C']:['Ca ngày','Ca đêm']).map((name,k)=>series(name,values.map(v=>v[k]??null)))
+    if(i===3)sets.push(target(points.length,goals[0]))
+    return {type:i===2?'bar':'line',labels:ticks,sets,note:scope+(i===2?' · EA':' · %')}
+   }
+   if(i===4){
+    const rows=[]
+    for(const [j,d] of points.entries()){
+     if(!valid())return
+     const r=await readReport('manpower',d)
+     rows.push(demo?[400+j*12,500-j*18,100-j*3]:r?[r.working,r.off]:[])
+    }
+    return {labels:ticks,stacked:true,note:'Người · '+(monthlyPoints?'Ngày cuối mỗi kỳ':scope),sets:(demo?['Chính thức','Thời vụ','Sinh viên']:['Có mặt','Vắng']).map((name,k)=>series(name,rows.map(r=>r[k]??null),['#327fa5','#82b8a4','#dda440'][k]))}
+   }
+   if(i===5){
+    const values=[]
+    const q=await quality
+    const history=new Map((q?.daily||[]).map(r=>[r.date,r.rate]))
+    history.set(b,q?.rate)
+    for(const [j,d] of points.entries()){
+     if(!valid())return
+     if(demo)values.push(.8-j*.04+.2*Math.sin(j*1.4))
+     else if(monthlyPoints)values.push((d===b?q:await readReport('quality',d))?.mtdRate??null)
+     else values.push(history.get(d)??null)
+    }
+    return {type:'line',labels:ticks,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+   }
+   const pending=await readReport('pending',b)
+   const loss=pending?.totals
+   if(!demo&&(!loss||pending.currency!=='USD'))return {note:'Chưa có số liệu Pending Loss ngày '+short(b)}
+   if(pending?.warning)warn('loss',pending.warning)
+   const changes=demo?[800,400,-120,-100,-80]:[loss.opening,loss.issued,-loss.saving,-loss.offset,loss.adjust]
+   let level=0
+   const values=changes.map(x=>[level,level+=x])
+   values.push([0,level])
+   return {water:true,labels:demo?['Đầu','Tăng','QC','Vendor','Unplan','Cuối']:['Đầu','Tăng','Saving','Offset','Đ.chỉnh','Cuối'],note:'Lũy kế tháng đến '+short(b)+(demo?' · triệu VND':' · USD'),sets:[series('Loss',values,values.map((_,j)=>!j||j===values.length-1?'#347ea4':changes[j]>0?red:teal))]}
+  }
+  observer=new IntersectionObserver(entries=>{
+   for(const entry of entries)if(entry.isIntersecting){
+    const el=entry.target
+    observer.unobserve(el)
+    Promise.all([spec(+el.dataset.index),loadLibrary()]).then(([model])=>{
+     if(valid()&&model)render(el,model)
+    }).catch(()=>{if(valid())el.querySelector('.plot').textContent='Không tải được biểu đồ.'})
+   }
+  },{rootMargin:'90px'})
+  root.querySelectorAll('article').forEach(el=>observer.observe(el))
+ }
+ function render(el,model){
+  const {type='bar',sets=[],values,center,labels,water,stacked,note}=model
+  const pie=type==='doughnut',plot=el.querySelector('.plot')
+  const btn=el.querySelector('button')
+  if(!pie&&!water&&!sets.some(s=>s.name!=='Mục tiêu'&&s.values.some(finite))){
+   plot.textContent=sets.length?'Chưa có dữ liệu trong kỳ':note
+   if(sets.length)el.querySelector('.tnote').textContent=note
+   btn.hidden=true;return
+  }
+  el.querySelector('.tnote').textContent=note
+  const datasets=pie?[{data:values,backgroundColor:values.length===5?['#337fa5','#83b9aa',red,'#a1aaba',teal]:['#337fa5','#83b9aa','#a1aaba',teal],borderWidth:0}]:sets.map(({name,values,color},i)=>({
+   label:name,data:values,backgroundColor:color||palette[i],borderColor:color||palette[i],
+   borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3
+  }))
+  function show(container){
+   container.innerHTML='<canvas role="img"></canvas>'
+   container.firstChild.setAttribute('aria-label',el.querySelector('h2').textContent)
+   const ticks={maxTicksLimit:6,callback:v=>Math.abs(v)>=1000?number(v/1000)+'k':number(v)}
+   return new Chart(container.firstChild,{
+    type,data:{labels,datasets},options:{
+     animation:false,maintainAspectRatio:false,cutout:pie?'70%':undefined,
+     layout:{padding:{top:water?24:6}},
+     scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar',ticks,grid:{color:'#edf1f4'},display:!water}},
+     plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?number(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
+    },plugins:[{id:'figures',afterDatasetsDraw(chart){
+     if(!pie&&!water)return
+     const ctx=chart.ctx
+     ctx.save();ctx.textAlign='center';ctx.fillStyle='#18364a'
+     const bars=chart.getDatasetMeta(0).data
+     if(pie){
+      const {x,y,innerRadius}=bars[0]
+      ctx.font='bold 18px Arial';ctx.fillText(center,x,y+6,innerRadius*1.9)
+     }else{
+      ctx.font='bold 11px Arial'
+      bars.forEach((bar,j)=>{
+       const [from,to]=sets[0].values[j]
+       ctx.fillText((j>0&&j<bars.length-1&&to>from?'+':'')+number(to-from),bar.x,Math.min(bar.base,bar.y)-6,chart.width/bars.length-2)
+      })
+     }
+     ctx.restore()
+    }}]
+   })
+  }
+  charts.push(show(plot))
+  btn.disabled=false
+  btn.onclick=()=>{
+   const dialog=$('pop')
+   const rows=labels.map((name,j)=>[name,...(pie?[number(values[j])+'%']:sets.map(s=>{
+    const x=s.values[j];return water?number(x[1]-x[0]):number(x)
+   }))])
+   dialog.innerHTML='<div class="row"><b>'+el.querySelector('h2').textContent+'</b><button onclick="this.closest(\'dialog\').close()">Đóng</button></div><p>'+note+'</p><div class="plot"></div>'+table(pie?'Khoản mục|Tỷ lệ':'Kỳ|'+sets.map(s=>s.name).join('|'),rows)
+   dialog.showModal()
+   const chart=show(dialog.querySelector('.plot'))
+   dialog.addEventListener('close',()=>chart.destroy(),{once:true})
+  }
+ }
+ return {stop,mount,details:false,more(i){
+  this.details=true;mode=i
+  if(i)sample=false
+  draw()
+ },back(){this.details=false;mode=periodIndex===4?5:0;draw()}}
+})()
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>console.warn('Không đăng ký được service worker.')))
+}

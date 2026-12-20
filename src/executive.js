@@ -24,6 +24,8 @@ if(activeNav){
  activeNav.setAttribute('aria-current','page')
  if(window.matchMedia('(max-width:850px)').matches)nav.scrollLeft+=activeNav.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-activeNav.offsetWidth)/2
 }
+board.stop()
+document.body.classList.toggle('tower',page===0)
 drawSection()
 decorate();document.querySelectorAll('.mhscroll').forEach(x=>x.scrollLeft=x.scrollWidth)
 }
@@ -739,8 +741,9 @@ function sidebar(s){
 sidebar(localStorage.ilsMini==='1')
 toggleBar.onclick=()=>sidebar(!document.body.classList.contains('mini'))
 function decorate(){
- document.querySelectorAll('#nav button').forEach((b,i)=>{b.title=b.textContent;b.setAttribute('aria-label',b.title)})
+ document.querySelectorAll('#nav button').forEach((b,i)=>{b.title=b.querySelector('.wideName')?.textContent||b.textContent;b.setAttribute('aria-label',b.title)})
  document.querySelectorAll('#app article').forEach((el,i)=>{
+ if(el.closest('#tower'))return
  let b=el.querySelector(':scope > .zoomBtn')||document.createElement('button'),big=focusPanel===i
  el.classList.toggle('enlarged',big)
  b.className='zoomBtn';b.type='button';b.title=big?'Thu nhỏ (Esc)':'Toàn màn hình';b.setAttribute('aria-label',b.title)
@@ -790,7 +793,7 @@ function go(i){
  if(!authorized)return
  if(focusPanel>=0)leavePanel()
  if([6,7].includes(page))resetOverview()
- sample=false;page=i
+ board.details=false;sample=false;page=i
  if(i===0&&[1,2].includes(mode))mode=0
  const dest=i===6?'admin':routes[i];if(location.hash!=='#'+dest)history.pushState({},'','#'+dest)
  draw();scrollTo(0,0)
@@ -803,12 +806,13 @@ function route(){
  page=i>=0?i:['hour','models','lines','mix','month','st'].includes(hash)?2:0
  if(page===7){page=6;adminTab=2}
  if(page===6&&!admin)page=0
- sample=false;draw()
+ board.details=false;sample=false;draw()
 }
 window.addEventListener('hashchange',route)
 window.lockDashboard=()=>{
  refreshOperations=null;operationsDay=null;availableReports=[]
  authorized=false;admin=false;adminTab=0
+ board.stop();document.body.classList.remove('tower')
  document.body.classList.add('locked')
  if(!$('screen').hidden)stopTV()
  if($('pop').open)$('pop').close()
@@ -849,7 +853,11 @@ function drawSection(){
  $('source').style.display=$('source').textContent?'':'none'
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
- $('app').innerHTML=head+(opsReport?'<div id=operationsLiveReport></div>':liveArea?'':[overview,report,production,null,null,null,adminPage,adminPage,actions][page]())
+ if(page===0&&!board.details&&mode!==1&&mode!==2){
+   board.mount(toggle)
+   return
+ }
+ $('app').innerHTML=(page===0?'<button onclick="board.back()">← Tổng quan</button>':'')+head+(opsReport?'<div id=operationsLiveReport></div>':liveArea?'':[overview,report,production,null,null,null,adminPage,adminPage,actions][page]())
  refreshOperations=null
  if(opsReport)refreshOperations=window.mountOperationsLive($('operationsLiveReport'),opsReport,api,operationsDay||today,{
   today,currentDay:nowDay,onDate:day=>{operationsDay=day===nowDay()?null:day},available:operations.supports(availableReports,opsReport),onReady:decorate
@@ -867,7 +875,10 @@ function selected(){
 }
 function periodTabs(){
  const row='<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'
- return row+(mode!==5?'':'<form class=row onsubmit="event.preventDefault();applyRange(this)"><label>Từ ngày<input type=date name=from min="2020-01-01" max="'+today+'" required value="'+start+'"></label><label>Đến ngày<input type=date name=until min="2020-01-01" max="'+today+'" required value="'+end+'"></label><button class=primary>Áp dụng</button></form>')
+ return row+(mode===5?rangeForm():'')
+}
+function rangeForm(){
+ return '<form class=row onsubmit="event.preventDefault();applyRange(this)"><label>Từ ngày<input type=date name=from min="2020-01-01" max="'+today+'" required value="'+start+'"></label><label>Đến ngày<input type=date name=until min="2020-01-01" max="'+today+'" required value="'+end+'"></label><button class=primary>Áp dụng</button></form>'
 }
 function applyRange(f){
  const a=f.elements.from.value,b=f.elements.until.value
