@@ -1,6 +1,6 @@
 // The overview owns its requests. Leaving it invalidates pending work and charts.
 const board=(()=>{
- const titles=['Doanh thu, chi phí và lợi nhuận','Biên lợi nhuận và dự báo','Sản lượng kế hoạch và thực tế','Hiệu suất ST theo ca','Cơ cấu và biến động nhân lực','Tỷ lệ lỗi OQC','Biến động Material Loss','Cơ cấu chi phí trên doanh thu']
+ const titles=['Doanh thu, chi phí và lợi nhuận','Biên lợi nhuận và dự báo','Sản lượng kế hoạch và thực tế','Xu hướng hiệu suất ST%','Cơ cấu nhân lực và biến động nhân lực','Tỷ lệ lỗi OQC','Biến động Material Loss','Cơ cấu chi phí trên doanh thu']
  const blue='#4389e9',green='#41b57b',orange='#ee883d',red='#d95551',teal='#19846e'
  const palette=[blue,green,orange,'#9caabb',teal]
  const finite=Number.isFinite
@@ -39,6 +39,42 @@ const board=(()=>{
    map.get(k).push(d)
   }
   return [...map.values()]
+ }
+ const staffLabels=['Chính thức','Thời vụ dài hạn','Thời vụ ngắn hạn','Hướng nghiệp (SV)','Chưa phân loại']
+ function staffGroup(type){
+  const key=String(type).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('đ','d').replace(/[^a-z0-9]/g,'')
+  if(/^(ct|chinhthuc|nvct|nhanvienchinhthuc|permanent|regular|fulltime)$/.test(key))return 0
+  if(/^(tvdh|tvdaihan|thoivudaihan|longterm(temp(orary)?)?|temporarylongterm)$/.test(key))return 1
+  if(/^(tvnh|tvnganhan|thoivunganhan|shortterm(temp(orary)?)?|temporaryshortterm)$/.test(key))return 2
+  if(/^(sv|hn|sinhvien|huongnghiep|huongnghiepsinhvien|sinhvienhuongnghiep|student|intern|vocational)$/.test(key))return 3
+  return 4
+ }
+ function staffing(report){
+  const rows=report?.structure??report?.rows
+  if(!rows?.length)return null
+  const counts=[0,0,0,0,0]
+  for(const row of rows){
+   const n=report.structure?row.active:row.working+row.off
+   if(!Number.isSafeInteger(n)||n<0)return null
+   counts[staffGroup(row.type)]+=n
+  }
+  return counts
+ }
+ function stValues(shifts,total){
+  const team=letter=>{
+   const matches=shifts.filter(s=>String(s?.team).trim().toUpperCase().replace(/^(CA|TEAM|SHIFT)[ _-]*/,'')===letter)
+   return matches.length===1?matches[0].eff_st:null
+  }
+  return [team('A'),team('C'),total?.eff_st]
+ }
+ function mean(values){
+  const valid=values.filter(Number.isFinite)
+  return valid.length?sum(valid)/valid.length:null
+ }
+ function oqcRate(rows){
+  const counts=rows.map(r=>[r?.ng??r?.defective,r?.output??r?.inspected])
+  if(!counts.every(pair=>pair.every(finite)))return null
+  return ratio(sum(counts.map(r=>r[0])),sum(counts.map(r=>r[1])))
  }
  function mount(toggle){
   data=readLocal('cost',data)
@@ -90,9 +126,9 @@ const board=(()=>{
   const goals=demo?[60,.3]:monthlyGoals(b.slice(0,7))
   const months=groups(days,d=>d.slice(0,7))
   const multiMonth=[3,5].includes(periodIndex)
-  const byWeek=!multiMonth&&months.length<=2&&(days.length>9||periodIndex===2)
-  const buckets=multiMonth||months.length>2?months:byWeek?groups(days,wk):days.map(d=>[d])
-  const label=ds=>multiMonth||months.length>2||ds.length>8?'T'+Number(ds[0].slice(5,7)):byWeek?wk(ds[0]).slice(5):short(ds[0]).slice(0,5)
+  const byWeek=!multiMonth&&(days.length>9||periodIndex===2)
+  const buckets=multiMonth?months:byWeek?groups(days,wk):days.map(d=>[d])
+  const label=ds=>multiMonth?'T'+Number(ds[0].slice(5,7)):byWeek?wk(ds[0]).slice(5):short(ds[0]).slice(0,5)
   const labels=buckets.map(label)
   const reports=[]
   async function finance(){
@@ -134,22 +170,34 @@ const board=(()=>{
   }
   const financial=finance()
   const monthlyPoints=multiMonth
-  const points=monthlyPoints?months.map(ds=>ds.at(-1)):days.slice(-7)
-  const ticks=points.map(d=>monthlyPoints?'T'+Number(d.slice(5,7)):short(d).slice(0,5))
+  const points=buckets.map(ds=>ds.at(-1))
+  const closingLabel=monthlyPoints?labels.at(-1):short(b).slice(0,5)
   // Check the closing date immediately, even if the charts are below the fold.
   const cache=new Map()
+  // Share daily totals between production and ST and cap concurrent ERP reads.
+  let running=0
+  const pendingReads=[]
+  function pump(){
+   while(running<4&&pendingReads.length){
+    const {d,shift,resolve}=pendingReads.shift()
+    if(!valid()){resolve(null);continue}
+    running++
+    readKpi(d,shift).then(resolve,()=>resolve(null)).finally(()=>{running--;pump()})
+   }
+  }
   function kpi(d,shift){
    const key=d+shift
-   if(!cache.has(key))cache.set(key,readKpi(d,shift))
+   if(!cache.has(key))cache.set(key,new Promise(resolve=>{pendingReads.push({d,shift,resolve});pump()}))
    return cache.get(key)
   }
-  const scope=monthlyPoints?'Theo tháng':days.length>7?'7 ngày cuối kỳ':'Theo ngày'
+  const scope=monthlyPoints?'Theo tháng':byWeek?'Theo tuần':'Theo ngày'
   const readKpi=async(d,shift)=>{
    const response=await api(d,true,{period:monthlyPoints?'month':'day',shift}).catch(()=>null)
    if(response?.shift!==shift)return null
-   if(shift!=='All'||monthlyPoints||!valid())return response.kpi
+   if(shift!=='All'||monthlyPoints||!valid())return {...response.kpi,team:response.team}
    const plan=await api(d,true,{report:'line-confirm'}).catch(()=>null)
-   return {...response.kpi,target:plan?.lineConfirm??null}
+   const idle=!response.kpi&&response.hours?.length===0&&response.rows?.length===0&&plan?.lineConfirm===0
+   return {...response.kpi,output:idle?0:response.kpi?.output,target:plan?.lineConfirm??null}
   }
   async function readReport(report,d){
    if(demo||!valid()||!operations.supports(availableReports,report))return null
@@ -163,8 +211,8 @@ const board=(()=>{
   })
   if(!demo){
    kpi(b,'All').then(k=>{
-    if(k?.target>0&&finite(k.output)&&k.output<k.target)warn('qty','Sản lượng '+ticks.at(-1)+' đạt '+number(k.output/k.target*100)+'% kế hoạch.')
-    if(finite(k?.eff_st)&&k.eff_st<goals[0])warn('st','ST '+ticks.at(-1)+' dưới '+number(goals[0])+'%.',red)
+    if(k?.target>0&&finite(k.output)&&k.output<k.target)warn('qty','Sản lượng '+closingLabel+' đạt '+number(k.output/k.target*100)+'% kế hoạch.')
+    if(finite(k?.eff_st)&&k.eff_st<goals[0])warn('st','ST '+closingLabel+' dưới '+number(goals[0])+'%.',red)
    })
   }else{
    const j=points.length-1
@@ -210,47 +258,78 @@ const board=(()=>{
    }
    if(i===2||i===3){
     const values=[]
-    for(const [j,d] of points.entries()){
+    for(const [j,ds] of buckets.entries()){
      if(!valid())return
+     const datesToRead=monthlyPoints?[ds.at(-1)]:ds
      if(demo){
-      const scale=monthlyPoints?22:1
-      values.push(i===2?[36000*scale,(34500+Math.round(Math.sin(j*2)*2100))*scale]:[52+j*1.6,49+j*1.4])
+      const scale=ds.length
+      values.push(i===2?[36000*scale,(34500+Math.round(Math.sin(j*2)*2100))*scale]:[52+j*1.6,49+j*1.4,50+j*1.55])
      }else if(i===2){
-      const k=await kpi(d,'All')
-      values.push([k?.target,k?.output])
+      const reports=await Promise.all(datesToRead.map(d=>kpi(d,'All')))
+      values.push(['target','output'].map(key=>reports.every(r=>finite(r?.[key]))?sum(reports.map(r=>r[key])):null))
      }else{
-      const shifts=await Promise.all(['Day','Night'].map(s=>kpi(d,s)))
-      values.push(shifts.map(k=>k?.eff_st))
+      const daysST=await Promise.all(datesToRead.map(async d=>{
+       const [dayShift,nightShift,total]=await Promise.all(['Day','Night','All'].map(s=>kpi(d,s)))
+       return stValues([dayShift,nightShift],total)
+      }))
+      values.push([0,1,2].map(k=>mean(daysST.map(v=>v[k]))))
      }
     }
     const [x,y]=values.at(-1)
-    if(i===2&&x>0&&finite(y)&&y<x)warn('qty','Sản lượng '+ticks.at(-1)+' đạt '+number(y/x*100)+'% kế hoạch.')
-    if(i===3&&[x,y].some(n=>finite(n)&&n<goals[0]))warn('st','ST có ca dưới '+number(goals[0])+'% vào '+ticks.at(-1)+'.',red)
-    const sets=(i===2?['Kế hoạch','Thực tế']:demo?['Ca A','Ca C']:['Ca ngày','Ca đêm']).map((name,k)=>series(name,values.map(v=>v[k]??null)))
+    if(i===2&&x>0&&finite(y)&&y<x)warn('qty','Sản lượng '+labels.at(-1)+' đạt '+number(y/x*100)+'% kế hoạch.')
+    if(i===3&&[x,y].some(n=>finite(n)&&n<goals[0]))warn('st','ST có ca dưới '+number(goals[0])+'% trong '+labels.at(-1)+'.',red)
+    const sets=(i===2?['Kế hoạch','Thực tế']:['Ca A','Ca C','Total']).map((name,k)=>series(name,values.map(v=>v[k]??null),[blue,green,'#7456c7'][k]))
     if(i===3)sets.push(target(points.length,goals[0]))
-    return {type:i===2?'bar':'line',labels:ticks,sets,note:scope+(i===2?' · EA':' · %')}
+    const missingTeam=i===3&&sets.slice(0,2).some(s=>!s.values.some(finite))
+    return {type:i===2?'bar':'line',labels,sets,note:scope+(i===2?' · EA':byWeek?' · ST% bình quân các ngày có dữ liệu':' · ST%')+(missingTeam?' · Thiếu mã ca hoặc ST từ ERP':'')}
    }
    if(i===4){
-    const rows=[]
-    for(const [j,d] of points.entries()){
-     if(!valid())return
-     const r=await readReport('manpower',d)
-     rows.push(demo?[400+j*12,500-j*18,100-j*3]:r?[r.working,r.off]:[])
+    const rows=[],sources=new Set(),asOf=[]
+    for(const [j,ds] of buckets.entries()){
+     let row=null,stamp=ds.at(-1)
+     if(demo)row=[400+j*20,180+j*5,320-j*22,100-j*3,0]
+     else for(const d of [...ds].reverse()){
+      if(!valid())return
+      const r=await readReport('manpower',d)
+      row=staffing(r)
+      if(row){
+       stamp=d
+       sources.add(r.structure?'Tất cả ca':r.scopeLabel||'Theo báo cáo ERP')
+       break
+      }
+      if(!r)break
+     }
+     rows.push(row);asOf.push(row?short(stamp):'—')
     }
-    return {labels:ticks,stacked:true,note:'Người · '+(monthlyPoints?'Ngày cuối mỗi kỳ':scope),sets:(demo?['Chính thức','Thời vụ','Sinh viên']:['Có mặt','Vắng']).map((name,k)=>series(name,rows.map(r=>r[k]??null),['#327fa5','#82b8a4','#dda440'][k]))}
+    const totals=rows.map(r=>r?sum(r):null)
+    const shares=rows.map((r,j)=>r&&!r[4]?ratio(r[2],totals[j]):null)
+    const unknown=rows.some(r=>r?.[4])
+    const names=staffLabels.slice(0,unknown?5:4)
+    const scopeText=demo?'Tất cả ca':[...sources].join(' / ')
+    const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+(unknown?' · Có loại chưa xác định':'')
+    return {labels,stacked:true,note,totals,shares,asOf,sets:names.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),['#327fa5','#288773','#e39a39','#9c8aca','#8895a6'][k]))}
    }
    if(i===5){
-    const values=[]
     const q=await quality
-    const history=new Map((q?.daily||[]).map(r=>[r.date,r.rate]))
-    history.set(b,q?.rate)
-    for(const [j,d] of points.entries()){
+    const history=new Map((q?.daily||[]).map(r=>[r.date,r]))
+    history.set(b,q)
+    const values=[]
+    for(const [j,ds] of buckets.entries()){
      if(!valid())return
+     const d=ds.at(-1)
      if(demo)values.push(.8-j*.04+.2*Math.sin(j*1.4))
      else if(monthlyPoints)values.push((d===b?q:await readReport('quality',d))?.mtdRate??null)
-     else values.push(history.get(d)??null)
+     else{
+      const rows=[]
+      for(const date of ds){
+       if(!valid())return
+       if(!history.has(date))history.set(date,await readReport('quality',date))
+       rows.push(history.get(date))
+      }
+      values.push(ds.length===1?rows[0]?.rate??null:oqcRate(rows))
+     }
     }
-    return {type:'line',labels:ticks,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+    return {type:'line',labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
    }
    const pending=await readReport('pending',b)
    const loss=pending?.totals
@@ -294,15 +373,30 @@ const board=(()=>{
    return new Chart(container.firstChild,{
     type,data:{labels,datasets},options:{
      animation:false,maintainAspectRatio:false,cutout:pie?'70%':undefined,
-     layout:{padding:{top:water?24:6}},
+     layout:{padding:{top:water||stacked?24:6}},
      scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar',ticks,grid:{color:'#edf1f4'},display:!water}},
-     plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?number(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
+     plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?number(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
     },plugins:[{id:'figures',afterDatasetsDraw(chart){
-     if(!pie&&!water)return
+     if(!pie&&!water&&!stacked)return
      const ctx=chart.ctx
      ctx.save();ctx.textAlign='center';ctx.fillStyle='#18364a'
      const bars=chart.getDatasetMeta(0).data
-     if(pie){
+     if(stacked){
+      ctx.font='bold 12px Arial'
+      bars.forEach((bar,j)=>{
+       const total=model.totals[j]
+       if(total==null)return
+       const visible=sum(sets.map((s,k)=>chart.isDatasetVisible(k)?s.values[j]:0))
+       sets.forEach((s,k)=>{
+        const segment=chart.getDatasetMeta(k).data[j]
+        if(!chart.isDatasetVisible(k)||segment.width<25||Math.abs(segment.base-segment.y)<18)return
+        ctx.fillStyle=k<2?'white':'#142943'
+        ctx.fillText(number(s.values[j]),bar.x,(segment.base+segment.y)/2+4,segment.width-3)
+       })
+       ctx.fillStyle='#18364a'
+       ctx.fillText(number(visible),bar.x,chart.scales.y.getPixelForValue(visible)-6,chart.chartArea.width/bars.length-2)
+      })
+     }else if(pie){
       const {x,y,innerRadius}=bars[0]
       ctx.font='bold 18px Arial';ctx.fillText(center,x,y+6,innerRadius*1.9)
      }else{
@@ -323,7 +417,8 @@ const board=(()=>{
    const rows=labels.map((name,j)=>[name,...(pie?[number(values[j])+'%']:sets.map(s=>{
     const x=s.values[j];return water?number(x[1]-x[0]):number(x)
    }))])
-   dialog.innerHTML='<div class="row"><b>'+el.querySelector('h2').textContent+'</b><button onclick="this.closest(\'dialog\').close()">Đóng</button></div><p>'+note+'</p><div class="plot"></div>'+table(pie?'Khoản mục|Tỷ lệ':'Kỳ|'+sets.map(s=>s.name).join('|'),rows)
+   if(stacked)rows.forEach((row,j)=>row.push(number(model.totals[j]),number(model.shares[j]),model.asOf[j]))
+   dialog.innerHTML='<div class="row"><b>'+el.querySelector('h2').textContent+'</b><button onclick="this.closest(\'dialog\').close()">Đóng</button></div><p>'+note+'</p><div class="plot"></div>'+table(pie?'Khoản mục|Tỷ lệ':'Kỳ|'+sets.map(s=>s.name).join('|')+(stacked?'|Tổng|Ngắn hạn (%)|Ngày chốt':''),rows)
    dialog.showModal()
    const chart=show(dialog.querySelector('.plot'))
    dialog.addEventListener('close',()=>chart.destroy(),{once:true})

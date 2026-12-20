@@ -40,7 +40,10 @@ export function activeAttendance(message,date,standard,now=new Date()){
  const scope=date===today&&(hour>=20||hour<8)?'night':'day'
  const normalize=s=>({'ca ngày':'day','day':'day','ca đêm':'night','night':'night','hc':'hc'})[String(s).trim().toLocaleLowerCase('vi')]||'unknown'
  // Validate the unfiltered daily report before selecting rows.
- attendancePayload(message,date,null)
+ const all=attendancePayload(message,date,null)
+ const byType=new Map()
+ for(const r of all.rows)byType.set(r.type,(byType.get(r.type)||0)+r.working+r.off)
+ const structure=Array.from(byType,([type,active])=>({type,active}))
  const chosen=r=>normalize(r.shift)===scope||(scope==='day'&&normalize(r.shift)==='hc')
  if(message.current.some(r=>normalize(r.shift)==='unknown'&&(r.total||r.work)))throw Error('Unknown attendance shift')
  const current=message.current.filter(chosen)
@@ -49,5 +52,5 @@ export function activeAttendance(message,date,standard,now=new Date()){
  const standards=standard&&{...standard,current:standard.current?.filter(chosen)}
  const result=attendancePayload(filtered,date,standards)
  const label=scope==='day'?'Ca ngày + HC':'Ca đêm'
- return {...result,scope,warning:[date!==today?'Ngày quá khứ mặc định so sánh ca ngày + HC.':null,result.warning].filter(Boolean).join(' ')||null,scopeLabel:label}
+ return {...result,structure,scope,warning:[date!==today?'Ngày quá khứ mặc định so sánh ca ngày + HC.':null,result.warning].filter(Boolean).join(' ')||null,scopeLabel:label}
 }
