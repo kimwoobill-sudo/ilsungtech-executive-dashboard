@@ -132,3 +132,18 @@ test('missing optional loss amounts require a balanced closing value',()=>{
  assert.equal(totals.adjust,0)
  assert.equal(totals.offset,0)
 })
+
+test('ERP key-based savings reconcile positive usage once and retain unknown subtotals',()=>{
+ const input=loss()
+ input.saving_by_type=[{key:'Claim Fee',amount:3.25,qty:100}]
+ input.saving_total={amount:3.25}
+ input.positive_used={amount:1.75}
+ const parts=()=>pendingPayload(input,start,date).savingParts
+ assert.deepEqual(parts(),{claim:3.25,positive:1.75})
+ input.positive_used.amount=2
+ assert.equal(parts(),null)
+ input.saving_by_type.push({key:'Unplan Samsung',amount:1},{key:'extra',amount:.75})
+ assert.deepEqual(parts(),{claim:3.25,unplan:1,other:.75})
+ input.saving_error=true
+ assert.equal(parts(),null)
+})

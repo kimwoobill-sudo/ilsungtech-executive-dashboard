@@ -66,3 +66,9 @@ test('waterfall splits saving once and includes only nonzero optional changes',(
  assert.deepEqual(changed.values.slice(-3),[[900,898],[898,895],[0,895]])
  assert.deepEqual(lossSteps(loss,{...split,unplan:79}).labels,['Đầu kỳ','Phát sinh','Saving','Cuối kỳ'])
 })
+
+test('waterfall omits unreported categories and preserves the closing balance',()=>{
+ const result=lossSteps({opening:10,issued:3,saving:5,current:8},{claim:3.25,positive:1.75})
+ assert.deepEqual(result.labels,['Đầu kỳ','Phát sinh','Claim Fee','Dùng tồn dương','Cuối kỳ'])
+ assert.deepEqual(result.values.slice(-2),[[9.75,8],[0,8]])
+})

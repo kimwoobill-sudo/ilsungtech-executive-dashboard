@@ -46,13 +46,16 @@ const board=(()=>{
   const savings=[
    ['QC Rework',parts?.rework],
    ['Vendor Support',parts?.vendor],
-   ['Unplan Samsung',parts?.unplan]
-  ]
-  const detailed=savings.every(([,v])=>Number.isFinite(v)&&v>=0)&&
+   ['Unplan Samsung',parts?.unplan],
+   ['Claim Fee',parts?.claim],
+   ['Saving khác',parts?.other],
+   ['Dùng tồn dương',parts?.positive]
+  ].filter(([,amount])=>amount!==undefined)
+  const detailed=savings.length>0&&savings.every(([,v])=>Number.isFinite(v)&&v>=0)&&
    Math.abs(savings.reduce((n,[,v])=>n+v,0)-loss.saving)<0.005
   const steps=[['Đầu kỳ',loss.opening],['Phát sinh',loss.issued]]
   if(detailed){
-   for(const [name,value] of savings)steps.push([name,-value])
+   for(const [name,value] of savings)if(value>0)steps.push([name,-value])
   }else steps.push(['Saving',-loss.saving])
   if(Number.isFinite(loss.offset)&&loss.offset!==0)steps.push(['Offset',-loss.offset])
   if(Number.isFinite(loss.adjust)&&loss.adjust!==0)steps.push(['Điều chỉnh',loss.adjust])
@@ -417,7 +420,7 @@ const board=(()=>{
      layout:{padding:{top:water||stacked?24:6}},
      scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,...(water?{callback:function(v){
       const label=this.getLabelForValue(v)
-      return this.width/labels.length<50?({'Vendor Support':'Vendor','Unplan Samsung':'Unplan','Điều chỉnh':'Đ.chỉnh'}[label]||label.split(' ')):label.split(' ')
+      return this.width/labels.length<50?({'Vendor Support':'Vendor','Unplan Samsung':'Unplan','Điều chỉnh':'Đ.chỉnh','Dùng tồn dương':['Tồn','dương']}[label]||label.split(' ')):label.split(' ')
      }}:{}),font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar'||!!model.oqc,ticks,grid:{color:'#edf1f4'},display:!water}},
      plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
     },plugins:[{id:'figures',afterDatasetsDraw(chart){

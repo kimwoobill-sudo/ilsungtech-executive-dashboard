@@ -6,17 +6,17 @@ function savingParts(m,total){
  if(m.saving_error)return null
  const names=new Map([
   ['unplan','unplan'],['unplansamsung','unplan'],['samsungunplan','unplan'],
-  ['vendor','vendor'],['vendorsupport','vendor'],
+  ['claimfee','claim'],['vendor','vendor'],['vendorsupport','vendor'],
   ['rework','rework'],['qcrework','rework'],['reworkgiamloss','rework']
  ])
  for(const source of [m.saving_breakdown,m.saving?.breakdown,m.saving_by_type,m.saving_details,m.saving,m.dashboard?.savingBreakdown,m]){
   if(!source||typeof source!=='object')continue
-  const items=Array.isArray(source)?source.map(r=>[r?.type??r?.source??r?.label,r]):Object.entries(source)
+  const items=Array.isArray(source)?source.map(r=>[r?.key??r?.type??r?.source??r?.label,r]):Object.entries(source)
   const parts={}
   let valid=true
   for(const [name,item] of items){
    const key=String(name).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'').replace(/^saving/,'').replace(/amount$/,'')
-   const category=names.get(key)
+   const category=names.get(key)??(source===m.saving_by_type&&Array.isArray(source)?'other':null)
    if(!category)continue
    const amount=item?.amount??item
    if(!Number.isFinite(amount)||amount<0||(item?.currency!=null&&item.currency!=='USD')||(!Array.isArray(source)&&category in parts)){
@@ -24,7 +24,18 @@ function savingParts(m,total){
    }
    parts[category]=(parts[category]??0)+amount
   }
-  if(valid&&Object.keys(parts).length===3&&Math.abs(parts.rework+parts.vendor+parts.unplan-total)<.005)return parts
+  if(!valid)continue
+  const subtotal=Object.values(parts).reduce((a,b)=>a+b,0)
+  const matches=value=>Math.abs(value-total)<.005
+  if(source===m.saving_by_type&&Array.isArray(source)){
+   // ERP can include positive stock usage in saving but omit it from saving_by_type.
+   if(matches(subtotal)&&subtotal>0)return parts
+   const used=m.positive_used?.amount
+   if(Number.isFinite(used)&&used>0&&matches(subtotal+used)&&
+      (m.saving_total?.amount==null||Math.abs(m.saving_total.amount-subtotal)<.005)){
+    return {...parts,positive:used}
+   }
+  }else if(['rework','vendor','unplan'].every(k=>k in parts)&&matches(subtotal))return parts
  }
  return null
 }
