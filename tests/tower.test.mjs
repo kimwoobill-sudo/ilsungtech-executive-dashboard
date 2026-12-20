@@ -31,14 +31,14 @@ test('install icons match the manifest and launch within the GitHub Pages folder
   assert.equal(icon.sizes,png.readUInt32BE(16)+'x'+png.readUInt32BE(20))
  }
 })
-const {staffing,stValues,mean,oqcRate}=new Function('sum','finite','ratio',
- source.slice(source.indexOf(' const staffLabels='),source.indexOf(' function mount('))+';return {staffing,stValues,mean,oqcRate}'
+const {staffing,stValues,mean,oqcRate,lossNumber}=new Function('sum','finite','ratio',
+ source.slice(source.indexOf(' const lossNumber='),source.indexOf(' function mount('))+';return {staffing,stValues,mean,oqcRate,lossNumber}'
 )(xs=>xs.reduce((a,x)=>a+x,0),Number.isFinite,(n,d)=>d?100*n/d:null)
-test('headcount prefers full-day structure and preserves unclassified contracts',()=>{
+test('headcount prefers full-day structure and counts all remaining contracts as long-term temporary',()=>{
  const rows=[{type:'CT',working:10,off:2}]
- assert.deepEqual(staffing({rows}),[12,0,0,0,0])
+ assert.deepEqual(staffing({rows}),[12,0,0,0])
  const structure=['Chính thức','TVĐH','Thời vụ ngắn hạn','Hướng nghiệp (sinh viên)','TV'].map((type,i)=>({type,active:i+1}))
- assert.deepEqual(staffing({rows,structure}),[1,2,3,4,5])
+ assert.deepEqual(staffing({rows,structure}),[1,7,3,4])
 })
 test('ST follows team rotation and uses independent All efficiency',()=>{
  const shifts=[{team:'C',eff_st:53},{team:'Ca A',eff_st:62}]
@@ -49,4 +49,8 @@ test('ST follows team rotation and uses independent All efficiency',()=>{
 test('OQC uses aggregate counts and rejects incomplete buckets',()=>{
  assert.equal(oqcRate([{ng:1,output:10},{ng:1,output:90}]),2)
  assert.equal(oqcRate([{ng:1,output:10},null]),null)
+})
+
+test('loss labels round signed amounts without negative zero',()=>{
+ assert.deepEqual([15.49,15.5,-15.5,-.1,0].map(lossNumber),['15','16','-16','0','0'])
 })

@@ -40,19 +40,20 @@ const board=(()=>{
   }
   return [...map.values()]
  }
- const staffLabels=['Chính thức','Thời vụ dài hạn','Thời vụ ngắn hạn','Hướng nghiệp (SV)','Chưa phân loại']
+ const lossNumber=n=>Math.abs(n)<.5?'0':n.toLocaleString('vi-VN',{maximumFractionDigits:0})
+ const staffLabels=['Chính thức','Thời vụ dài hạn','Thời vụ ngắn hạn','Hướng nghiệp (SV)']
  function staffGroup(type){
   const key=String(type).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('đ','d').replace(/[^a-z0-9]/g,'')
   if(/^(ct|chinhthuc|nvct|nhanvienchinhthuc|permanent|regular|fulltime)$/.test(key))return 0
-  if(/^(tvdh|tvdaihan|thoivudaihan|longterm(temp(orary)?)?|temporarylongterm)$/.test(key))return 1
   if(/^(tvnh|tvnganhan|thoivunganhan|shortterm(temp(orary)?)?|temporaryshortterm)$/.test(key))return 2
   if(/^(sv|hn|sinhvien|huongnghiep|huongnghiepsinhvien|sinhvienhuongnghiep|student|intern|vocational)$/.test(key))return 3
-  return 4
+  // All remaining ERP contract types belong to long-term temporary staff.
+  return 1
  }
  function staffing(report){
   const rows=report?.structure??report?.rows
   if(!rows?.length)return null
-  const counts=[0,0,0,0,0]
+  const counts=staffLabels.map(()=>0)
   for(const row of rows){
    const n=report.structure?row.active:row.working+row.off
    if(!Number.isSafeInteger(n)||n<0)return null
@@ -289,7 +290,7 @@ const board=(()=>{
     let error='',missing=0
     for(const [j,ds] of buckets.entries()){
      let row=null,stamp=ds.at(-1)
-     if(demo)row=[400+j*20,180+j*5,320-j*22,100-j*3,0]
+     if(demo)row=[400+j*20,180+j*5,320-j*22,100-j*3]
      else for(const d of [...ds].reverse()){
       if(!valid())return
       let r
@@ -321,14 +322,12 @@ const board=(()=>{
     }
     if(missing===rows.length)return {note:error||'Không có báo cáo nhân lực trong kỳ đã chọn.'}
     const totals=rows.map(r=>r?sum(r):null)
-    const shares=rows.map((r,j)=>r&&!r[4]?ratio(r[2],totals[j]):null)
-    const unknown=rows.some(r=>r?.[4])
-    const names=staffLabels.slice(0,unknown?5:4)
+    const shares=rows.map((r,j)=>r?ratio(r[2],totals[j]):null)
     const scopeText=demo?'Tất cả ca':[...sources].join(' / ')
-    const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+(unknown?' · Có loại chưa xác định':'')+
+    const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+
      (fallback.length?' · Chốt '+fallback.join(', '):'')+
      (missing?' · Thiếu '+missing+' kỳ'+(error?' · '+error:''):'')
-    return {labels,stacked:true,note,totals,shares,asOf,sets:names.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),['#327fa5','#288773','#e39a39','#9c8aca','#8895a6'][k]))}
+    return {labels,stacked:true,note,totals,shares,asOf,sets:staffLabels.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),['#327fa5','#288773','#e39a39','#9c8aca'][k]))}
    }
    if(i===5){
     const q=await quality
@@ -350,7 +349,7 @@ const board=(()=>{
       values.push(ds.length===1?rows[0]?.rate??null:oqcRate(rows))
      }
     }
-    return {type:'line',labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+    return {type:'line',oqc:true,labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
    }
    const pending=await readReport('pending',b)
    const loss=pending?.totals
@@ -390,13 +389,13 @@ const board=(()=>{
   function show(container){
    container.innerHTML='<canvas role="img"></canvas>'
    container.firstChild.setAttribute('aria-label',el.querySelector('h2').textContent)
-   const ticks={maxTicksLimit:6,callback:v=>Math.abs(v)>=1000?number(v/1000)+'k':number(v)}
+   const ticks={maxTicksLimit:6,callback:v=>model.oqc?number(v)+'%':Math.abs(v)>=1000?number(v/1000)+'k':number(v)}
    return new Chart(container.firstChild,{
     type,data:{labels,datasets},options:{
      animation:false,maintainAspectRatio:false,cutout:pie?'70%':undefined,
      layout:{padding:{top:water||stacked?24:6}},
-     scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar',ticks,grid:{color:'#edf1f4'},display:!water}},
-     plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?number(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
+     scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar'||!!model.oqc,ticks,grid:{color:'#edf1f4'},display:!water}},
+     plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
     },plugins:[{id:'figures',afterDatasetsDraw(chart){
      if(!pie&&!water&&!stacked)return
      const ctx=chart.ctx
@@ -424,7 +423,7 @@ const board=(()=>{
       ctx.font='bold 11px Arial'
       bars.forEach((bar,j)=>{
        const [from,to]=sets[0].values[j]
-       ctx.fillText((j>0&&j<bars.length-1&&to>from?'+':'')+number(to-from),bar.x,Math.min(bar.base,bar.y)-6,chart.width/bars.length-2)
+       ctx.fillText((j>0&&j<bars.length-1&&to-from>=.5?'+':'')+lossNumber(to-from),bar.x,Math.min(bar.base,bar.y)-6,chart.width/bars.length-2)
       })
      }
      ctx.restore()
@@ -436,7 +435,7 @@ const board=(()=>{
   btn.onclick=()=>{
    const dialog=$('pop')
    const rows=labels.map((name,j)=>[name,...(pie?[number(values[j])+'%']:sets.map(s=>{
-    const x=s.values[j];return water?number(x[1]-x[0]):number(x)
+    const x=s.values[j];return water?lossNumber(x[1]-x[0]):number(x)
    }))])
    if(stacked)rows.forEach((row,j)=>row.push(number(model.totals[j]),number(model.shares[j]),model.asOf[j]))
    dialog.innerHTML='<div class="row"><b>'+el.querySelector('h2').textContent+'</b><button onclick="this.closest(\'dialog\').close()">Đóng</button></div><p>'+note+'</p><div class="plot"></div>'+table(pie?'Khoản mục|Tỷ lệ':'Kỳ|'+sets.map(s=>s.name).join('|')+(stacked?'|Tổng|Ngắn hạn (%)|Ngày chốt':''),rows)

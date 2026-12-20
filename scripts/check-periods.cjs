@@ -15,8 +15,8 @@ const assert=require('node:assert/strict')
      if(new Date(date).getUTCDay()===0)throw Object.assign(Error(),{status:502})
      if(new Date(date).getUTCDay()===6)return {date,manpower:{date,structure:[]}}
     }
-    const structure=['CT','TVDH','TVNH','SV'].map((type,i)=>({type,active:100*(i+1)}))
-    const quality={date,ng:1,output:100,rate:1,mtdRate:1}
+    const structure=['CT','Other','TVNH','SV'].map((type,i)=>({type,active:100*(i+1)}))
+    const quality={date,ng:72,output:1000,rate:7.2,mtdRate:7.2}
     if(report)return {date,quality,manpower:{date,structure},lineConfirm:120,revenue:{amount:0,models:[],daily:[]}}
     return {date,shift,team:shift==='Day'?'C':'A',kpi:{output:100,eff_st:{Day:51,Night:63,All:59}[shift]}}
    }
@@ -42,7 +42,8 @@ const assert=require('node:assert/strict')
    }
    assert.deepEqual(charts[1][1].slice(0,3),[63,51,59])
    assert.deepEqual(charts[2][1],[100,200,300,400])
-   assert.deepEqual(charts[3][1],[1])
+   assert.deepEqual(charts[3][1],[7.2])
+   assert.equal(await p.evaluate(()=>Chart.getChart(document.querySelector('[data-index="5"] canvas')).scales.y.min),0)
   }
   await p.evaluate(()=>{window.denied=true;draw()})
   await p.waitForFunction(()=>document.querySelector('[data-index="4"]').innerText.includes('403'),null,{timeout:3000})
