@@ -10,6 +10,11 @@ const assert=require('node:assert/strict')
   await p.goto('http://localhost:8141/')
   await p.evaluate(()=>{
    const read=async(date,force,{shift,report}={})=>{
+    if(report==='manpower'){
+     if(window.denied)throw Object.assign(Error(),{status:403})
+     if(new Date(date).getUTCDay()===0)throw Object.assign(Error(),{status:502})
+     if(new Date(date).getUTCDay()===6)return {date,manpower:{date,structure:[]}}
+    }
     const structure=['CT','TVDH','TVNH','SV'].map((type,i)=>({type,active:100*(i+1)}))
     const quality={date,ng:1,output:100,rate:1,mtdRate:1}
     if(report)return {date,quality,manpower:{date,structure},lineConfirm:120,revenue:{amount:0,models:[],daily:[]}}
@@ -30,12 +35,17 @@ const assert=require('node:assert/strict')
    if(period===2){
     assert.deepEqual(charts[0][0],['W49','W50','W51','W52','W01'])
     assert.deepEqual(charts[0][1],[840,700])
+    await p.locator('[data-index="4"] button').click({timeout:1500})
+    assert.match(await p.locator('#pop').innerText(),/05\/12\/2025/)
+    await p.keyboard.press('Escape')
     assert.match(await p.locator('[data-index="4"] .tnote').innerText(),/30%/)
    }
    assert.deepEqual(charts[1][1].slice(0,3),[63,51,59])
    assert.deepEqual(charts[2][1],[100,200,300,400])
    assert.deepEqual(charts[3][1],[1])
   }
+  await p.evaluate(()=>{window.denied=true;draw()})
+  await p.waitForFunction(()=>document.querySelector('[data-index="4"]').innerText.includes('403'),null,{timeout:3000})
   assert.deepEqual(errors,[])
   console.log('PASS periods')
  }finally{await browser.close()}

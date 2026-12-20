@@ -284,29 +284,50 @@ const board=(()=>{
     return {type:i===2?'bar':'line',labels,sets,note:scope+(i===2?' · EA':byWeek?' · ST% bình quân các ngày có dữ liệu':' · ST%')+(missingTeam?' · Thiếu mã ca hoặc ST từ ERP':'')}
    }
    if(i===4){
-    const rows=[],sources=new Set(),asOf=[]
+    if(!demo&&!operations.supports(availableReports,'manpower'))return {note:'Máy chủ chưa bật báo cáo nhân lực.'}
+    const rows=[],sources=new Set(),asOf=[],fallback=[]
+    let error='',missing=0
     for(const [j,ds] of buckets.entries()){
      let row=null,stamp=ds.at(-1)
      if(demo)row=[400+j*20,180+j*5,320-j*22,100-j*3,0]
      else for(const d of [...ds].reverse()){
       if(!valid())return
-      const r=await readReport('manpower',d)
+      let r
+      try{
+       const response=await api(d,true,{report:'manpower'})
+       if(response?.date!==d||response.manpower?.date!==d)throw Error()
+       r=response.manpower
+      }catch(e){
+       if(!valid())return
+       const reason={401:'Phiên đăng nhập đã hết hạn',403:'Không có quyền xem nhân lực',501:'Máy chủ chưa bật báo cáo nhân lực',429:'Quá nhiều yêu cầu, vui lòng thử lại'}[e.status]
+       if(reason)return {note:reason+' ('+e.status+')'}
+       error='Không đọc được báo cáo ngày '+short(d)+(Number.isInteger(e.status)?' (HTTP '+e.status+')':'')
+       if(e.status!==502&&e.status!==404)break
+       // A missing daily attendance file can result in a gateway error.
+       // Limit failed probes on long monthly series, never cross a bucket boundary.
+       if(ds.length>7&&index(ds.at(-1))-index(d)>=6)break
+       continue
+      }
       row=staffing(r)
       if(row){
        stamp=d
        sources.add(r.structure?'Tất cả ca':r.scopeLabel||'Theo báo cáo ERP')
        break
       }
-      if(!r)break
      }
+     if(!row)missing++
+     else if(stamp!==ds.at(-1))fallback.push(labels[j]+' '+short(stamp).slice(0,5))
      rows.push(row);asOf.push(row?short(stamp):'—')
     }
+    if(missing===rows.length)return {note:error||'Không có báo cáo nhân lực trong kỳ đã chọn.'}
     const totals=rows.map(r=>r?sum(r):null)
     const shares=rows.map((r,j)=>r&&!r[4]?ratio(r[2],totals[j]):null)
     const unknown=rows.some(r=>r?.[4])
     const names=staffLabels.slice(0,unknown?5:4)
     const scopeText=demo?'Tất cả ca':[...sources].join(' / ')
-    const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+(unknown?' · Có loại chưa xác định':'')
+    const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+(unknown?' · Có loại chưa xác định':'')+
+     (fallback.length?' · Chốt '+fallback.join(', '):'')+
+     (missing?' · Thiếu '+missing+' kỳ'+(error?' · '+error:''):'')
     return {labels,stacked:true,note,totals,shares,asOf,sets:names.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),['#327fa5','#288773','#e39a39','#9c8aca','#8895a6'][k]))}
    }
    if(i===5){
