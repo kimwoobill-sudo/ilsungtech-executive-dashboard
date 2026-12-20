@@ -109,3 +109,26 @@ test('closing report retains quantities and unknown unit without inventing curre
  assert.throws(()=>pendingPayload({...value,offset:null},start,date))
  assert.throws(()=>pendingPayload({...value,codes:[{...value.codes[0],price:Infinity}]},start,date))
 })
+
+test('saving split is allowlisted and reconciled against the USD total',()=>{
+ const input=loss()
+ input.saving_breakdown={qc_rework:{amount:1.25},vendor_support:2.25,unplan_samsung:1.5,private:'secret'}
+ assert.deepEqual(pendingPayload(input,start,date).savingParts,{rework:1.25,vendor:2.25,unplan:1.5})
+ input.saving_breakdown.vendor_support=3
+ assert.equal(pendingPayload(input,start,date).savingParts,null)
+ delete input.saving_breakdown
+ input.saving_details=[{type:'Vendor Support',amount:2},{type:'QC Rework',amount:1},{type:'Unplan Samsung',amount:2}]
+ assert.equal(pendingPayload(input,start,date).savingParts.vendor,2)
+ input.saving_error=true
+ assert.equal(pendingPayload(input,start,date).savingParts,null)
+})
+test('missing optional loss amounts require a balanced closing value',()=>{
+ const input=loss()
+ delete input.adjust
+ delete input.offset
+ assert.throws(()=>pendingPayload(input,start,date))
+ input.current.amount=115
+ const {totals}=pendingPayload(input,start,date)
+ assert.equal(totals.adjust,0)
+ assert.equal(totals.offset,0)
+})

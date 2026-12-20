@@ -54,3 +54,15 @@ test('OQC uses aggregate counts and rejects incomplete buckets',()=>{
 test('loss labels round signed amounts without negative zero',()=>{
  assert.deepEqual([15.49,15.5,-15.5,-.1,0].map(lossNumber),['15','16','-16','0','0'])
 })
+
+const lossSteps=new Function(source.slice(source.indexOf(' function lossSteps('),source.indexOf(' const staffLabels='))+';return lossSteps')()
+test('waterfall splits saving once and includes only nonzero optional changes',()=>{
+ const loss={opening:800,issued:400,saving:300,adjust:0,current:900}
+ const split={rework:120,vendor:100,unplan:80}
+ const chart=lossSteps(loss,split)
+ assert.deepEqual(chart.labels,['Đầu kỳ','Phát sinh','QC Rework','Vendor Support','Unplan Samsung','Cuối kỳ'])
+ assert.deepEqual(chart.values,[[0,800],[800,1200],[1200,1080],[1080,980],[980,900],[0,900]])
+ const changed=lossSteps({...loss,adjust:-3,offset:2,current:895},split)
+ assert.deepEqual(changed.values.slice(-3),[[900,898],[898,895],[0,895]])
+ assert.deepEqual(lossSteps(loss,{...split,unplan:79}).labels,['Đầu kỳ','Phát sinh','Saving','Cuối kỳ'])
+})

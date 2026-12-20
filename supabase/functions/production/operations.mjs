@@ -1,17 +1,44 @@
 const number = v => { if (!Number.isFinite(v)) throw Error('Invalid ERP number'); return v }
 const count = v => { number(v); if (v < 0 || !Number.isSafeInteger(v)) throw Error('Invalid ERP count'); return v }
 const text = v => { if (typeof v !== 'string' || v.length > 300) throw Error('Invalid ERP label'); return v }
+// Export only reconciled USD subtotals, never the underlying ERP transactions.
+function savingParts(m,total){
+ if(m.saving_error)return null
+ const names=new Map([
+  ['unplan','unplan'],['unplansamsung','unplan'],['samsungunplan','unplan'],
+  ['vendor','vendor'],['vendorsupport','vendor'],
+  ['rework','rework'],['qcrework','rework'],['reworkgiamloss','rework']
+ ])
+ for(const source of [m.saving_breakdown,m.saving?.breakdown,m.saving_by_type,m.saving_details,m.saving,m.dashboard?.savingBreakdown,m]){
+  if(!source||typeof source!=='object')continue
+  const items=Array.isArray(source)?source.map(r=>[r?.type??r?.source??r?.label,r]):Object.entries(source)
+  const parts={}
+  let valid=true
+  for(const [name,item] of items){
+   const key=String(name).normalize('NFD').toLowerCase().replace(/[^a-z]/g,'').replace(/^saving/,'').replace(/amount$/,'')
+   const category=names.get(key)
+   if(!category)continue
+   const amount=item?.amount??item
+   if(!Number.isFinite(amount)||amount<0||(item?.currency!=null&&item.currency!=='USD')||(!Array.isArray(source)&&category in parts)){
+    valid=false;break
+   }
+   parts[category]=(parts[category]??0)+amount
+  }
+  if(valid&&Object.keys(parts).length===3&&Math.abs(parts.rework+parts.vendor+parts.unplan-total)<.005)return parts
+ }
+ return null
+}
 export function pendingPayload(m, start, date) {
  if(m?.currency!=null&&m.currency!=="USD")throw Error("Unexpected loss currency")
  if (m?.period != null && m.period !== 'closing') throw Error('Invalid ERP closing period')
  if (m?.from_date !== start || m?.to_date !== date || !Array.isArray(m.codes)) throw Error('Invalid ERP period')
- const totals = Object.fromEntries(['opening','issued','saving','adjust','offset','current'].map(k => [k, number(m[k]?.amount)]))
+ const totals = Object.fromEntries(['opening','issued','saving','adjust','offset','current'].map(k => [k, ['adjust','offset'].includes(k)&&m[k]==null?0:number(m[k]?.amount)]))
  if (Math.abs(totals.opening + totals.issued - totals.saving - totals.offset + totals.adjust - totals.current) > .05) throw Error('Unbalanced loss')
  const today=Array.isArray(m.series)?m.series.filter(r=>r?.key===date):[]
  const dailyIssued=today.length===1&&Number.isFinite(today[0].issued?.amount)?today[0].issued.amount:null
  const series=Array.isArray(m.series)?m.series.filter(r=>typeof r?.key==='string'&&/^20\d\d-\d\d-\d\d$/.test(r.key)&&r.key>=start&&r.key<=date).map(r=>({date:r.key,issued:Number.isFinite(r.issued?.amount)?r.issued.amount:null,current:Number.isFinite(r.current?.amount)?r.current.amount:null})):[]
  if(new Set(series.map(r=>r.date)).size!==series.length)series.length=0
- return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,dailyIssued,series,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
+ return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,savingParts:savingParts(m,totals.saving),dailyIssued,series,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
   codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty),openingQty:optional(r.opening_qty,number),issuedQty:optional(r.issued_qty,number),savingQty:optional(r.saving_qty,number),adjustQty:optional(r.adjust_qty,number),price:optional(r.price,number),unit:optional(r.unit,text),plans:optional(r.plans,a=>a.map(isoDate)),idle:optional(r.idle_days)})),
   trend:(m.trend||[]).map(r=>({from:text(r.from),to:text(r.to),current:r.current==null?null:number(r.current),issued:number(r.issued)}))}
 }
