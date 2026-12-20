@@ -1,6 +1,6 @@
 # IL-SUNG TECH · Executive Dashboard
 
-Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST nhập trên máy lưu riêng theo tài khoản trong trình duyệt. Các khoản chi phí cố định và Viettech phân bổ theo lịch làm việc quản trị; mặc định thứ Hai đến thứ Bảy, nghỉ Chủ nhật. Lợi nhuận thực chỉ dùng chi phí đã nhập và doanh thu có đủ giá.
+Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST dùng bản trên máy cho đến khi Admin đồng bộ lần đầu. Các khoản chi phí cố định và Viettech phân bổ theo lịch làm việc quản trị; mặc định thứ Hai đến thứ Bảy, nghỉ Chủ nhật. Lợi nhuận thực chỉ dùng chi phí đã nhập và doanh thu có đủ giá.
 
 Các màn có nhãn Mô phỏng sử dụng dữ liệu minh họa. Không đưa dữ liệu nhân viên, file Excel nội bộ hoặc khóa riêng vào mã nguồn. Không dùng thiết bị chung để nhập thông tin lương. Đăng xuất không xóa dữ liệu nhập trên máy.
 
@@ -18,6 +18,7 @@ Giữ tên hàm toàn cục của executive.js để các nút trong mẫu giao 
 ```sh
 esbuild src/operations.js --minify-whitespace --outfile=docs/operations.js
 esbuild src/executive.js --minify-whitespace --outfile=docs/executive.js
+esbuild src/sync.js --minify-whitespace --outfile=docs/sync.js
 esbuild src/tower.js --minify-whitespace --outfile=docs/tower.js
 esbuild src/app.js --bundle --minify --outfile=docs/app.js
 node --test tests/*.mjs
@@ -115,3 +116,12 @@ Ngày sản xuất hiện tại tự tải lại sau 5 phút, kiểm tra mỗi 3
 Mở trang qua HTTPS hoặc localhost. Trong Tổng quan, chọn **Thêm → Cài ứng dụng**. Trên iPhone, mở trang bằng Safari, chọn Chia sẻ → Thêm vào Màn hình chính. Icon khởi động ở Tổng quan. Người dùng vẫn cần kết nối mạng và tài khoản được cấp quyền. Service worker chỉ trả trang thông báo khi mất mạng, không lưu dữ liệu ERP. Dữ liệu nhập trong trình duyệt có thể tách biệt giữa trình duyệt và ứng dụng đã cài.
 
 Biểu đồ dùng bản UMD Chart.js 4.6.3 trong `docs/chart.js` và giấy phép đi kèm. Màn Tổng quan chỉ tải thư viện và truy vấn theo ca khi vùng biểu đồ tương ứng gần xuất hiện. Chi tiết số liệu mở bằng nút góc trên bên phải. Với kỳ dài, biểu đồ 03–05 hiển thị 7 ngày cuối hoặc theo tháng khi chọn quý và năm. Số nhân lực là ảnh chụp tại ngày chốt. Loss là lũy kế từ đầu tháng tới ngày chốt, tính theo USD từ NextERP. Dữ liệu tiền không được suy từ số lượng EA.
+
+
+## Đồng bộ Quản trị
+
+Trong Supabase SQL Editor của dự án hiện tại, chạy tệp `supabase/migrations/202612200001_dashboard_sync.sql`. Chạy lại an toàn, không xóa phiên bản cũ. Tải lại Dashboard. Trên máy đã nhập dữ liệu, kiểm tra số mục, sao lưu, sau đó bấm **Đồng bộ dữ liệu lên máy chủ**. Chỉ dùng máy có bản đầy đủ cho lần đầu. Bản sao lưu JSON chứa thông tin tài chính nhạy cảm, lưu riêng và không đưa lên Git. Lịch sử máy chủ hỗ trợ khôi phục từ phiên bản trước bằng cách tạo phiên bản mới.
+
+Mỗi lần sửa, lưu biểu mẫu rồi bấm Đồng bộ. Máy khác nhận thay đổi khi tải lại. Bản nháp xung đột phải đối chiếu riêng, không tự ghi đè. Bản gốc trên mỗi máy giữ nguyên, không tự hợp nhất. Ba báo cáo vận hành vẫn dùng NextERP.
+
+Chỉ Admin Google hiện tại được ghi. Bảng ils_private.finance_readers mặc định trống. Chỉ cấp quyền bằng UUID trong Supabase cho người được phê duyệt đọc toàn bộ số liệu tài chính kể cả lương. Người xem thường không có quyền đọc kho. Không dùng khóa service_role trong trình duyệt.

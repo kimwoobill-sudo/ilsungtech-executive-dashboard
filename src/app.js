@@ -654,11 +654,19 @@ async function main(){
  if(!valid())return
  const canEdit=verified?.id===session.user.id&&!!verified.email_confirmed_at&&
  Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('')==='19d42ae5ff6c6c040e7b68a4477df6d416e796c1c9aa78f413e2b600f50ea117'
+ const sync=async args=>{
+  if((await client.auth.getSession()).data.session?.user?.id!==session.user.id)throw Error('session')
+  const {data,error}=await client.rpc('ils_dashboard_sync',args).abortSignal(AbortSignal.timeout(12000))
+  if(error)throw error
+  return data
+ }
+ const remote=await sync({}).catch(()=>null)
+ if(!valid())return
  window.openDashboard(session.user.id,read,data,section=>activate(section),()=>stTarget,(a,b)=>{
  const current=cum(a.hours),prior=cum(b?.hours||[])
  const h=[...current.keys()].filter(h=>prior.has(h)).at(-1)
  return h?diff(current.get(h),prior.get(h)):null
- },canEdit)
+ },canEdit,remote,sync)
  }catch(e){if(id===seq){out.replaceChildren();cache.clear();window.lockDashboard();retry.hidden=false;status.textContent=({401:'Phiên đăng nhập đã hết hạn',403:'Tài khoản chưa được cấp quyền',404:'Đã đăng nhập · API sản xuất chưa sẵn sàng',502:'NextERP chưa trả về báo cáo hợp lệ. Kiểm tra quyền đọc và khóa ERP.',503:'Chưa cấu hình đủ khóa ERP'})[e.status]||'Không tải được báo cáo. Vui lòng thử lại.'}}
 
  }

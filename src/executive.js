@@ -60,7 +60,7 @@ function adminPage(){
  if(!admin)return ''
  const tabs=['Chi phí','Kế hoạch & doanh thu','ST model']
  const m=month||today.slice(0,7)
- return '<div id=tabs>'+each(tabs,(label,i)=>'<button class="'+(i===adminTab?'primary':'')+'" onclick="adminTab='+i+';draw()">'+label+'</button>')+'</div>'+
+ return financeSync.panel()+'<div id=tabs>'+each(tabs,(label,i)=>'<button class="'+(i===adminTab?'primary':'')+'" onclick="adminTab='+i+';draw()">'+label+'</button>')+'</div>'+
  [entry,()=>picker('month','month',m)+setupPanel(m),master][adminTab]()
 }
 function lineTicker(d){
@@ -540,7 +540,7 @@ return historyST.filter(x=>x.m===m&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).
 function commitST(rows,d){
 if(!admin)return
 let edits=rows.map(([m,v])=>({m,v,d,old:lookup(m,d),at:new Date().toISOString()})).filter(x=>x.old!==x.v||!historyST.some(y=>y.m===x.m&&y.d<=d))
-historyST.push(...edits);saveLocal('st',historyST);draw();$('stmsg').textContent='Đã lưu '+edits.length+' thay đổi từ '+short(d)}
+const updated=historyST.concat(edits);saveLocal('st',updated);historyST=updated;draw();$('stmsg').textContent='Đã lưu '+edits.length+' thay đổi từ '+short(d)}
 async function book(input,pwd){
 await excelReady()
 if(!input.files[0])throw Error()
@@ -766,6 +766,8 @@ let authorized=false, sample=false, realModels=[], userKey='', api, showProducti
 const routes=['overview','simulation','top','quality','pending','people','costs','standards','action']
 const isSample=()=>([0,2,8].includes(page)&&sample)
 function readLocal(key,fallback){
+ const synced=financeSync.read(key)
+ if(synced)return synced
  try{
  const value=JSON.parse(localStorage.getItem(userKey+key))
  if(key==='cost'&&value&&Object.values(value).every(a=>Array.isArray(a)&&a.every(Number.isFinite)))return value
@@ -775,6 +777,7 @@ function readLocal(key,fallback){
 }
 function saveLocal(key,value){
  if(!authorized||!admin)throw Error('admin')
+ if(financeSync.save(key,value))return
  try{localStorage.setItem(userKey+key,JSON.stringify(value))}
  catch{alert('Không lưu được trên trình duyệt này.');throw Error('storage')}
 }
@@ -810,6 +813,7 @@ function route(){
 }
 window.addEventListener('hashchange',route)
 window.lockDashboard=()=>{
+ financeSync.stop()
  refreshOperations=null;operationsDay=null;availableReports=[]
  authorized=false;admin=false;adminTab=0
  board.stop();document.body.classList.remove('tower')
@@ -822,7 +826,7 @@ window.lockDashboard=()=>{
  $('crumb').textContent='Executive Dashboard'
  planMonth='';data={};historyST=[];payResult='';realModels=[];daysView=[];datesView=[];window.parts=window.sal=window.oldData=null;userKey='';resetOverview()
 }
-window.openDashboard=(id,read,loaded,show,target,growth,canEdit)=>{
+window.openDashboard=(id,read,loaded,show,target,growth,canEdit,remote,rpc)=>{
  if(!id)throw Error('account')
  api=read;showProduction=show;targetST=target;sameHourGrowth=growth
  if(authorized&&userKey!=='ils.executive.'+id+'.')window.lockDashboard()
@@ -833,6 +837,7 @@ window.openDashboard=(id,read,loaded,show,target,growth,canEdit)=>{
  if(firstOpen){
  userKey='ils.executive.'+id+'.'
  data=readLocal('cost',{});historyST=readLocal('st',[])
+ financeSync.start(remote,rpc)
  }
  authorized=true
  document.body.classList.remove('locked')
@@ -849,7 +854,7 @@ function drawSection(){
  $('live').hidden=!liveArea
  const sim=isSample()
  $('source').classList.toggle('simulation',sim)
- $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':opsReport?'NextERP · Chỉ đọc':[6,7].includes(page)?'Lưu trên trình duyệt':page===0&&mode===2?'Thiết lập tháng':page===0?'':page===1&&simMode==='forecast'?'Forecast':'NextERP'
+ $('source').textContent=sim?'Mô phỏng · Số liệu mẫu':opsReport?'NextERP · Chỉ đọc':[6,7].includes(page)?financeSync.source():page===0&&mode===2?'Thiết lập tháng':page===0?financeSync.source():page===1&&simMode==='forecast'?'Forecast':'NextERP'
  $('source').style.display=$('source').textContent?'':'none'
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
