@@ -394,13 +394,20 @@ function showBoardTV(n){
 }
 function showTV(n=0){
 if(document.body.classList.contains('tvBoard'))return showBoardTV(n)
-slide=(slide+n+3)%3
-let el=$('screen'),tmp=document.createElement('div')
-tmp.innerHTML=overview()
-let selected=s=>tmp.querySelector(s).outerHTML
-el.innerHTML='<div class=row><b>IL-SUNG TECH　 /　 '+['Tổng quan điều hành','Chỉ số vận hành','Revenue Simulation'][slide]+'</b><span class=tag>'+(slide===2?(simMode==='forecast'?'Forecast':'Thực tế'):sample?'Mô phỏng':mode===2?'Kế hoạch':'NextERP')+' · '+(slide===2?month:tmp.querySelector('.sub').innerText.split('　')[0])+'</span><div><button onclick="showTV(-1)">‹</button> <button onclick="playing=!playing;showTV()">'+(playing?'Tạm dừng':'Phát')+'</button> <button onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div></div><div id=stage>'+(slide===2?box('Biến động theo tuần · '+month,weeklyTV()):selected('.cards')+(slide===0?selected('.grid:not(.labor)'):selected('.ops')))+'</div>'
-let st=$('stage');st.style.zoom=Math.min(1.4,(innerHeight*.91-70)/st.scrollHeight,innerWidth/1270)
-clearTimeout(rotation);if(playing)rotation=setTimeout(()=>showTV(1),15000)}
+clearTimeout(rotation)
+const screen=$('screen')
+if(!screen.firstChild){
+ screen.innerHTML='<b id="tvTitle"></b><div><button aria-label="Trang trước" onclick="showTV(-1)">‹</button> <button id="tvPlay" onclick="playing=!playing;showTV()"></button> <button aria-label="Trang sau" onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div>'
+}
+const step=Math.max(160,innerHeight-screen.offsetHeight-48)
+const end=Math.max(0,document.documentElement.scrollHeight-innerHeight)
+const count=1+Math.ceil(end/step)
+slide=(slide+n+count)%count
+$('tvTitle').textContent='IL-SUNG TECH · '+names[page]+' · '+(slide+1)+'/'+count
+$('tvPlay').textContent=playing?'Tạm dừng':'Phát'
+scrollTo(0,Math.min(end,step*slide))
+if(playing)rotation=setTimeout(()=>showTV(1),15000)
+}
 let tvOrigin=0
 function startTV(){
 if(!authorized)return
@@ -408,15 +415,16 @@ tvOrigin=scrollY
 if($('tower')){
  document.body.classList.add('tvBoard')
  scrollTo(0,0)
-}else ensureOverview()
-slide=page===1?2:0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
+}else document.body.classList.add("tvTask")
+slide=0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
 function stopTV(){
  clearTimeout(rotation)
  if(document.body.classList.contains('tvBoard')){
   document.body.classList.remove('tvBoard')
   document.querySelectorAll('#tower [data-index]').forEach(el=>el.hidden=false)
-  requestAnimationFrame(()=>scrollTo(0,tvOrigin))
  }
+ document.body.classList.remove('tvTask')
+ requestAnimationFrame(()=>scrollTo(0,tvOrigin))
  $('screen').hidden=true;$('screen').replaceChildren();document.body.classList.remove('tv');if(document.fullscreenElement)document.exitFullscreen()}
 document.onfullscreenchange=()=>{if(!document.fullscreenElement)stopTV()}
 window.onresize=()=>{if(!$('screen').hidden)showTV()}

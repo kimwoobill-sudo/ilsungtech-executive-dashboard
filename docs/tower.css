@@ -113,3 +113,8 @@ body.tvBoard main{display:block;margin:0;padding:2vh 2vw}
  .tvBoard .tkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tvBoard .tgrid{grid-template-columns:minmax(0,1fr)}
 }
+
+body.tvTask main{display:block;margin:0;padding:12px 2vw}
+.tvTask main>header{display:none}
+.tvTask #screen{display:flex;position:sticky;top:0;z-index:1000;align-items:center;justify-content:space-between;min-height:0;background:#16364b;color:white;padding:10px 2vw;font-size:clamp(16px,1.4vw,28px)}
+.tvTask #screen button{color:#16364b}

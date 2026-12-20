@@ -45,15 +45,16 @@ let syncGoal=()=>{}
 const qty=v=>v===0?'0':num(v)
 const rate=v=>v===0?'0%':pct(v)
 
-function plot(box,labels,series,unit=''){
+function plot(box,labels,series,unit='',goal=0){
  if(!labels.length)return add(box,'small','Chưa có dữ liệu')
  const compact=!!box.closest('#month')
- let scroll=add(box,'div','','scroll'),w=compact?Math.max(620,labels.length*68):Math.max(900,labels.length*79),max=Math.max(unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>compact?138-102*v/max:258-210*v/max
+ let scroll=add(box,'div','','scroll'),w=compact?Math.max(620,labels.length*68):Math.max(900,labels.length*79),max=Math.max(goal,unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>compact?138-102*v/max:258-210*v/max
  let svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('viewBox','0 0 '+w+(compact?' 180':' 312'));svg.style.minWidth=w+'px';svg.classList.add('plot');scroll.append(svg)
  function draw(tag,props,txt=''){let n=document.createElementNS(svg.namespaceURI,tag);for(let k in props)n.setAttribute(k,props[k]);n.textContent=txt;svg.append(n);return n}
  const label=(i,h,t,color='#546c88')=>draw('text',{x:x(i),y:h,'text-anchor':'middle','font-size':13,'font-weight':600,fill:color,stroke:'white','stroke-width':3,'paint-order':'stroke'},t)
  for(let i=0;i<=4;i++)draw('path',{d:'M25 '+y(max*i/4)+' H'+(w-20),stroke:'#dde7f2','stroke-dasharray':'5 4'})
+ if(goal)draw('path',{d:'M25 '+y(goal)+' H'+(w-20),stroke:'#dc7414','stroke-width':2.5,'stroke-dasharray':'9 5'})
  if(unit)draw('path',{d:'M25 '+y(stTarget)+' H'+(w-20),stroke:'#e48228','stroke-width':2,'stroke-dasharray':'6 4'})
  labels.forEach((l,i)=>label(i,compact?168:302,l))
  series.forEach((s,j)=>{
@@ -80,6 +81,7 @@ function bars(box,a,b,field,compare,aligned=false,unit="EA"){
  }
  if(!names.length)add(box,'small','Chưa có dữ liệu')
 }
+let hourlyShift='All'
 let showPage=()=>{}
 
 let activate=()=>{}
@@ -139,12 +141,15 @@ function render(data,old,read,valid){
  refreshST()
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
+ let dailyGoal=0
  async function showProgress(){
  const loading=add(progress,'small','Đang tải Line Confirm từ NextERP…')
  let target=null
  try{target=(await read(d,true,{report:'line-confirm'})).lineConfirm}catch{}
  if(!valid())return
  loading.remove()
+ dailyGoal=target>0?target:0
+ paintHours()
  const plan=productionProgress({output:k?.output,target})
  if(plan){
   const line=add(progress,'div','','pair')
@@ -280,33 +285,37 @@ function render(data,old,read,valid){
  let key=add(box,'div','','key');add(key,'b','● '+vn(d));if(p)add(key,'b','● '+vn(prev));else add(key,'span',old?'Ngày trước chưa có dữ liệu':'Không tải được ngày trước')
  return key
  }
- add(key(m),'span','08h → 07h')
- plot(m,labels,[labels.map(i=>A.get(i)),labels.map(i=>B.get(i))])
-
- if(slot)add(m,'b','Đến '+slot+'  ·  '+num(A.get(slot))+' / '+num(B.get(slot))+' EA  ·  '+change(diff(A.get(slot),B.get(slot))))
- if(data.version===2){
- const filter=add(m,'div','','key'),fields={}
- for(let field of ['model','line']){
- let sel=fields[field]=add(filter,'select','');sel.ariaLabel='Theo giờ · '+field
- sel.add(new Option('Tất cả '+field,''))
- for(let value of new Set([...rows,...(old?.rows||[])].map(r=>r[field]).filter(Boolean)))sel.add(new Option(value,value))
+ const switches=add(m,'div','','key')
+ const chart=add(m,'div','')
+ for(const [id,title] of [['All','2 ca'],['A','Ca A'],['C','Ca C']]){
+  const button=add(switches,'button',title)
+  button.value=id
+  button.onclick=()=>{hourlyShift=id;paintHours()}
  }
- const run=add(filter,'button','So sánh chi tiết'),area=add(m,'div','')
- run.onclick=async()=>{
- run.disabled=true;area.textContent='Đang đọc NextERP…'
- try{
- const f={line:fields.line.value,model:fields.model.value}
- const [a,b]=await Promise.all([read(d,true,f),read(prev,true,f)])
- if(!valid())return
- area.replaceChildren()
- if(!a.kpi){add(area,'b','Chưa có dữ liệu cho bộ lọc này');return}
- add(area,'b',[f.model,f.line].filter(Boolean).join(' · ')+'  |  ST Final '+pct(a.kpi.eff_st)+' / '+pct(b.kpi?.eff_st)+'  |  Mục tiêu '+num(a.kpi.target)+' EA')
- let aa=cum(a.hours),bb=cum(b.hours),ls=[...aa.keys()]
- plot(area,ls,[ls.map(i=>aa.get(i)),ls.map(i=>bb.get(i))])
- }catch{area.textContent='Không tải được chi tiết.'}finally{run.disabled=false}
+ function paintHours(){
+  for(const button of switches.children){
+   const selected=button.value===hourlyShift
+   button.setAttribute('aria-pressed',String(selected))
+   button.style.cssText=selected?'background:#133d78;color:white':''
+  }
+  chart.replaceChildren()
+  const legend=key(chart)
+  add(legend,'span',hourlyShift==='A'?'08h → 19h':hourlyShift==='C'?'20h → 07h':'08h → 07h')
+  const selected=r=>hourlyShift==='All'||(rank(r.label)<12?'A':'C')===hourlyShift
+  const a=cum(hours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
+  const ls=[...a.keys()],common=ls.filter(l=>b.has(l)).at(-1)
+  if(dailyGoal)add(legend,'strong','┄ Line Confirm cả ngày · '+qty(dailyGoal)+' EA').style.color='#ac5500'
+  plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',dailyGoal)
+  if(common){
+   const delta=a.get(common)-b.get(common)
+   add(chart,'b','Đến '+common+' · '+qty(a.get(common))+' / '+qty(b.get(common))+' EA · '+(delta>0?'+':'')+qty(delta)+' EA so với hôm trước')
+  }
+  if(dailyGoal&&ls.length){
+   const end=ls.at(-1),gap=dailyGoal-A.get(end)
+   add(chart,'div','Cả ngày đến '+end+' · '+qty(A.get(end))+' EA · '+(gap===0?'Đạt Line Confirm':(gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(gap))+' EA so với Line Confirm')).style.color=gap>0?'#ac5500':'#008561'
+  }
  }
- }
- let detail=add(m,'details','');add(detail,'summary','Sản lượng từng giờ');bars(detail,hours,(old?.hours||[]).filter(r=>A.has(r.label)),'label',!!p)
+ paintHours()
  if(data.forecastAvailable){
  const fc=panel(out,'NextERP · Sản lượng tuần (EA)','forecast')
  const info=add(fc,'div','Đang tải…','key')
@@ -330,30 +339,33 @@ function render(data,old,read,valid){
  weekCard.querySelector('strong').textContent=complete?qty(done):'—'
  weekCard.querySelector('small').textContent=remaining==null?'Còn lại —':(remaining<0?'Vượt ':'Còn lại ')+qty(Math.abs(remaining))
  weekCard.title='Thực tế đến '+vn(d)+' · Kế hoạch '+qty(target)+' EA'
- info.textContent='Thực tế / Kế hoạch · '+(f?qty(target)+' EA':res?'Chưa có kế hoạch':'Lỗi tải kế hoạch')
- const strip=add(fc,'div','','weekstrip')
+ info.textContent='Kế hoạch tuần · '+(f?qty(target)+' EA'+(f.draft?' · Chưa chốt':''):res?'Chưa có kế hoạch':'Lỗi tải kế hoạch')
+ add(info,'b','● Kế hoạch')
+ add(info,'b','● Thực tế')
+ const wrap=add(fc,'div','','scroll'),strip=add(wrap,'div','')
+ strip.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);min-width:760px;gap:4px'
+ const peak=Math.max(1,...[...actual,...calendar.map(x=>x.qty)].filter(Number.isFinite))
  calendar.forEach((x,i)=>{
- const cell=add(strip,'button','',x.day===d?'chosen':'')
- cell.onclick=()=>{date.value=x.day;date.dispatchEvent(new Event('change'))}
- add(cell,'small',vn(x.day).slice(0,5))
- add(cell,'b',actual[i]===undefined?'Lỗi':qty(actual[i]))
- add(cell,'small','/ '+qty(x.qty))
+  const cell=add(strip,'button','')
+  cell.style.cssText='min-width:0;padding:8px 1px;background:'+(x.day===d?'#eaf3ff':'transparent')+';border:0'
+  cell.onclick=()=>{date.value=x.day;date.dispatchEvent(new Event('change'))}
+  const pair=add(cell,'div','')
+  pair.style.cssText='display:flex;align-items:end;justify-content:center;gap:2px;height:178px;border-bottom:1px solid #cedbea;margin-bottom:6px'
+  for(const [v,color] of [[x.qty,'#164eaa'],[actual[i],'#008561']]){
+   const bar=add(pair,'div','')
+   bar.style.cssText='width:47%;max-width:68px;font-size:12px;font-weight:600;color:'+color
+   add(bar,'span',v===undefined?'Lỗi':Number.isFinite(v)?qty(v):'—')
+   add(bar,'div','').style.cssText='border-radius:4px 4px 0 0;margin:4px 7% 0;background:'+color+';height:'+(Number.isFinite(v)?148*v/peak:0)+'px'
+  }
+  add(cell,'b',vn(x.day).slice(0,5))
  })
  }
  loadWeek()
  }
- const controls=add(m,'div','','tools compareTools')
- m.insertBefore(controls,detail)
- const pick=add(controls,'select','')
- pick.ariaLabel='Mốc so sánh model và line'
- for(const h of labels.filter(i=>B.has(i)))pick.add(new Option('Lũy kế đến '+h,h))
- pick.value=slot||''
- const compare=add(controls,'button','Đối chiếu lại')
- compare.disabled=pick.disabled=!slot||data.version!==2
  const ticker=add(out,'div','','ticker')
  out.insertBefore(ticker,m)
  ticker.tabIndex=0
- const summary=add(ticker,'small',!slot?'Không có mốc giờ chung':data.version!==2?'Cần cập nhật API để lọc theo giờ':'Chọn mốc để đối chiếu hai ngày')
+ const summary=add(ticker,'small',!slot?'Không có mốc giờ chung':data.version!==2?'Cần cập nhật API để lọc theo giờ':'Đang đối chiếu từng line theo ca…')
  const grid=add(out,'div','','panels'),panels=[]
  for(let [field,title] of [['model','model'],['line','line']]){
  const box=panel(grid,'Sản lượng theo '+title,field+'s')
@@ -377,9 +389,7 @@ function render(data,old,read,valid){
  }
  const memo=new Map()
  async function sync(){
- const h=pick.value
- if(!h||compare.disabled)return
- compare.disabled=pick.disabled=true
+ const h=slot
  ticker.replaceChildren(summary)
  summary.className=""
  const cutoff=rank(h)
@@ -400,7 +410,10 @@ function render(data,old,read,valid){
  if(!valid())return
  if(!name||name==='All')throw Error()
  let qty
- if(done)qty=sum(day.rows.filter(r=>r[field]===name))
+ if(done&&(field!=='line'||cutoff<12)){
+  qty=sum(day.rows.filter(r=>r[field]===name))
+  if(field==='line')memo.set(JSON.stringify([day.date,field,name]),[{label:h,output:qty}])
+ }
  else{
  const key=JSON.stringify([day.date,field,name])
  summary.textContent='Đang đối chiếu '+name+' · '+h
@@ -430,28 +443,41 @@ function render(data,old,read,valid){
  bars(body,a,b,field,true,true)
  const losses=b.map(x=>[x[field],x.output-(a.find(y=>y[field]===x[field])?.output||0),x.output]).filter(x=>x[1]>=x[2]*.1).sort((x,y)=>y[1]-x[1])
  ;(field==='model'?modelAlert:lineAlert)(losses.map(([name,lost,base])=>[name,h+' · −'+num(lost)+' EA · '+pct(lost*100/base)]))
- if(field==='model')for(const x of b){
- const v=a.find(y=>y.model===x.model)?.output||0
- if(v<x.output)gaps.push({name:x.model,lost:x.output-v})
+ if(field==='line'){
+  const names=new Set([...a,...b].map(x=>x.line))
+  for(const shift of ['A','C']){
+   if(shift==='C'&&cutoff<12)continue
+   if(![data,old].every(day=>day.hours.some(r=>rank(r.label)<=cutoff&&(rank(r.label)<12?'A':'C')===shift))){
+    gaps.push('Ca '+shift+': Thiếu dữ liệu so sánh')
+    continue
+   }
+   const losses=[]
+   for(const name of names){
+    const amount=day=>(memo.get(JSON.stringify([day.date,field,name]))||[]).reduce((n,r)=>{
+     const t=rank(r.label)
+     return n+(t<=cutoff&&(t<12?'A':'C')===shift?r.output:0)
+    },0)
+    const lost=amount(old)-amount(data)
+    if(lost>0)losses.push({name,lost})
+   }
+   gaps.push('Ca '+shift+': '+(losses.length?losses.sort((a,b)=>b.lost-a.lost).map(x=>'▼ '+x.name+' −'+num(x.lost)+' EA').join('　 '):'Không có line hụt'))
+  }
  }
  })
- summary.textContent=gaps.length?gaps.sort((a,b)=>b.lost-a.lost).map(x=>'▼ '+x.name+'  −'+num(x.lost)+' EA').join('　　 '):'✓ Không có model hụt'
+ summary.textContent=gaps.join('　　 •　　 ')
  if(gaps.length){
  summary.className='tickerItem'
  ticker.style.setProperty('--speed',Math.max(13,summary.textContent.length/8)+'s')
  const copy=summary.cloneNode(true);copy.setAttribute('aria-hidden','true');ticker.append(copy)
  }
  }catch{modelAlert([],"Chưa khớp dữ liệu");lineAlert([],"Chưa khớp dữ liệu");unpaired("Chỉ hiển thị ngày chọn");memo.clear();summary.textContent='Dữ liệu chưa khớp hoặc tải chưa đủ. Nhấn Cập nhật để thử lại.'}
- finally{compare.disabled=pick.disabled=false}
  }
- compare.onclick=()=>{memo.clear();sync()}
- pick.onchange=sync
  showPage=tab=>{
  if(!valid())return
  if(tab!=='production'&&!loaded){loaded=true;revenue()}
  if(tab==='action')checkST()
  }
- if(!compare.disabled)sync()
+ if(slot&&data.version===2)sync()
  else unpaired(summary.textContent)
  showPage(host.dataset.view)
  const mix=panel(grid,'Cơ cấu sản lượng · EA','mix')
