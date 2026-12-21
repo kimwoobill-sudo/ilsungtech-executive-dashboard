@@ -29,6 +29,37 @@ export function operationsReader(env, request = fetch) {
   if (!result.message || result.exc) throw new Error('Invalid ERP response')
   return result.message
  }
+ async function employeeMovement(date){
+  const monday=new Date(Date.parse(date));monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7)
+  const start=[date.slice(0,8)+'01',monday.toISOString().slice(0,10)].sort()[0]
+  const events=new Map()
+  const official=value=>/^(ct|chinhthuc|official|permanent|fulltime)$/.test(String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,''))
+  for(const field of ['date_of_joining','relieving_date']){
+   let offset=0
+   for(;;){
+    const params=new URLSearchParams({fields:JSON.stringify(['employment_type',field,...(field==='relieving_date'?['status']:[])]),
+     filters:JSON.stringify([[field,'between',[start,date]],...(field==='relieving_date'?[['status','=','Left']]:[])]),
+     limit_start:String(offset),limit_page_length:'500',order_by:'name asc'})
+    const response=await request('https://next.il-sungtech.com/api/resource/Employee?'+params,{
+     headers:{Authorization:'token '+key+':'+secret,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(25000)})
+    if(!response.ok)throw Error('Employee source unavailable')
+    const payload=await response.json()
+    if(!Array.isArray(payload.data))throw Error('Invalid Employee response')
+    for(const row of payload.data){
+     if(!official(row.employment_type))continue
+     const d=row[field]
+     if(!validDay(d)||d<start||d>date)throw Error('Invalid Employee date')
+     const value=events.get(d)||{date:d,joined:0,left:0}
+     value[field==='date_of_joining'?'joined':'left']++
+     events.set(d,value)
+    }
+    if(payload.data.length<500)break
+    offset+=500
+    if(offset>=10000)throw Error('Employee pagination incomplete')
+   }
+  }
+  return {start,end:date,source:'Employee',basis:'official-effective-date',events:[...events.values()].sort((a,b)=>a.date.localeCompare(b.date))}
+ }
  async function read(report, date) {
   if (!validDay(date)) throw new Error('Invalid date')
   if (!available.includes(report)) throw new Error('Unavailable report')
@@ -59,7 +90,9 @@ export function operationsReader(env, request = fetch) {
    get('ilsungtech_erp.api.workforce_report.get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''}),
    get('ilsungtech_erp.api.workforce_report.get_department_standard_report',{period:'day',date,to_date:''}).catch(()=>null)
   ])
-  return activeAttendance(attendance,date,standard)
+  const result=activeAttendance(attendance,date,standard)
+  result.movement=await employeeMovement(date).catch(()=>null)
+  return result
  }
  return {available,read}
 }

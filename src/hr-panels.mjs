@@ -61,12 +61,29 @@ export async function renderHR(root,data,day,read,valid,ui){
    if(rate!=null)td.style.background=rate>=95?'#83c9ac':rate>=90?'#f2d38b':'#e89590'
   }
  }
- const officialHires=data.hires?.filter(r=>group(r.type)===0)
- const movement=chart('Vào mới và nghỉ việc · Chính thức','bar',['Ngày','Tuần','Tháng'],[
-  {label:'Vào mới',data:['today','week','month'].map(k=>officialHires?.length?officialHires.reduce((n,r)=>n+r[k],0):null)},
-  {label:'Nghỉ việc',data:[null,null,null],backgroundColor:'#d95551'}
+ const movement=chart('Vào mới và nghỉ việc · Chính thức','bar',[],[
+  {label:'Vào mới',data:[]},{label:'Nghỉ việc',data:[],backgroundColor:'#d95551'}
  ])
- add(movement.el,'p','Chỉ tính nhân viên chính thức. Chưa kết nối dữ liệu Employee Separation để thống kê nghỉ việc.')
+ const period=add(movement.el,'select');period.ariaLabel='Kỳ biến động nhân viên chính thức'
+ for(const [value,label] of [['day','Ngày'],['week','Tuần'],['month','Tháng']])add(period,'option',label).value=value
+ period.onchange=()=>{
+  const buckets=new Map(),source=data.movement
+  if(!source){movement.instance.data.labels=[];movement.instance.update();return}
+  for(let d=source.start;d<=source.end;d=new Date(Date.parse(d)+86400000).toISOString().slice(0,10)){
+   let key=d
+   if(period.value==='month')key=d.slice(0,7)
+   if(period.value==='week'){const dt=new Date(d);dt.setUTCDate(dt.getUTCDate()-(dt.getUTCDay()+6)%7);key=dt.toISOString().slice(0,10)}
+   const row=buckets.get(key)||{joined:0,left:0}
+   const event=source.events.find(r=>r.date===d)
+   row.joined+=event?.joined||0;row.left+=event?.left||0;buckets.set(key,row)
+  }
+  movement.instance.data.labels=[...buckets.keys()]
+  movement.instance.data.datasets[0].data=[...buckets.values()].map(r=>r.joined)
+  movement.instance.data.datasets[1].data=[...buckets.values()].map(r=>-r.left)
+  movement.instance.update()
+ }
+ period.onchange()
+ add(movement.el,'p',data.movement?'Vào mới theo ngày gia nhập · Nghỉ theo Relieving Date, trạng thái Left · Nghỉ việc biểu diễn phía âm. Kỳ đầu/cuối chỉ gồm ngày trong phạm vi '+data.movement.start+' → '+data.movement.end:'Chưa đọc được dữ liệu Employee. Kiểm tra quyền đọc và cấu hình nguồn.')
  const staffing=data.staffing?.filter(r=>r.date===day)||[]
  chart('Tiêu chuẩn và thực tế theo phòng ban','bar',staffing.map(r=>r.department),[{label:'Tiêu chuẩn',data:staffing.map(r=>r.target)},{label:'Working',data:staffing.map(r=>r.working)}])
  if(!staffing.length)add(grid,'p','Chưa có định biên theo phòng ban ngày '+day+'.')
