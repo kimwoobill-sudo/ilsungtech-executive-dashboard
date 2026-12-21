@@ -174,3 +174,12 @@ Theo xác nhận của chủ dự án, Rear dùng chung được gom toàn bộ 
 vào một model đại diện, ưu tiên model có Block 3. Nếu không có Block 3 thì dùng
 model đầu tiên nguồn ERP trả về. Không nhân tổng tiền cho từng model dùng chung.
 Biểu đồ có bảng đối chiếu mã, danh sách model và model đại diện.
+
+## Chuẩn hóa Pending Rear và heatmap
+Pending Rear tiếp tục gom model đại diện về model chính, ví dụ S741 Block 3
+và S741 cùng thuộc S741. Cộng cả số lượng và USD của mỗi mã đúng một lần.
+Top 7 chỉ hiển thị biểu đồ với code/model/USD, không kèm bảng chi tiết.
+Nguồn phát sinh model/ngày được chủ dự án chỉ định là
+https://next.il-sungtech.com/desk/stock/material-request-report.
+Nguồn này hiện yêu cầu đăng nhập trong môi trường trợ lý, chưa xác minh API/schema.
+Không suy diễn việc đã kết nối nguồn này từ URL màn hình.

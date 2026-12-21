@@ -9,13 +9,28 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const colors=['#164eaa','#008561','#df7928','#8055c7']
  function chart(title,type,labels,sets,options={}){
   const el=panel(title,'USD',grid),wrap=add(el,'div');wrap.className='lossPlot'
-  const canvas=add(wrap,'canvas')
+  const content=add(wrap,'div');content.style.height='100%'
+  if(options.minChartWidth)content.style.minWidth=options.minChartWidth+'px'
+  const canvas=add(content,'canvas')
   const instance=new Chart(canvas,{plugins:[{id:'lossLabels',afterDatasetsDraw(c){
+   if(c.options.structureLabels){
+    const ctx=c.ctx;ctx.save();ctx.textAlign='right';ctx.font='bold 11px '+Chart.defaults.font.family
+    c.data.datasets.forEach((ds,k)=>{
+     const i=ds.data.findLastIndex(Number.isFinite),point=c.getDatasetMeta(k).data[i]
+     if(i<0||!point||ds.data[i]===0)return
+     ctx.fillStyle=k?'#9c6d18':'#164eaa'
+     ctx.fillText(ds.label+' '+format(Math.round(ds.data[i]))+' USD',c.chartArea.right,point.y-9)
+    });ctx.restore();return
+   }
+   if(c.options.hideFigures)return
    if(!c.options.water){
     const ctx=c.ctx,meta=c.getDatasetMeta(0),values=c.data.datasets[0]?.data||[]
     ctx.save();ctx.font='bold 10px '+Chart.defaults.font.family;ctx.textAlign='center';ctx.fillStyle='#18364a'
     meta.data.forEach((point,i)=>{const value=values[i];if(!Number.isFinite(value))return
-     if(c.options.verticalLabels){
+     if(c.options.quantityValues){
+      ctx.save();ctx.translate(point.x,point.y-7);ctx.rotate(-Math.PI/2);ctx.textAlign='left'
+      ctx.fillText(format(c.options.quantityValues[i])+' EA · '+format(Math.round(value))+' USD',0,0);ctx.restore()
+     }else if(c.options.verticalLabels){
       ctx.save();ctx.translate(point.x,point.y-7);ctx.rotate(-Math.PI/2);ctx.textAlign='left';ctx.fillText(format(Math.round(value)),0,0);ctx.restore()
      }else ctx.fillText(format(Math.round(value)),point.x,Math.max(c.chartArea.top+11,point.y-8))
     });ctx.restore();return
@@ -93,7 +108,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  })
  const structure=structures()
  const area=chart('Cơ cấu Pending Loss · Rear và vật liệu nhỏ','line',labels,[{label:'Rear',data:structure.map(r=>r?.rear??null),fill:'origin',stack:'loss',borderWidth:2,backgroundColor:'#347ea499'},
-  {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:'-1',stack:'loss',borderWidth:2,backgroundColor:'#dfad5599'}],{scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},spanGaps:false})
+  {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:'-1',stack:'loss',borderWidth:2,backgroundColor:'#dfad5599'}],{structureLabels:true,scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},spanGaps:false})
  const heat=panel('Heatmap Loss phát sinh theo model và ngày','USD · Dấu — khi chưa đủ số liệu đối chiếu ngày',grid)
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
  const previousSnapshots=new Map()
@@ -127,42 +142,36 @@ export async function renderLoss(root,data,day,read,valid,ui){
   requestAnimationFrame(()=>heatWrap.scrollLeft=heatWrap.scrollWidth)
  }
  drawHeat()
- const rearModels=aggregate(data.codes.filter(r=>kindOf(r)==='rear'),'remaining')
- const rear=chart('Pending Rear theo model','bar',[...rearModels.keys()],[{label:'Pending Rear (USD)',data:[...rearModels.values()]}],{verticalLabels:true,layout:{padding:{top:50}}})
- const shared=data.codes.filter(r=>kindOf(r)==='rear'&&/[,;\n|]/.test(r.models||''))
- if(shared.length)add(rear.el,'small',shared.length+' mã dùng chung · '+format(shared.reduce((n,r)=>n+r.remaining,0),'USD')+'. Gom theo model đại diện, ưu tiên Block 3; nếu không có, lấy model đầu tiên. Mỗi mã chỉ tính một lần.')
- if(shared.length){
-  const details=add(rear.el,'details'),summary=add(details,'summary','Xem các mã Rear dùng chung')
-  const wrap=add(details,'div');wrap.className='scroll'
-  const table=add(wrap,'table'),head=add(table,'tr')
-  for(const text of ['Code','Các model sử dụng','Model đại diện','Giá trị USD'])add(head,'th',text)
-  for(const code of shared){
-   const tr=add(table,'tr')
-   for(const value of [code.code,code.models,modelName(code),format(code.remaining)])add(tr,'td',value)
-  }
+ const mainModel=code=>{
+  const representative=modelName(code)
+  return representative==='Chưa có model'?representative:(representative.match(/^[A-Za-z]+[0-9]+[A-Za-z]?(?=\s|$|Block)/)?.[0]||representative.split(/\s+/)[0])
  }
+ const rearValues=new Map(),rearQty=new Map()
+ for(const code of data.codes.filter(r=>kindOf(r)==='rear')){
+  const model=mainModel(code)
+  rearValues.set(model,(rearValues.get(model)||0)+code.remaining)
+  rearQty.set(model,(rearQty.get(model)||0)+code.qty)
+ }
+ const rearNames=[...rearValues.keys()].sort((a,b)=>rearValues.get(b)-rearValues.get(a))
+ chart('Pending Rear theo model chính','bar',rearNames,[{label:'Pending Rear (USD)',data:rearNames.map(m=>rearValues.get(m))}],
+  {quantityValues:rearNames.map(m=>rearQty.get(m)),layout:{padding:{top:110}},minChartWidth:Math.max(600,rearNames.length*80),
+   scales:{x:{ticks:{autoSkip:false,maxRotation:0}},y:{beginAtZero:true}}})
  function topCodes(title,positive){
-  const result=chart(title,'bar',[],[{label:'Giá trị (USD)',data:[]}],{verticalLabels:true,layout:{padding:{top:50}}})
+  const result=chart(title,'bar',[],[{label:'Giá trị (USD)',data:[]}],{hideFigures:true,minChartWidth:770,scales:{x:{ticks:{autoSkip:false,maxRotation:0,font:{size:11}}},y:{beginAtZero:true}}})
   const label=add(result.el,'label','Loại vật tư'),select=add(label,'select')
   for(const [value,text] of [['rear','Rear'],['vl','Vật liệu nhỏ']])add(select,'option',text).value=value
-  const details=add(result.el,'div');details.className='scroll'
+  const empty=add(result.el,'small','')
   function update(){
    const kind=select.value||'rear'
    const rows=data.codes.filter(r=>kindOf(r)===kind&&r.remaining>0&&(!positive||r.qty>0)).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
-   result.instance.data.labels=rows.map(r=>r.code)
+   result.instance.data.labels=rows.map(r=>[r.code,kindOf(r)==='rear'?mainModel(r):modelName(r),format(Math.round(r.remaining))+' USD'])
    result.instance.data.datasets[0].data=rows.map(r=>r.remaining)
    result.instance.options.plugins.tooltip={callbacks:{label:c=>{
     const r=rows[c.dataIndex];return [format(r.remaining,'USD'),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
    }}}
    result.instance.update()
-   details.replaceChildren()
-   const table=add(details,'table'),head=add(table,'tr')
-   for(const text of ['Line','Code','Model','Số lượng','Giá trị USD'])add(head,'th',text)
-   for(const r of rows){
-    const tr=add(table,'tr')
-    for(const value of [r.line||'—',r.code,r.models||'—',format(r.qty)+(r.unit?' '+r.unit:''),format(r.remaining)])add(tr,'td',value)
-   }
-   if(!rows.length)add(details,'p','Không có mã phù hợp.')
+   empty.textContent=rows.length?'':'Không có mã phù hợp.'
+
   }
   select.onchange=update;update()
  }

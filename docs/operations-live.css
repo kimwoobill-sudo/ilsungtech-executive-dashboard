@@ -106,3 +106,8 @@
 .lossHeat table{border-collapse:separate;border-spacing:0;min-width:max-content}
 .lossHeat th:first-child{position:sticky;left:0;background:#f5f8fc;z-index:2;min-width:130px}
 .lossHeat td{min-width:70px;text-align:right}
+
+.lossPlot{overflow-x:auto;overflow-y:hidden}
+.lossGrid .lossHeat{max-height:none}
+.lossHeat tr:first-child th{position:sticky;top:0;background:#f5f8fc;z-index:3}
+.lossHeat tr:first-child th:first-child{z-index:4}
