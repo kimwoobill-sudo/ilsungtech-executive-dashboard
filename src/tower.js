@@ -128,10 +128,9 @@ const board=(()=>{
   const controls=each([0,1,2,5,3,4],i=>'<button data-period="'+i+'" aria-pressed="'+(i===periodIndex)+'">'+periods[i]+'</button>')
   root.innerHTML=`<div class="tbar"><div class="tperiod">${controls}</div>
   <input type="date" aria-label="Ngày trong kỳ" min="2020-01-01" max="${today}" value="${when}" ${periodIndex===4?'hidden':''}>
-  <details><summary>Thêm</summary><div>${toggle}
+  <details><summary>Thêm</summary><div><button onclick="resetOverview();draw()">Cập nhật</button>
   <button id="installApp">Cài ứng dụng</button>
-  <button onclick="board.more(1)">Forecast tháng</button><button onclick="board.more(2)">Kế hoạch</button>
-  <button onclick="board.more(0)">Phân tích chi tiết</button></div></details></div>
+</div></details></div>
   ${periodIndex===4?rangeForm():''}
   <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':'GMES & dữ liệu đã nhập'} · VND</div>
   <div class="tkpis">${each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],t=>'<div>'+t+'<strong>…</strong></div>')}</div>

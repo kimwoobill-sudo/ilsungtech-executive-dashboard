@@ -60,7 +60,7 @@ function plot(box,labels,series,unit='',goals=[]){
   const color='#dc7414'
   draw('polyline',{points:goals.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:color,'stroke-width':2.5,'stroke-dasharray':'9 5'})
   goals.forEach((v,i)=>{
-   label(i,18,qty(v),color)
+   label(i,Math.min(compact?158:280,Math.max(14,y(v)+32)),qty(v),color)
    draw('circle',{cx:x(i),cy:y(v),r:4,fill:color})
   })
  }

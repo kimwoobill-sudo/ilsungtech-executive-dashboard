@@ -100,3 +100,9 @@
 .lossGrid>article:first-child{grid-column:1/-1}
 .lossPlot{height:290px}
 @media(max-width:850px){.lossGrid{grid-template-columns:minmax(0,1fr)}.lossPlot{height:250px}}
+
+.lossGrid{align-items:start}
+.lossHeat{overflow:auto;max-height:none}
+.lossHeat table{border-collapse:separate;border-spacing:0;min-width:max-content}
+.lossHeat th:first-child{position:sticky;left:0;background:#f5f8fc;z-index:2;min-width:130px}
+.lossHeat td{min-width:70px;text-align:right}

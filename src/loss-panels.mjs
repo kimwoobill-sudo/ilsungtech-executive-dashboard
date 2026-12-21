@@ -10,14 +10,20 @@ export async function renderLoss(root,data,day,read,valid,ui){
   const el=panel(title,'USD',grid),wrap=add(el,'div');wrap.className='lossPlot'
   const canvas=add(wrap,'canvas')
   const instance=new Chart(canvas,{plugins:[{id:'lossLabels',afterDatasetsDraw(c){
-   if(!c.options.water)return
+   if(!c.options.water){
+    const ctx=c.ctx,meta=c.getDatasetMeta(0),values=c.data.datasets[0]?.data||[]
+    ctx.save();ctx.font='bold 10px '+Chart.defaults.font.family;ctx.textAlign='center';ctx.fillStyle='#18364a'
+    meta.data.forEach((point,i)=>{const value=values[i];if(!Number.isFinite(value))return
+     ctx.fillText(format(Math.round(value)),point.x,Math.max(c.chartArea.top+11,point.y-8))
+    });ctx.restore();return
+   }
    const ctx=c.ctx,bars=c.getDatasetMeta(0).data,values=c.data.datasets[0].data
    ctx.save();ctx.font='bold 11px '+Chart.defaults.font.family;ctx.textAlign='center';ctx.fillStyle='#18364a'
    bars.forEach((bar,i)=>{
     const pair=values[i],delta=pair[1]-pair[0],last=i===bars.length-1
     ctx.fillText((i>0&&!last&&delta>0?'+':'')+format(Math.round(last?pair[1]:delta)),bar.x,Math.min(c.scales.y.getPixelForValue(pair[0]),c.scales.y.getPixelForValue(pair[1]))-8)
    });ctx.restore()
-  }}],type,data:{labels,datasets:sets.map((r,i)=>({backgroundColor:colors[i%4],borderColor:colors[i%4],borderWidth:type==='line'?2:0,borderRadius:3,...r}))},
+  }}],type,data:{labels,datasets:sets.map((r,i)=>({backgroundColor:colors[i%4],borderColor:colors[i%4],borderWidth:type==='line'||r.type==='line'?2:0,borderRadius:3,...r}))},
    options:{animation:false,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>c.dataset.label+' · '+format(Array.isArray(c.raw)?c.raw[1]-c.raw[0]:c.raw)}}},scales:{y:{beginAtZero:true}},...options}})
   return {el,instance}
  }
@@ -45,18 +51,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
   {label:'Tỷ lệ giảm / phát sinh (%)',type:'line',yAxisID:'rate',data:issued.map((v,i)=>v>0&&saving[i]!=null?100*saving[i]/v:null)}],
   {scales:{y:{beginAtZero:true,title:{display:true,text:'USD'}},rate:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'%'}}}})
  add(dual.el,'small','Xử lý giảm tính theo chênh lệch Saving lũy kế giữa hai ngày liên tiếp. Dấu — khi thiếu ngày đối chiếu.')
- const fx=window.lossUsdRate?.(day)??26200
- const revenue=await read(day,true,{report:'revenue',period:'month'}).catch(()=>null)
- if(!valid())return
- const revenueDays=new Map((revenue?.revenue?.daily||[]).map(r=>[r.date,r.amount/fx]))
- const rates=history.map((h,i)=>revenueDays.get(h.date)>0&&issued[i]!=null?100*issued[i]/revenueDays.get(h.date):null)
- chart('Xu hướng giá trị và tỷ lệ Loss','bar',labels,[{label:'Loss phát sinh (USD)',data:issued},
-  {label:'Loss / doanh thu (%)',type:'line',yAxisID:'rate',data:rates}],
-  {scales:{y:{beginAtZero:true,title:{display:true,text:'USD'}},rate:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'%'}}}})
- const ratio=chart('Tỷ lệ Loss / doanh thu','line',labels,[{label:'Loss phát sinh / doanh thu (%)',data:rates}],
-  {scales:{y:{beginAtZero:true,ticks:{callback:v=>v+'%'}}}})
- add(ratio.el,'small','Quy doanh thu sang USD · 1 USD = '+format(fx,'VND')+' · Tỷ giá chỉnh trong Quản trị theo tháng.')
- if(!rates.some(Number.isFinite))add(ratio.el,'p','Chưa đủ doanh thu cùng ngày để tính tỷ lệ.')
+ chart('Loss phát sinh theo ngày','line',labels,[{label:'Loss phát sinh (USD)',data:issued}])
  function pareto(title,rows){
   const sorted=rows.filter(r=>Number.isFinite(r.value)&&r.value>0).sort((a,b)=>b.value-a.value)
   const top=sorted.slice(0,7),other=sorted.slice(7).reduce((n,r)=>n+r.value,0)
@@ -68,14 +63,17 @@ export async function renderLoss(root,data,day,read,valid,ui){
    {scales:{y:{beginAtZero:true},rate:{min:0,max:100,position:'right',grid:{drawOnChartArea:false},ticks:{callback:v=>v+'%'}}}})
   if(!top.length)add(p.el,'p','Chưa có giá trị dương phù hợp.')
  }
- const models=new Map();let unallocated=0
- for(const code of data.codes){
-  const model=code.models?.trim()
-  if(!model||/[,;\n|]/.test(model)){unallocated+=Math.max(0,code.issued);continue}
-  models.set(model,(models.get(model)||0)+code.issued)
+ const modelName=code=>{
+  const name=code.models?.trim()
+  return !name||/[,;\n|]/.test(name)?'Chưa phân bổ':name
  }
+ const aggregate=(codes,field)=>{
+  const result=new Map()
+  for(const code of codes||[]){const name=modelName(code);result.set(name,(result.get(name)||0)+(code[field]||0))}
+  return result
+ }
+ const models=aggregate(data.codes,'issued')
  pareto('Pareto Loss phát sinh theo model',[...models].map(([label,value])=>({label,value})))
- if(unallocated)add(grid,'p',format(unallocated,'USD')+' phát sinh chưa phân bổ model duy nhất, chưa đưa vào Pareto model.')
  chart('Xu hướng Pending Loss lũy kế theo ngày','line',labels,[{label:'Pending Loss',data:history.map(h=>h.snapshot?.totals.current??series.get(h.date)?.current??null)}])
  const structures=()=>history.map(h=>{
   if(!h.snapshot)return null
@@ -86,8 +84,39 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const structure=structures()
  const area=chart('Cơ cấu Pending Loss · Rear và vật liệu nhỏ','line',labels,[{label:'Rear',data:structure.map(r=>r?.rear??null),fill:true,stack:'loss',backgroundColor:'#164eaa66'},
   {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:true,stack:'loss',backgroundColor:'#df792866'}],{scales:{y:{stacked:true,beginAtZero:true}}})
- const heat=panel('Heatmap Loss theo model và line','',grid)
- add(heat,'p','Nguồn hiện chưa có giá trị Loss giao nhau giữa model và line cùng sản lượng tương ứng. Chưa thể tính đúng VND/EA.')
+ const heat=panel('Heatmap Loss phát sinh theo model và ngày','USD · Dấu — khi chưa đủ số liệu đối chiếu ngày',grid)
+ const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
+ const previousSnapshots=new Map()
+ function dailyModels(i){
+  const h=history[i],current=h.snapshot
+  if(!current)return null
+  const previousDate=new Date(Date.parse(h.date)-86400000).toISOString().slice(0,10)
+  const previous=history.find(r=>r.date===previousDate)?.snapshot||previousSnapshots.get(previousDate)
+  if(!h.date.endsWith('-01')&&!previous)return null
+  const now=aggregate(current.codes,'issued'),before=h.date.endsWith('-01')?new Map():aggregate(previous.codes,'issued')
+  const result=new Map([...new Set([...now.keys(),...before.keys()])].map(model=>[model,(now.get(model)||0)-(before.get(model)||0)]))
+  const total=[...result.values()].reduce((a,b)=>a+b,0)
+  const expected=current.dailyIssued??series.get(h.date)?.issued
+  return Number.isFinite(expected)&&Math.abs(total-expected)<.05?result:null
+ }
+ function drawHeat(){
+  heatWrap.replaceChildren()
+  const maps=history.map((_,i)=>dailyModels(i)),names=[...new Set([...models.keys(),...maps.flatMap(m=>m?[...m.keys()]:[])])].sort()
+  const table=add(heatWrap,'table'),head=add(table,'tr');add(head,'th','Model')
+  labels.forEach(label=>add(head,'th',label))
+  const max=Math.max(1,...maps.flatMap(m=>m?[...m.values()].map(Math.abs):[]))
+  for(const name of names){
+   const tr=add(table,'tr');add(tr,'th',name)
+   maps.forEach(map=>{
+    const value=map?map.get(name)||0:null,td=add(tr,'td',value==null?'—':format(Math.round(value)))
+    if(value!=null)td.style.background=value<0?'#b9dfcf':value===0?'#f1f5f9':value/max>.6?'#e89590':value/max>.3?'#f2d38b':'#b9dfcf'
+   })
+  }
+  requestAnimationFrame(()=>heatWrap.scrollLeft=heatWrap.scrollWidth)
+ }
+ drawHeat()
+ const rearModels=aggregate(data.codes.filter(r=>r.kind.toLowerCase()==='rear'),'remaining')
+ chart('Pending Rear theo model','bar',[...rearModels.keys()],[{label:'Pending Rear (USD)',data:[...rearModels.values()]}])
  pareto('Top 7 mã Pending Loss cao nhất + Others',data.codes.map(r=>({label:r.code,value:r.remaining})))
  pareto('Top 7 mã tồn dương + Others · Theo giá trị',data.codes.filter(r=>r.qty>0).map(r=>({label:r.code,value:r.remaining})))
  // History already returned by ERP renders immediately. Enrich only the missing detail in background.
@@ -98,6 +127,12 @@ export async function renderLoss(root,data,day,read,valid,ui){
    if(h.date===day)continue
    h.snapshot=(await read(h.date,false,{report:'pending'}).catch(()=>null))?.pending??null
    if(!valid())return
+   const previousDate=new Date(Date.parse(h.date)-86400000).toISOString().slice(0,10)
+   if(!h.date.endsWith('-01')&&!history.some(r=>r.date===previousDate)&&!previousSnapshots.has(previousDate)){
+    previousSnapshots.set(previousDate,(await read(previousDate,false,{report:'pending'}).catch(()=>null))?.pending??null)
+   }
+   if(!valid())return
+   drawHeat()
    const next=savings(),mix=structures()
    dual.instance.data.datasets[1].data=next
    dual.instance.data.datasets[2].data=issued.map((v,j)=>v>0&&Number.isFinite(next[j])?100*next[j]/v:null)

@@ -57,37 +57,31 @@ export async function renderHR(root,data,day,read,valid,ui){
   return totals
  })
  chart('Cơ cấu nhân sự theo thời gian','bar',labels,names.map((label,i)=>({label,data:values.map(v=>v?.[i]??null),stack:'active'})),{scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}})
- const attendance=chart('Tỷ lệ đi làm theo ngày','line',labels,[])
- const select=add(attendance.el,'select');select.ariaLabel='Phân nhóm tỷ lệ đi làm'
- for(const [value,text] of [['shift','Theo ca'],['type','Theo loại nhân sự'],['department','Theo bộ phận']])add(select,'option',text).value=value
- const scale=add(attendance.el,'button','Xem đủ 0–100%');scale.type='button'
- let fullScale=false
- scale.onclick=()=>{fullScale=!fullScale;select.onchange()}
- const axisNote=add(attendance.el,'small','')
- select.onchange=()=>{
-  const field=select.value||'shift'
-  const groups=field==='type'?names:[...new Set(history.flatMap(h=>(h.data?.allRows||h.data?.rows||[]).map(r=>r[field])))]
-  attendance.instance.data.datasets=groups.map((label,i)=>({label,borderColor:colors[i%4],borderDash:[[],[7,4],[2,4]][i%3],pointStyle:['circle','rect','triangle'][i%3],pointRadius:3,spanGaps:false,data:history.map(h=>{
+ function attendanceChart(title,groups,match){
+  const result=chart(title,'line',labels,groups.map((label,i)=>({label,borderColor:colors[i%4],borderDash:[[],[7,4],[2,4]][i%3],pointRadius:3,spanGaps:false,data:history.map(h=>{
    if(!h.data)return null
-   const rows=(h.data.allRows||h.data.rows).filter(r=>(field==='type'?names[group(r.type)]:r[field])===label)
-   const work=rows.reduce((n,r)=>n+r.working,0),active=rows.reduce((n,r)=>n+r.working+r.off,0)
-   return active?100*work/active:null
-  })}))
-  const observed=attendance.instance.data.datasets.flatMap(ds=>ds.data).filter(Number.isFinite)
-  let lo=0,hi=100
-  if(!fullScale&&observed.length){
-   lo=Math.max(0,Math.floor((Math.min(...observed)-3)/5)*5)
-   hi=Math.min(100,Math.ceil((Math.max(...observed)+3)/5)*5)
-   if(hi-lo<10){lo=Math.max(0,hi-10);hi=Math.min(100,lo+10)}
+   const rows=h.data.rows.filter(r=>match(r,label))
+   const active=rows.reduce((n,r)=>n+r.working+r.off,0)
+   return active?100*rows.reduce((n,r)=>n+r.working,0)/active:null
+  })})))
+  const scale=add(result.el,'button','Xem đủ 0–100%');scale.type='button'
+  const note=add(result.el,'small','');let full=false
+  function update(){
+   const values=result.instance.data.datasets.flatMap(r=>r.data).filter(Number.isFinite)
+   let min=full||!values.length?0:Math.max(0,Math.floor((Math.min(...values)-3)/5)*5)
+   let max=full||!values.length?100:Math.min(100,Math.ceil((Math.max(...values)+3)/5)*5)
+   if(max-min<10)min=Math.max(0,max-10)
+   result.instance.options.scales.y={min,max,ticks:{callback:v=>v+'%'}}
+   note.textContent='Trục tỷ lệ '+min+'–'+max+'%'
+   scale.textContent=full?'Phóng vùng dữ liệu':'Xem đủ 0–100%'
+   result.instance.update()
   }
-  attendance.instance.options.scales.y={min:lo,max:hi,ticks:{callback:v=>v+'%',maxTicksLimit:6}}
-  attendance.instance.options.plugins.tooltip={callbacks:{label:ctx=>ctx.dataset.label+' · '+format(ctx.raw,'%')}}
-  scale.textContent=fullScale?'Phóng vùng dữ liệu':'Xem đủ 0–100%'
-  scale.setAttribute('aria-pressed',String(fullScale))
-  axisNote.textContent='Trục tỷ lệ '+lo+'–'+hi+'%'
-  attendance.instance.update()
+  scale.onclick=()=>{full=!full;update()};update()
  }
- select.onchange()
+ attendanceChart('Tỷ lệ đi làm Total theo ngày',['Total'],()=>true)
+ attendanceChart('Tỷ lệ đi làm theo nhóm',['Chính thức','Hướng nghiệp','Thời vụ'],(r,label)=>{
+  const i=group(r.type);return (i===0?'Chính thức':i===1?'Hướng nghiệp':'Thời vụ')===label
+ })
  const heat=panel('Heatmap tỷ lệ đi làm theo bộ phận','Xanh ≥95% · Vàng 90–95% · Đỏ <90%',grid),scroll=add(heat,'div');scroll.className='scroll hrHeatScroll'
  const table=add(scroll,'table'),head=add(table,'tr');add(head,'th','Bộ phận');labels.forEach(l=>add(head,'th',l))
  const departments=[...new Set(history.flatMap(h=>(h.data?.allRows||h.data?.rows||[]).map(r=>r.department)))]
@@ -117,14 +111,19 @@ export async function renderHR(root,data,day,read,valid,ui){
    const event=source.events.find(r=>r.date===d)
    row.joined+=event?.joined||0;row.left+=event?.left||0;buckets.set(key,row)
   }
-  movement.instance.data.labels=[...buckets.keys()]
+  movement.instance.data.labels=[...buckets.keys()].map(key=>{
+   if(period.value!=='week')return key
+   const end=new Date(Date.parse(key)+6*86400000).toISOString().slice(0,10)
+   const from=key<source.start?source.start:key,to=end>source.end?source.end:end
+   return from.slice(8)+'/'+from.slice(5,7)+'–'+to.slice(8)+'/'+to.slice(5,7)
+  })
   movement.instance.data.datasets[0].data=[...buckets.values()].map(r=>r.joined)
   movement.instance.data.datasets[1].data=[...buckets.values()].map(r=>-r.left)
   movement.el.querySelector('.hrPlot').style.height=Math.max(230,buckets.size*42)+'px'
   movement.instance.update()
  }
  period.onchange()
- add(movement.el,'p',data.movement?'Vào mới theo ngày gia nhập · Nghỉ theo Relieving Date, trạng thái Left · Nghỉ việc biểu diễn phía âm. Kỳ đầu/cuối chỉ gồm ngày trong phạm vi '+data.movement.start+' → '+data.movement.end:'Chưa đọc được dữ liệu Employee. Kiểm tra quyền đọc và cấu hình nguồn.')
+ add(movement.el,'p',data.movement?'Mỗi thanh là tổng của kỳ đã chọn, không phải riêng ngày đầu tuần. Vào mới theo ngày gia nhập · Nghỉ theo Relieving Date, trạng thái Left. Kỳ đầu/cuối chỉ gồm ngày trong phạm vi '+data.movement.start+' → '+data.movement.end:'Chưa đọc được dữ liệu Employee. Kiểm tra quyền đọc và cấu hình nguồn.')
  const staffing=data.staffing?.filter(r=>r.date===day)||[]
  chart('Tiêu chuẩn và thực tế theo phòng ban','bar',staffing.map(r=>r.department),[{label:'Tiêu chuẩn',data:staffing.map(r=>r.target)},{label:'Working',data:staffing.map(r=>r.working)}])
  if(!staffing.length)add(grid,'p','Chưa có định biên theo phòng ban ngày '+day+'.')
