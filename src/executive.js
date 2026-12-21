@@ -106,7 +106,7 @@ async function lineGaps(now,prev,id){
 }
 let planMonth=''
 function monthlyGoals(m){
- return data['goals'+m]??[window.defaultST??65,.3,1,97,1200,10000,1500000]
+ return data['goals'+m]??[window.defaultST??65,3,1,97,1200,10000,1500000]
 }
 window.monthST=m=>monthlyGoals(m)[0]
 function putPlan(k,values){
@@ -122,7 +122,8 @@ function saveSetup(f){
  if(values.some(n=>!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER)){out.textContent='Kiểm tra lại giá trị nhập.';return}
  if(f.dataset.key.startsWith('goals')){
   // Retain historic storage slots so ST and production targets keep their indices.
-  values.splice(1,0,...monthlyGoals(f.dataset.key.slice(5)).slice(1,6))
+  [values[0],values[1]]=[values[1],values[0]]
+  values.splice(2,0,...monthlyGoals(f.dataset.key.slice(5)).slice(2,6))
  }
  try{putPlan(f.dataset.key,values);out.textContent='Đã lưu trên trình duyệt này.'}
  catch{out.textContent='Không lưu được. Kiểm tra quyền lưu dữ liệu.'}
@@ -130,7 +131,7 @@ function saveSetup(f){
 function setupPanel(m){
  const fields=(key,body)=>'<form data-key="'+key+m+'" onsubmit="event.preventDefault();saveSetup(this)" oninput="this.querySelector(\'output\').textContent=\'Chưa lưu thay đổi\'">'+body+'<button class=primary>Lưu thay đổi</button> <output role=status></output></form>'
  const goals=monthlyGoals(m),adj=data['income'+m]??[0,1,0,1]
- const targets='<label>Hiệu suất ST (%)<input type=number min="0.1" max=100 step="0.1" required value="'+goals[0]+'"></label><label>Sản lượng (EA)'+moneyInput(goals[6])+'</label>'
+ const targets='<label>Tỷ lệ lỗi OQC (%)<input type=number min=0 max=100 step=0.1 required value="'+goals[1]+'"></label><label>Hiệu suất ST (%)<input type=number min="0.1" max=100 step="0.1" required value="'+goals[0]+'"></label><label>Sản lượng (EA)'+moneyInput(goals[6])+'</label>'
  const changes=each(['+ Doanh thu tháng trước chuyển qua','− Phế Samsung khấu trừ'],(n,i)=>'<label>'+n+' (VND)'+moneyInput(adj[2*i])+'</label><label>Ngày ghi nhận<input type=date required min="'+m+'-01" max="'+last(m+'-01')+'" value="'+m+'-'+String(adj[2*i+1]).padStart(2,'0')+'"></label>')
  return '<div class=grid id=monthlySetup>'+box('Kế hoạch vận hành · '+m,fields('goals',targets))+box('Điều chỉnh doanh thu · '+m,'<p class=sub>Nhập số dương. Mỗi khoản tính một lần vào ngày ghi nhận trong báo cáo thực tế và Forecast. Mục tiêu doanh thu giữ nguyên.</p>'+fields('income',changes))+'</div>'
 }
@@ -1270,3 +1271,5 @@ function exportCosts(){
  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
  a.download='Chi-phi-'+(auditMonth||'tat-ca')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
+
+window.oqcTarget=day=>monthlyGoals(day.slice(0,7))[1]

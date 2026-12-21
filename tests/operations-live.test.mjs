@@ -4,9 +4,9 @@ import {mountOperationsLive} from '../src/operations-live.mjs'
 
 // Minimal DOM for renderer behavior; real layout is checked separately in Chromium.
 function fixture(){
- const doc={createElement:tag=>new Element(tag)}
+ const doc={createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag)}
  class Element{
-  constructor(tag){this.tag=tag;this.children=[];this.ownerDocument=doc;this.isConnected=true;this.validity={valid:true};this.attributes={};this.value=''}
+  constructor(tag){this.tag=tag;this.children=[];this.ownerDocument=doc;this.isConnected=true;this.validity={valid:true};this.attributes={};this.value='';this.style={}}
   set textContent(value){this.text=String(value);this.children=[]}
   get textContent(){return (this.text||'')+this.children.map(c=>c.textContent).join(' ')}
   append(child){this.children.push(child)}

@@ -52,31 +52,48 @@ export function renderPanels(report,data,day,ui){
  if(report==='quality'){
   const daily=(data.daily||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
   const native=data.basis==='ng/output'
-  if(native&&data.teams.length){
-   const teams=block('OQC theo ca','Lượt lỗi khớp sản lượng được trình bày riêng.')
-   table(teams,['Ca','Output','Lượt lỗi','Đã khớp','OQC','Scrap (EA)'],data.teams.map(r=>[r.label,format(r.output),format(r.ng),format(r.matchedNg),format(r.rate,'%'),format(r.scrapCount)]))
-  }
-  if(native&&data.defectGroups?.length){
-   const group=block('Nhóm lỗi OQC','Top 10 theo lượt lỗi · Ngày chọn')
-   bars(group,[...data.defectGroups].sort((a,b)=>b.ng-a.ng).slice(0,10).map(r=>[r.label,r.ng]),'lượt')
-  }
-  comparison('Tỷ lệ lỗi OQC theo model',data.models)
-  const trend=block(native?'Xu hướng lỗi OQC':'OQC theo ngày',native?'Theo các ngày NextERP trả về':data.goal==null?'Chưa có ngưỡng OQC từ NextERP':'Kế hoạch ≤ '+format(data.goal,'%'))
-  const points=daily.filter(r=>!r.model&&r.rate!=null)
-  if(native&&daily.length){
-   chooser(trend,'Chỉ số xu hướng',['Tỷ lệ OQC','Lượt lỗi OQC','Output'],(body,i)=>{
-    const field=['rate','ng','output'][i]
-    dailyColumns(body,daily,field,['%','','EA'][i])
+  function pareto(title,rows,field){
+   const el=block(title,'Cột giảm dần · '+(field==='rate'?'Tích lũy tổng các tỷ lệ':'Tích lũy lượt lỗi')+' · Mốc 80%')
+   const values=(rows||[]).filter(r=>Number.isFinite(r[field])&&r[field]>=0).sort((a,b)=>b[field]-a[field])
+   if(!values.length)return missing(el,'số liệu')
+   const total=values.reduce((n,r)=>n+r[field],0),max=Math.max(1,...values.map(r=>r[field]))
+   const w=Math.max(600,values.length*85),points=[];let acc=0
+   const box=add(el,'div');box.className='scroll'
+   const ns='http://www.w3.org/2000/svg',svg=output.ownerDocument.createElementNS(ns,'svg')
+   svg.setAttribute('viewBox','0 0 '+w+' 300');svg.style.minWidth=w+'px';box.append(svg)
+   const draw=(tag,attrs,text)=>{const n=output.ownerDocument.createElementNS(ns,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);n.textContent=text||'';svg.append(n)}
+   draw('path',{d:'M20 64 H'+(w-10),stroke:'#d95551','stroke-dasharray':'6 4'})
+   values.forEach((r,i)=>{
+    const x=30+i*(w-40)/values.length,bw=(w-40)/values.length-12,h=200*r[field]/max
+    draw('rect',{x,y:224-h,width:bw,height:h,fill:'#164eaa',rx:3})
+    draw('text',{x,y:240,'font-size':11},r.label||r.line)
+    draw('text',{x,y:218-h,'font-size':11},format(r[field])+(field==='rate'&&data.goal!=null&&r[field]>data.goal?' ⚠':''))
+    acc+=r[field];const percent=total?100*acc/total:0
+    points.push((x+bw/2)+','+(224-2*percent))
+    draw('text',{x:x+bw/2,y:215-2*percent,'font-size':11,fill:'#ac6400'},format(percent,'%'))
    })
-  }else if(points.length)bars(trend,points.map(r=>[r.date,r.rate]),'%',data.goal)
-  else missing(trend,'lịch sử OQC')
-  if(native){
-   const hours=block('OQC theo giờ')
-   if(data.hours.length)table(hours,['Giờ','Output','Lượt lỗi','OQC'],data.hours.map(r=>[r.label,format(r.output),format(r.ng),format(r.rate,'%')]))
-   else missing(hours,'số liệu theo giờ')
-  }else comparison('OQC theo giờ',data.hours)
-  comparison('OQC theo line',data.rows.map(r=>({...r,label:r.line})))
-  comparison('Tỷ lệ Scrap theo model',data.scrapModels,native?'Hôm trước':'Cùng kỳ')
+   draw('polyline',{points:points.join(' '),fill:'none',stroke:'#d99a28','stroke-width':3})
+  }
+  pareto('Nhóm lỗi OQC',data.defectGroups,'ng')
+  pareto('Tỷ lệ lỗi OQC theo model',data.models,'rate')
+  pareto('Tỷ lệ lỗi OQC theo line',data.rows,'rate')
+  pareto('Tỷ lệ Scrap theo model',data.scrapModels,'rate')
+  const trend=block('Xu hướng lỗi OQC theo ngày','Ca A · Ca C · Total · Ngưỡng '+format(data.goal,'%'))
+  const ns='http://www.w3.org/2000/svg',svg=output.ownerDocument.createElementNS(ns,'svg'),wrap=add(trend,'div')
+  wrap.className='scroll';wrap.append(svg)
+  const history=data.shiftHistory||[],w=Math.max(600,history.length*65)
+  svg.setAttribute('viewBox','0 0 '+w+' 280');svg.style.minWidth=w+'px'
+  const draw=(tag,attrs,text)=>{const n=output.ownerDocument.createElementNS(ns,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);n.textContent=text||'';svg.append(n)}
+  const max=Math.max(data.goal*1.3,1,...history.flatMap(r=>[r.A,r.C,r.total]).filter(Number.isFinite)),y=v=>230-200*v/max
+  draw('path',{d:'M25 '+y(data.goal)+' H'+(w-15),stroke:'#d95551','stroke-dasharray':'6 4'})
+  for(const [key,color] of [['A','#164eaa'],['C','#008561'],['total','#8055c7']]){
+   const points=[]
+   history.forEach((r,i)=>{const x=30+i*(w-60)/Math.max(1,history.length-1),v=r[key]
+    if(v!=null){points.push(x+','+y(v));draw('circle',{cx:x,cy:y(v),r:4,fill:v>data.goal?'#d95551':color})}
+    if(key==='total')draw('text',{x,y:254,'font-size':10},r.date.slice(8))
+   })
+   draw('polyline',{points:points.join(' '),stroke:color,fill:'none','stroke-width':2})
+  }
   const scrap=block('Xu hướng Scrap theo ngày')
   const models=[...new Set(daily.map(r=>r.model).filter(Boolean))]
   if(native)dailyColumns(scrap,daily,'scrap','%')

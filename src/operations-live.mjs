@@ -139,7 +139,28 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
         data.items.reduce((n,r)=>n+r[key],0)!==data[key])throw Error('Invalid OQC totals')
     }
     if(data.rate!==(data.output?100*data.ng/data.output:null))throw Error('Invalid OQC rate')
-    status.textContent='Tất cả ca'
+    data={...data,goal:window.oqcTarget?.(day)||3}
+    const history=[]
+    let cursor=day,previous=null
+    for(let i=0;i<31&&cursor.slice(0,7)===day.slice(0,7);i++){
+     const q=cursor===day?data:(await read(cursor,true,{report}).catch(()=>null))?.quality
+     if(id!==revision||!root.isConnected)return
+     if(q?.output>0){
+      history.push({date:cursor,total:q.rate,A:q.teams?.find(r=>r.label==='A')?.rate??null,C:q.teams?.find(r=>r.label==='C')?.rate??null})
+      if(cursor<day&&!previous)previous={date:cursor,rate:q.rate}
+     }
+     cursor=new Date(Date.parse(cursor)-86400000).toISOString().slice(0,10)
+    }
+    if(!previous&&data.previousRate==null){
+     for(let i=0;i<31;i++){
+      const q=(await read(cursor,true,{report}).catch(()=>null))?.quality
+      if(id!==revision||!root.isConnected)return
+      if(q?.output>0){previous={date:cursor,rate:q.rate};break}
+      cursor=new Date(Date.parse(cursor)-86400000).toISOString().slice(0,10)
+     }
+    }
+    data={...data,previousRate:previous?.rate??data.previousRate,shiftHistory:history.reverse()}
+    status.textContent=previous?'So sánh ngày '+previous.date:'Tất cả ca'
     if(!data.items.length)empty(output,'Chưa có số liệu ngày chọn','Chọn ngày khác hoặc cập nhật sau.')
     else{
      cards([['Output',data.output,'EA'],['Lượt lỗi OQC',data.ng],['Tỷ lệ lỗi OQC',data.rate,'%'],['Scrap',data.scrapCount,'EA']])
@@ -148,11 +169,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
      const note=add(output,'p',format(data.matchedNg)+' / '+format(data.ng)+' lượt lỗi khớp sản lượng · '+over+' line vượt ngưỡng. OQC = tổng lượt lỗi / Output.')
      note.className=over||data.matchedNg!==data.ng?'opsLiveWarning':'sub'
      if(data.mtdRate==null)add(output,'small','Chưa đủ dữ liệu từ đầu tháng để tính OQC lũy kế.')
-     const items=data.items.map(r=>({...r,rate:r.output?100*r.ng/r.output:null}))
-     const state=r=>!r.matched?'Chưa khớp':!r.output?'Thiếu Output':r.goal==null?'Thiếu mục tiêu':r.rate>r.goal?'Vượt ngưỡng':'Đạt'
-     details('Chi tiết OQC theo ca, line và model',['Ca','Line','Model','Output (EA)','Lượt lỗi','OQC (%)','Mục tiêu (%)','Scrap (EA)','Trạng thái'],
-      items.map(r=>[r.team,r.line,r.model,format(r.output),format(r.ng),format(r.rate),format(r.goal),format(r.scrapCount),state(r)]),
-      items.map(r=>[r.line,r.model,r.team].join(' ')),items.map(r=>r.team),'Ca sản xuất',items)
+
     }
    }else if(report==='quality'){
     const q=qualityPayload(data,day)
