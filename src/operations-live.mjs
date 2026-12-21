@@ -1,3 +1,4 @@
+import {previousPlannedDay} from './comparison.mjs'
 import {renderLoss} from './loss-panels.mjs'
 import {renderHR} from './hr-panels.mjs'
 import {renderPanels} from './operations-panels.mjs'
@@ -144,24 +145,29 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     data={...data,goal:window.oqcTarget?.(day)||3}
     const history=[]
     let cursor=day,previous=null
-    for(let i=0;i<31&&cursor.slice(0,7)===day.slice(0,7);i++){
-     const q=cursor===day?data:(await read(cursor,true,{report}).catch(()=>null))?.quality
-     if(id!==revision||!root.isConnected)return
-     if(q?.output>0){
-      history.push({date:cursor,total:q.rate,A:q.teams?.find(r=>r.label==='A')?.rate??null,C:q.teams?.find(r=>r.label==='C')?.rate??null})
-      if(cursor<day&&!previous)previous={date:cursor,rate:q.rate}
-     }
+    const historyDates=[]
+    while(cursor.slice(0,7)===day.slice(0,7)){
+     historyDates.push(cursor)
      cursor=new Date(Date.parse(cursor)-86400000).toISOString().slice(0,10)
     }
-    if(!previous&&data.previousRate==null){
-     for(let i=0;i<31;i++){
-      const q=(await read(cursor,true,{report}).catch(()=>null))?.quality
+    let historyCursor=0
+    async function historyWorker(){
+     while(historyCursor<historyDates.length){
+      const date=historyDates[historyCursor++]
+      const q=date===day?data:(await read(date,false,{report}).catch(()=>null))?.quality
       if(id!==revision||!root.isConnected)return
-      if(q?.output>0){previous={date:cursor,rate:q.rate};break}
-      cursor=new Date(Date.parse(cursor)-86400000).toISOString().slice(0,10)
+      if(q?.output>0)history.push({date,total:q.rate,A:q.teams?.find(r=>r.label==='A')?.rate??null,C:q.teams?.find(r=>r.label==='C')?.rate??null})
      }
     }
-    data={...data,previousRate:previous?.rate??data.previousRate,shiftHistory:history.reverse()}
+    await Promise.all(Array.from({length:Math.min(4,historyDates.length)},historyWorker))
+    const plannedDay=await previousPlannedDay(day,read)
+    if(id!==revision||!root.isConnected)return
+    previous=plannedDay?history.find(r=>r.date===plannedDay):null
+    if(plannedDay&&!previous){
+     const q=(await read(plannedDay,false,{report}).catch(()=>null))?.quality
+     if(q?.output>0)previous={date:plannedDay,rate:q.rate}
+    }
+    data={...data,previousRate:previous?.rate??null,shiftHistory:history.sort((a,b)=>a.date.localeCompare(b.date))}
     status.textContent=previous?'So sánh ngày '+previous.date:'Tất cả ca'
     if(!data.items.length)empty(output,'Chưa có số liệu ngày chọn','Chọn ngày khác hoặc cập nhật sau.')
     else{
@@ -212,11 +218,11 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(!keys.every(k=>Number.isFinite(data.totals[k])))throw Error('Invalid amounts')
     // The owner confirmed that this NextERP Pending Loss report is in USD.
     const unit='USD'
-    const previousDay=new Date(Date.parse(day)-86400000).toISOString().slice(0,10)
+    const previousDay=await previousPlannedDay(day,read)
     const lastMonth=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7)-1,0))
     lastMonth.setUTCDate(Math.min(+day.slice(-2),lastMonth.getUTCDate()))
     const previousMonth=lastMonth.toISOString().slice(0,10)
-    const [yesterday,priorMonth]=await Promise.all([read(previousDay,true,{report}).catch(()=>null),read(previousMonth,true,{report}).catch(()=>null)])
+    const [yesterday,priorMonth]=await Promise.all([previousDay?read(previousDay,false,{report}).catch(()=>null):null,read(previousMonth,true,{report}).catch(()=>null)])
     if(id!==revision||!root.isConnected)return
     const old=yesterday?.date===previousDay?yesterday.pending:null
     const prior=priorMonth?.date===previousMonth?priorMonth.pending:null
@@ -225,7 +231,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(data.ea)cards([['Pending Loss hiện tại',data.ea.current,'EA'],['Forecast cuối tháng',data.ea.forecast,'EA'],['Loss phát sinh',data.ea.issued,'EA'],['Giảm Loss',data.ea.reduced,'EA'],['Pending Loss đầu kỳ',data.ea.opening,'EA']])
     const positiveValue=data.codes.filter(r=>r.qty>0).reduce((sum,r)=>sum+r.remaining,0)
     const priorPositive=prior?.codes?.reduce((sum,r)=>sum+(r.qty>0?r.remaining:0),0)
-    cards([['Pending Loss hiện tại',data.totals.current,unit,compare(data.totals.current,old?.totals?.current,'so với cuối ngày trước')],['Đầu kỳ',data.totals.opening,unit,compare(data.totals.opening,prior?.totals?.opening,'so với đầu kỳ trước')],['Phát sinh',data.totals.issued,unit,compare(data.totals.issued,prior?.totals?.issued,'so với cùng ngày tháng trước')],['Saving',data.totals.saving,unit,compare(data.totals.saving,prior?.totals?.saving,'so với cùng ngày tháng trước')],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit,compare(data.dailyIssued,old?.dailyIssued,'so với cả ngày trước')],['Tổng giá trị code dương',positiveValue,unit,compare(positiveValue,priorPositive,'so với cùng ngày tháng trước')]])
+    cards([['Pending Loss hiện tại',data.totals.current,unit,compare(data.totals.current,old?.totals?.current,'so với '+(previousDay||'ngày có kế hoạch gần nhất'))],['Đầu kỳ',data.totals.opening,unit,compare(data.totals.opening,prior?.totals?.opening,'so với đầu kỳ trước')],['Phát sinh',data.totals.issued,unit,compare(data.totals.issued,prior?.totals?.issued,'so với cùng ngày tháng trước')],['Saving',data.totals.saving,unit,compare(data.totals.saving,prior?.totals?.saving,'so với cùng ngày tháng trước')],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit,compare(data.dailyIssued,old?.dailyIssued,'so với cả ngày trước')],['Tổng giá trị code dương',positiveValue,unit,compare(positiveValue,priorPositive,'so với cùng ngày tháng trước')]])
     add(output,'p','Tổng giá trị code dương là tổng giá trị USD của các mã có số lượng tồn lớn hơn 0. Chưa có dữ liệu theo thời điểm để so sánh Loss với hôm trước.').className='sub'
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     add(output,'p','Giá trị tiền và số lượng EA được hiển thị riêng.')

@@ -1,4 +1,6 @@
+import {previousPlannedDay} from './comparison.mjs'
 import {scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
+window.previousPlannedDay=previousPlannedDay
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
 window.mountOperationsLive=mountOperationsLive
@@ -98,7 +100,7 @@ for(const [id,label] of [['hour','Theo giờ'],['models','Theo model'],['lines',
  add(el('links'),'button',label).onclick=()=>el(id)?.scrollIntoView({behavior:'smooth'})
 }
 function render(data,old,read,valid){
- const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=previous(d)
+ const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=old?.date||previous(d)
  status.textContent=k?'':'Chưa có dữ liệu'
  const cards=add(out,'div','','cards')
  function card(title,value,note){
@@ -674,7 +676,8 @@ async function main(){
  host.dataset.view=section
  if(started){syncGoal();showPage(section);return}
  started=true
- const old=await read(previous(d),true).catch(()=>null)
+ const compareDay=await previousPlannedDay(d,read)
+ const old=compareDay?await read(compareDay,false).catch(()=>null):null
  if(!valid())return
  el('links').hidden=false
  render(data,old,read,valid)

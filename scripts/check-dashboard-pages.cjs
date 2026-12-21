@@ -60,6 +60,7 @@ const path=require('node:path')
    await page.locator('#forecast .weekPair').first().waitFor()
    if(width<600){
     assert.ok(await page.locator('.weekChart').evaluate(el=>el.scrollWidth<=el.clientWidth))
+    assert.ok(await page.locator('.weekPair i').first().evaluate(el=>el.getBoundingClientRect().width>20))
     assert.ok(await page.locator('#results article:visible').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)))
    }
    await shot('production')
@@ -87,7 +88,7 @@ const path=require('node:path')
     await page.getByText('Chưa kết nối nguồn dữ liệu',{exact:true}).waitFor()
     assert.equal(await page.locator('.operationsSources,#opText').count(),0)
     assert.doesNotMatch(await page.locator('#app').textContent(),/Line A|Vật tư A|Lắp ráp|Nhập dữ liệu/)
-    await tv(['Chất lượng','Pending Loss','Nhân lực'][i-3])
+    await tv(['Chất lượng','Pending Loss','Nhân sự'][i-3])
     if(i===3)await shot('quality-empty')
    }
    await page.evaluate(()=>window.go(0))

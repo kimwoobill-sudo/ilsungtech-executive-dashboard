@@ -84,3 +84,10 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 #stHeat td{min-width:54px;padding:9px 5px;text-align:center;border-radius:3px}
 #stHeat th{white-space:nowrap;padding:4px}
 #stHeat .scroll{max-height:380px}
+
+@media(max-width:850px){
+ .weekChart button{width:100%}
+ .weekPair{min-width:0;width:100%;grid-template-columns:minmax(0,1fr)}
+ .weekPair>div{min-width:0;width:100%;grid-template-columns:minmax(0,1fr) 58px}
+ .weekPair i{min-width:0}
+}

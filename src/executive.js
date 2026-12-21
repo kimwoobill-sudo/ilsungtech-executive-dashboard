@@ -973,8 +973,8 @@ async function ensureOverview(){
   snapshot.reports=reports
   if(page===0&&!sample&&focusPanel<0&&!$('pop').open&&!document.activeElement.matches('#app input, #app select'))draw()
  })
- const priorDay=day(b,-1)
- const checkLines=get(priorDay).then(async prior=>{
+ const priorDay=await window.previousPlannedDay?.(b,api)
+ const checkLines=(priorDay?get(priorDay):Promise.resolve(null)).then(async prior=>{
  if(id!==revision)return
  if(prior)snapshot.days.set(priorDay,prior)
  const alerts=await lineGaps(lastDay,prior,id).catch(()=>[])
@@ -1129,7 +1129,8 @@ function laborRows(a,b){
  const n=report.kpi.output,total=h?sum(h):null,rows=report.rows.filter(r=>r.output)
  const std=rows.length&&rows.every(r=>lookup(r.model,d)!=null)?sum(rows.map(r=>r.output*lookup(r.model,d)))/60:null
  const amount=snapshot.cur?.daily.find(x=>x.date===d)?.amount
- const prev=snapshot.days.get(day(d,-1))
+ const previousDate=[...snapshot.days.keys()].filter(date=>date<d&&snapshot.days.get(date)?.kpi?.target>0).sort().at(-1)
+ const prev=previousDate?snapshot.days.get(previousDate):null
  list.push({d,h,n,total,std,mh:total&&std!=null?100*std/total:null,ot:total?100*h[1]/total:null,growth:sameHourGrowth(report,prev),w:unitLabor(d,n),price:n&&amount!=null&&!snapshot.cur.missing?amount/n:null})
  }
  return list

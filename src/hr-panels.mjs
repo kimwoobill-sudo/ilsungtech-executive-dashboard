@@ -28,11 +28,20 @@ export async function renderHR(root,data,day,read,valid,ui){
  const plan=chart('Working và tiêu chuẩn · '+format(data.target),'doughnut',['Working trong tiêu chuẩn','Thiếu'],[{data:data.target==null?[]:[Math.min(data.working,data.target),Math.max(0,gap)],backgroundColor:['#164eaa','#df7928']}],{hrCenter:data.target==null?'—':(gap>=0?'Thiếu ':'Vượt ')+format(Math.abs(gap))})
  const loading=panel('Đang tải lịch sử nhân sự','',grid)
  let history=[]
- for(let d=day;d.slice(0,7)===day.slice(0,7);d=new Date(Date.parse(d)-86400000).toISOString().slice(0,10)){
-  const r=d===day?data:(await read(d,true,{report:'manpower'}).catch(()=>null))?.manpower
-  if(!valid())return
-  history.unshift({date:d,data:r})
+ const dates=[]
+ for(let d=day;d.slice(0,7)===day.slice(0,7);d=new Date(Date.parse(d)-86400000).toISOString().slice(0,10))dates.push(d)
+ let cursor=0
+ async function worker(){
+  while(cursor<dates.length){
+   const d=dates[cursor++]
+   const r=d===day?data:(await read(d,false,{report:'manpower'}).catch(()=>null))?.manpower
+   if(!valid())return
+   history.push({date:d,data:r})
+  }
  }
+ await Promise.all(Array.from({length:Math.min(4,dates.length)},worker))
+ if(!valid())return
+ history.sort((a,b)=>a.date.localeCompare(b.date))
  loading.remove()
  history=history.filter(h=>!h.data||h.data.working>0||h.data.active>0)
  const labels=history.map(r=>r.date.slice(8)+'/'+r.date.slice(5,7))
