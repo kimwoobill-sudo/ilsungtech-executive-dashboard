@@ -339,7 +339,7 @@ function weekly(){
     cost[1]+=c.cost[1];cost[2]+=c.cost[2]
    }
    if(tv){
-    const base=ledger.bases?.get(d)??data[d]
+    const base=data[d]??ledger.bases?.get(d)
     salary[2]+=(base?.[2]??0)+distributed(plan[9],d,tvDays)
     if(working(d)&&!Number.isFinite(base?.[2]))gaps.add('Lương TV '+short(d))
    }
@@ -352,7 +352,7 @@ function weekly(){
    for(const gap of c.gaps){
     if(calendar&&!gap.startsWith('Suất ăn')&&!gap.startsWith('Lương '))gaps.add(gap)
     if(calendar&&gap.startsWith('Lương ')){
-     const base=ledger.bases?.get(d)??data[d]
+     const base=data[d]??ledger.bases?.get(d)
      if(![0,1].every(i=>Number.isFinite(base?.[i])))gaps.add('Lương CT/SV '+short(d))
     }
     if(meal&&gap.startsWith('Suất ăn')&&!Number.isFinite(plan[6]))gaps.add(gap)
@@ -416,9 +416,10 @@ function profitAnalysis(all){
  return box('Phân tích doanh thu, chi phí và lợi nhuận','<p class=sub>Tỷ VND · Không bao gồm Material Loss</p><div class=scroll>'+svg+'</div>')
 }
 function breakEven(all){
- const fixed=Number.isFinite(all[16])?all[16]/1e9:0
+ const configuredFixed=monthlyCosts(month)[1]
+ const fixed=Number.isFinite(configuredFixed)?configuredFixed/1e9:NaN
  const variable=all[7]>0&&Number.isFinite(all[13])&&Number.isFinite(all[14])?100*(all[13]+all[14])/all[7]:0
- return box('Mô phỏng điểm hòa vốn nhà máy','<div id=breakEven><div class=row><label>Chi phí cố định (tỷ VND/tháng)<input id=bepFixed type=number min=0 step=0.1 value="'+fixed.toFixed(2)+'" oninput="updateBreakEven()"></label><label>Biến phí / doanh thu (%)<input id=bepVariable type=number min=0 max=100 step=0.1 value="'+variable.toFixed(1)+'" oninput="updateBreakEven()"></label></div><div id=bepPlot></div><p class=sub>Giả định biến phí thay đổi theo doanh thu, chi phí cố định giữ nguyên. Lương & BH và suất ăn được dùng làm biến phí ban đầu. Anh có thể điều chỉnh giả định.</p></div>')
+ return box('Mô phỏng điểm hòa vốn nhà máy','<div id=breakEven><div class=row><label>Chi phí cố định từ Quản trị (tỷ VND/tháng)<input id=bepFixed type=number min=0 step=any readonly value="'+(Number.isFinite(fixed)?String(fixed):'')+'" oninput="updateBreakEven()"></label><label>Biến phí / doanh thu (%)<input id=bepVariable type=number min=0 max=100 step=0.1 value="'+variable.toFixed(1)+'" oninput="updateBreakEven()"></label></div><div id=bepPlot></div><p class=sub>Định phí lấy toàn bộ thiết lập tháng trong Quản trị. Giả định biến phí thay đổi theo doanh thu. Lương & BH và suất ăn được dùng làm biến phí ban đầu. Anh có thể điều chỉnh giả định.</p></div>')
 }
 window.updateBreakEven=()=>{
  const f=$('bepFixed')?.valueAsNumber,v=$('bepVariable')?.valueAsNumber/100,plot=$('bepPlot')
@@ -434,7 +435,7 @@ if(month+'-01'>today&&simMode==='actual')return controls+'<p>Chưa đến kỳ.<
 loadLedger()
 if(ledger.loading||ledger.error)return controls+'<p class=sub>'+(ledger.error||'Đang tổng hợp NextERP…')+'</p>'
 let {weeks,all,b,partial}=weekly(),labels=['Ngày làm việc','','Sản lượng (EA)','Doanh thu sản xuất','Trừ tiền phế','','Chuyển từ tháng trước','Doanh thu điều chỉnh','Lương CT','Lương SV','Lương TV','Viettech','Lương người nước ngoài','Chi phí lương','Tiền ăn','Bảo hiểm','Chi phí cố định','','Tổng chi phí','Lãi chưa tính chuyển kỳ','Lợi nhuận gồm chuyển kỳ','Biên lợi nhuận','Doanh thu / EA','Chi phí / EA','Lãi / EA','Chi phí / Doanh thu']
-function cell(x,i){if(x==null)return '—';let v=[21,25].includes(i)?dec(Math.abs(x))+'%':i<3||i>21||unit===1?fmt(Math.abs(x)):dec(Math.abs(x)/unit);return x<0?'<span style="color:#bc343d">('+v+')</span>':v}
+function cell(x,i){if(x===0)return '-';if(x==null)return '—';let v=[21,25].includes(i)?dec(Math.abs(x))+'%':i<3||i>21||unit===1?fmt(Math.abs(x)):dec(Math.abs(x)/unit);if(v==='0'||v==='0%')return '-';return x<0?'<span style="color:#bc343d">('+v+')</span>':v}
 const order=[0,2,3,4,6,7,8,9,10,11,12,15,13,14,16,18,19,20,21,22,23,24,25]
 let rows=order.flatMap(i=>{
  const row=[labels[i],...weeks.map(r=>cell(r.v[i],i)),cell(all[i],i)]

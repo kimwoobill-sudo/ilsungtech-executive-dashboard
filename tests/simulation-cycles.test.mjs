@@ -24,5 +24,12 @@ test('simulation assigns TV to 26–25 and meals to 21–20 without changing cal
  const w52=result.weeks.find(r=>r.w==='2026-W52')
  assert.equal(w52.v[10],150)
  assert.equal(w52.v[14],0)
+ dependencies.monthlyCosts=()=>[31,0,0,0,0,0,'',0,0,300]
+ dependencies.distributed=(n,d,days)=>{const i=days.indexOf(d);return i<0?0:Math.round(n*(i+1)/days.length)-Math.round(n*i/days.length)}
+ dependencies.ledger.bases=new Map(dates(a,b).map(d=>[d,[10,20,999]]))
+ const withExtra=fn(...Object.values(dependencies))
+ assert.equal(withExtra.all[10],1200)
+ assert.equal(withExtra.weeks.find(r=>r.w==='2026-W48').v[10],160)
+ assert.equal(withExtra.weeks.find(r=>r.w==='2026-W52').v[10],200)
  for(const i of [7,8,9,10,13,14,15,16,18,20])assert.equal(result.weeks.reduce((n,r)=>n+r.v[i],0),result.all[i])
 })
