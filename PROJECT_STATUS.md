@@ -159,3 +159,12 @@ Nguồn nghỉ việc do HR cập nhật tại Employee Separation
 Chủ dự án xác nhận tính theo ngày nghỉ thực tế. Không tính hồ sơ chờ nghỉ chưa
 đến ngày hiệu lực. Link nguồn có boarding_status=Pending, không dùng riêng trạng
 thái này để kết luận nhân viên đã nghỉ. Cần kết nối trường ngày nghỉ thực tế.
+
+## Kỳ ghi nhận Revenue Simulation
+CT/SV, doanh thu và chi phí cố định theo tháng dương lịch.
+Lương thời vụ của tháng M ghi nhận từ 26 tháng M-1 đến 25 tháng M.
+Suất ăn của tháng M ghi nhận từ 21 tháng M-1 đến 20 tháng M.
+Bảng tuần mở rộng sang các tuần trước tháng để thể hiện chi phí đầu kỳ.
+Không đưa doanh thu tháng trước vào các tuần chỉ có chi phí chuyển kỳ.
+Mô phỏng hòa vốn ban đầu coi Lương & BH và suất ăn là biến phí, chi phí cố định
+là định phí. Người xem có thể sửa giả định, đây không phải phân loại kế toán mới.

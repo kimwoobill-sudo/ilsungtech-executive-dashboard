@@ -645,7 +645,16 @@ async function main(){
  const d=date.value
  if(!d||!date.validity.valid){status.textContent='Chọn ngày hợp lệ';return}
  const valid=()=>id===seq&&date.value===d
- async function read(day,force=false,filter=null){
+ const responseMemo=new Map(),inflight=new Map()
+ function read(day,force=false,filter=null){
+  const key=JSON.stringify([day,filter]),entry=responseMemo.get(key)
+  const ttl=filter?.report&&filter.report!=='line-confirm'?900000:3600000
+  if(!force&&entry&&Date.now()-entry.at<ttl)return Promise.resolve(entry.value)
+  if(inflight.has(key))return inflight.get(key)
+  const task=fetchReport(day,force,filter).then(value=>{responseMemo.set(key,{at:Date.now(),value});return value}).finally(()=>inflight.delete(key))
+  inflight.set(key,task);return task
+ }
+ async function fetchReport(day,force=false,filter=null){
  const cached=!filter&&cache.get(day)
  if(!force&&cached&&Date.now()-cached.time<600000)return cached.value
  const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+(await client.auth.getSession()).data.session?.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})

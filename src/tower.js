@@ -193,7 +193,7 @@ const board=(()=>{
    if(missing)warn('price','Thiếu giá sản phẩm. Chưa tính lợi nhuận.',red)
    if(v>0&&!costs.missing&&c!=null&&(costs.cost[0]+costs.cost[2])/v>=.55)warn('pay','Lương và bảo hiểm chiếm từ 55% doanh thu.')
    if(costs.missing||c==null){
-    warn('cost',c==null?'Chưa nhập chi phí.':'Chi phí và lợi nhuận tạm tính, còn thiếu dữ liệu.')
+    warn('cost',(c==null?'Chưa nhập chi phí. ':'Chi phí và lợi nhuận tạm tính. ')+(costs.gaps?.length?'Thiếu '+costs.gaps.join(' · '):''))
     root.querySelector('.tdate').append(' · Chi phí chưa đầy đủ')
    }
    if(m!=null&&m<20)warn('margin','Biên lợi nhuận '+number(m)+'% dưới mục tiêu 20%.',red)
