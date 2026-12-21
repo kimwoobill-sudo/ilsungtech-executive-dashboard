@@ -4,25 +4,37 @@ export async function renderHR(root,data,day,read,valid,ui){
  if(!valid())return
  const grid=add(root,'div');grid.className='hrGrid'
  const colors=['#164eaa','#008561','#df7928','#8055c7']
+ Chart.defaults.font.family=getComputedStyle(root).fontFamily
+ Chart.defaults.color='#546c88'
  const chart=(title,type,labels,sets,extra={})=>{
   const el=panel(title,'',grid),wrap=add(el,'div');wrap.className='hrPlot'
   const canvas=add(wrap,'canvas')
-  const instance=new Chart(canvas,{type,data:{labels,datasets:sets.map((s,i)=>({backgroundColor:colors[i%4],borderColor:colors[i%4],borderWidth:2,...s}))},options:{animation:false,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:type==='doughnut'?{}:{y:{beginAtZero:true}},...extra}})
+  const instance=new Chart(canvas,{type,data:{labels,datasets:sets.map((s,i)=>({backgroundColor:colors[i%4],borderColor:colors[i%4],borderWidth:type==='doughnut'?0:2,borderRadius:4,...s}))},plugins:[{id:'hrFigures',afterDraw(c){
+ const ctx=c.ctx;ctx.save();ctx.textAlign='center';ctx.fillStyle='#16364b'
+ if(type==='doughnut'&&c.chartArea){
+ const {left,right,top,bottom}=c.chartArea,x=(left+right)/2,y=(top+bottom)/2
+ ctx.font='bold 23px '+Chart.defaults.font.family;ctx.fillText(c.options.hrCenter||'',x,y)
+ ctx.font='12px '+Chart.defaults.font.family;ctx.fillText('Working '+format(data.working),x,y+23)
+ c.getDatasetMeta(0).data.forEach((arc,i)=>{const v=c.data.datasets[0].data[i];if(!v)return;const p=arc.tooltipPosition();ctx.font='bold 13px '+Chart.defaults.font.family;ctx.fillStyle='white';ctx.fillText(format(v),p.x,p.y)})
+ }
+ if(c.options.indexAxis==='y'){ctx.font='12px '+Chart.defaults.font.family;c.data.datasets.forEach((ds,k)=>c.getDatasetMeta(k).data.forEach((bar,i)=>{const v=ds.data[i];if(v==null)return;ctx.fillStyle='#16364b';ctx.textAlign=v<0?'right':'left';ctx.fillText(format(Math.abs(v)),bar.x+(v<0?-5:5),bar.y+4)}))}
+ ctx.restore()
+ }}],options:{animation:false,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8}}},scales:type==='doughnut'?{}:{y:{beginAtZero:true}},...extra}})
   return {el,instance}
  }
- const ring=chart('Đi làm và nghỉ · Active '+format(data.active),'doughnut',['Working','Nghỉ'],[{data:[data.working,data.off],backgroundColor:['#008561','#d95551']}])
- add(ring.el,'p',format(data.attendance,'%')+' đi làm · '+data.scopeLabel)
+ const ring=chart('Đi làm và nghỉ · Active '+format(data.active),'doughnut',['Working','Nghỉ'],[{data:[data.working,data.off],backgroundColor:['#008561','#d95551']}],{hrCenter:format(data.attendance,'%')})
+
  const gap=data.target==null?null:data.target-data.working
- const plan=chart('Working và tiêu chuẩn','doughnut',['Working trong tiêu chuẩn','Thiếu'],[{data:data.target==null?[]:[Math.min(data.working,data.target),Math.max(0,gap)],backgroundColor:['#164eaa','#df7928']}])
- add(plan.el,'p','Working '+format(data.working)+' · Tiêu chuẩn '+format(data.target)+' · '+(gap==null?'Chưa có định biên':gap>=0?'Thiếu '+format(gap):'Vượt '+format(-gap)))
+ const plan=chart('Working và tiêu chuẩn · '+format(data.target),'doughnut',['Working trong tiêu chuẩn','Thiếu'],[{data:data.target==null?[]:[Math.min(data.working,data.target),Math.max(0,gap)],backgroundColor:['#164eaa','#df7928']}],{hrCenter:data.target==null?'—':(gap>=0?'Thiếu ':'Vượt ')+format(Math.abs(gap))})
  const loading=panel('Đang tải lịch sử nhân sự','',grid)
- const history=[]
+ let history=[]
  for(let d=day;d.slice(0,7)===day.slice(0,7);d=new Date(Date.parse(d)-86400000).toISOString().slice(0,10)){
   const r=d===day?data:(await read(d,true,{report:'manpower'}).catch(()=>null))?.manpower
   if(!valid())return
   history.unshift({date:d,data:r})
  }
  loading.remove()
+ history=history.filter(h=>!h.data||h.data.working>0||h.data.active>0)
  const labels=history.map(r=>r.date.slice(8)+'/'+r.date.slice(5,7))
  const group=type=>{
   const k=String(type).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'')
@@ -50,7 +62,7 @@ export async function renderHR(root,data,day,read,valid,ui){
   })}));attendance.instance.update()
  }
  select.onchange()
- const heat=panel('Heatmap tỷ lệ đi làm theo bộ phận','Xanh ≥95% · Vàng 90–95% · Đỏ <90%',grid),scroll=add(heat,'div');scroll.className='scroll'
+ const heat=panel('Heatmap tỷ lệ đi làm theo bộ phận','Xanh ≥95% · Vàng 90–95% · Đỏ <90%',grid),scroll=add(heat,'div');scroll.className='scroll hrHeatScroll'
  const table=add(scroll,'table'),head=add(table,'tr');add(head,'th','Bộ phận');labels.forEach(l=>add(head,'th',l))
  const departments=[...new Set(history.flatMap(h=>(h.data?.allRows||h.data?.rows||[]).map(r=>r.department)))]
  for(const department of [...departments,'TOTAL']){
@@ -61,11 +73,13 @@ export async function renderHR(root,data,day,read,valid,ui){
    if(rate!=null)td.style.background=rate>=95?'#83c9ac':rate>=90?'#f2d38b':'#e89590'
   }
  }
+ requestAnimationFrame(()=>{scroll.scrollLeft=scroll.scrollWidth})
  const movement=chart('Vào mới và nghỉ việc · Chính thức','bar',[],[
-  {label:'Vào mới',data:[]},{label:'Nghỉ việc',data:[],backgroundColor:'#d95551'}
- ])
+  {label:'Vào mới',data:[],backgroundColor:'#008561'},{label:'Nghỉ việc',data:[],backgroundColor:'#d95551'}
+ ],{indexAxis:'y',scales:{x:{stacked:true,ticks:{callback:v=>format(Math.abs(v))}},y:{stacked:true,grid:{display:false}}},layout:{padding:{left:26,right:26}}})
  const period=add(movement.el,'select');period.ariaLabel='Kỳ biến động nhân viên chính thức'
  for(const [value,label] of [['day','Ngày'],['week','Tuần'],['month','Tháng']])add(period,'option',label).value=value
+ period.value='week'
  period.onchange=()=>{
   const buckets=new Map(),source=data.movement
   if(!source){movement.instance.data.labels=[];movement.instance.update();return}
@@ -80,6 +94,7 @@ export async function renderHR(root,data,day,read,valid,ui){
   movement.instance.data.labels=[...buckets.keys()]
   movement.instance.data.datasets[0].data=[...buckets.values()].map(r=>r.joined)
   movement.instance.data.datasets[1].data=[...buckets.values()].map(r=>-r.left)
+  movement.el.querySelector('.hrPlot').style.height=Math.max(230,buckets.size*42)+'px'
   movement.instance.update()
  }
  period.onchange()

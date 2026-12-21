@@ -82,3 +82,14 @@
 .hrGrid .scroll{overflow:auto;max-height:340px}
 .hrGrid td{min-width:62px;text-align:center}
 @media(max-width:850px){.hrGrid{grid-template-columns:minmax(0,1fr)}.hrPlot{height:230px}}
+
+.hrGrid{font:inherit;color:#122e51}
+.hrGrid h2{font-size:19px}
+.hrGrid>article{border-radius:16px;border:1px solid #dfe8f4;padding:19px}
+.hrGrid>article:nth-child(-n+2) .hrPlot{height:250px}
+.hrHeatScroll{scroll-behavior:auto;isolation:isolate}
+.hrHeatScroll table{border-collapse:separate;border-spacing:0;min-width:max-content}
+.hrHeatScroll th:first-child{position:sticky;left:0;z-index:2;background:#f5f8fc;min-width:150px;max-width:190px;white-space:normal;border-right:1px solid #dce4ed}
+.hrHeatScroll tr:first-child th{position:sticky;top:0;z-index:3;background:#f5f8fc}
+.hrHeatScroll tr:first-child th:first-child{z-index:4}
+@media(max-width:650px){.hrGrid>article{padding:14px}.hrGrid h2{font-size:16px}.hrHeatScroll th:first-child{min-width:115px;max-width:140px}}
