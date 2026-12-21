@@ -199,3 +199,11 @@ Xác nhận mới nhất của chủ dự án: tab Pending_loss → Kho dương 
 cột Còn dương sau khi trừ phiếu Unplan. Thay thế cách hiểu trước về tab Cuối kỳ.
 Cần dùng số lượng còn lại và giá trị USD tương ứng của cùng mã. Chưa xác minh
 trường API, không dùng codes.remaining_qty của Pending làm số kho còn dương.
+
+## Pending Loss loading and overview rounding
+- Initial mount/date selection now respects authenticated in-memory report cache (15 minutes); explicit Update still forces a fresh request.
+- Historical detail requests respect cache; removed unused previous-date requests and stop scheduling when view detached.
+- Preserve rendered Pending cards while refreshing. Pending summary amounts round to whole numbers; underlying values unchanged.
+- Freshness shows source/cache wait and chart-render duration separately. No authenticated live ERP timing available in workspace.
+- Server reader still sends ERP refresh=1 on actual network requests; no server deployment performed in this change.
+- Browser check-loss passes desktop/mobile, including cache flag, rounding and early render with delayed comparisons. Legacy operations-live unit suite remains incompatible with current chart DOM/old expectations (7 failures).

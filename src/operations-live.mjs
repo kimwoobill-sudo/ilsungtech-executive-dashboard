@@ -32,7 +32,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  }
  const cards=items=>{
   const cards=add(output,'div');cards.className='cards'+(items.length===6?' sixMetrics':'')
-  items.forEach(([label,value,unit,note])=>{const card=add(cards,'article');add(card,'b',label);add(card,'strong',format(value,unit)).setAttribute('style','color:#fff');if(note)add(card,'small',note)})
+  items.forEach(([label,value,unit,note])=>{const card=add(cards,'article');add(card,'b',label);add(card,'strong',(report==='pending'&&value!=null?Math.round(value).toLocaleString('vi-VN')+(unit?' '+unit:''):format(value,unit))).setAttribute('style','color:#fff');if(note)add(card,'small',note)})
  }
  const panel=(title,note,parent=output)=>{const el=add(parent,'article');el.className='opsLivePanel';add(el,'h2',title);if(note)add(el,'p',note).className='sub';return el}
  const empty=(parent,title,note)=>{const el=add(parent,'div');el.className='opsLiveEmpty';add(el,'b',title);if(note)add(el,'p',note)}
@@ -115,7 +115,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
   search.oninput=render;filter.onchange=render;order.onchange=render;render()
  }
  let revision=0
- async function load(){
+ async function load(force=false){
   if(!root.isConnected||!date.validity.valid)return
   const id=++revision,day=date.value
   if(options.available===false){
@@ -129,10 +129,14 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
   lastRequest=Date.now()
   freshness.textContent=''
   options.onDate?.(day)
-  output.replaceChildren();status.textContent='Đang tải NextERP…';root.setAttribute('data-state','loading');output.setAttribute('aria-busy','true');refresh.disabled=true
+  if(report!=='pending')output.replaceChildren()
+  status.textContent='Đang tải NextERP…';root.setAttribute('data-state','loading');output.setAttribute('aria-busy','true');refresh.disabled=true
   try{
-   const result=await read(day,true,{report})
+   const started=performance.now()
+   const result=await read(day,report==='pending'?force:true,{report})
+   const sourceMs=performance.now()-started
    if(id!==revision||!root.isConnected)return
+   if(report==='pending')output.replaceChildren()
    let data=result?.[report]
    if(result?.date!==day||data?.date!==day)throw Error('Invalid report date')
    if(report==='quality'&&data.basis==='ng/output'){
@@ -270,7 +274,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    if(detail)output.append(detail)
    root.setAttribute('data-state','ready')
    const time=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
-   freshness.textContent='Đã tải lúc '+time+' (VN)'+(followToday?' · Tự cập nhật 15 phút khi không lọc':'')
+   freshness.textContent='Đã tải lúc '+time+' (VN)'+(followToday?' · Tự cập nhật 15 phút khi không lọc':'')+(report==='pending'?' · API/bộ nhớ đệm '+(sourceMs/1000).toFixed(1)+'s · Hiển thị '+((performance.now()-started-sourceMs)/1000).toFixed(1)+'s':'')
    options.onReady?.()
   }catch(error){
    if(id!==revision||!root.isConnected)return
@@ -286,7 +290,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    empty(output,'Báo cáo chưa sẵn sàng','Bấm Cập nhật để thử lại.')
   }finally{if(id===revision&&root.isConnected){refresh.disabled=false;output.setAttribute('aria-busy','false')}}
  }
- form.onsubmit=e=>{e.preventDefault();load()}
+ form.onsubmit=e=>{e.preventDefault();load(true)}
  date.onchange=()=>{
   revision++;output.replaceChildren();root.setAttribute('data-state','idle');output.setAttribute('aria-busy','false');refresh.disabled=false
   followToday=date.value===currentDay()

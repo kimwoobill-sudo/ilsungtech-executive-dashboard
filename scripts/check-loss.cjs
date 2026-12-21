@@ -8,16 +8,21 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.goto('http://localhost:8141/')
  await p.waitForFunction(()=>typeof window.mountOperationsLive==='function')
  await p.evaluate(()=>{
+ window.pendingCalls=[]
  const read=async(date,force,filter)=>{
+ if(filter?.report==='pending')window.pendingCalls.push({date,force})
  if(filter?.report==='pending'&&date.slice(0,7)!==new Date(Date.now()-3600000).toISOString().slice(0,7))await new Promise(resolve=>setTimeout(resolve,5000))
- return filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100,issued:50,saving:30,offset:0,adjust:0,current:120},dailyIssued:50,
+ return filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100.25,issued:50,saving:30,offset:0,adjust:0,current:120.25},dailyIssued:50,
  codes:Array.from({length:10},(_,i)=>({code:'C'+i,name:'',kind:'rear',models:i===0?'S958, S958 Block 3':'M'+i,opening:10,issued:5,saving:3,adjust:0,remaining:12,qty:2,unit:'EA'})),
  series:Array.from({length:3},(_,i)=>({date:new Date(Date.parse(date)-(2-i)*86400000).toISOString().slice(0,10),issued:50,current:120})),trend:[]}})}
  window.openDashboard('loss-test',read,{rows:[],operationsReports:['pending']},()=>{},()=>65,()=>null,false)
- window.fixtureStarted=performance.now();window.go(4)
+ window.pendingCalls=[];window.fixtureStarted=performance.now();window.go(4)
  })
  await p.getByRole('heading',{name:'Top 7 mã còn dương',exact:true}).waitFor()
  assert.ok(await p.evaluate(()=>performance.now()-window.fixtureStarted<4000))
+ assert.equal(await p.evaluate(()=>window.pendingCalls[0].force),false)
+ assert.equal(await p.locator('.opsLiveOutput .cards strong').first().textContent(),'120 USD')
+ assert.match(await p.locator('.opsLiveToolbar small').textContent(),/API\/bộ nhớ đệm/)
  const result=await p.evaluate(()=>{
   const canvases=[...document.querySelectorAll('.lossGrid canvas')]
   const pareto=Chart.getChart(canvases.at(-2))

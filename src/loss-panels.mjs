@@ -111,7 +111,6 @@ export async function renderLoss(root,data,day,read,valid,ui){
   {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:'-1',stack:'loss',borderWidth:2,backgroundColor:'#dfad5599'}],{structureLabels:true,scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},spanGaps:false})
  const heat=panel('Heatmap Loss phát sinh theo line và ngày','USD · Hàng: line · Cột: ngày phát sinh Unplan',grid)
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
- const previousSnapshots=new Map()
  function dailyLines(i){
   const h=history[i]
   const rows=h.snapshot?.lineDaily?.filter(r=>r.date===h.date)
@@ -179,16 +178,11 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const queue=[...history.keys()].reverse()
  let cursor=0
  async function worker(){
-  while(cursor<history.length){
+  while(cursor<history.length&&valid()){
    const i=queue[cursor++],h=history[i]
    if(h.date===day)continue
-   h.snapshot=(await read(h.date,true,{report:'pending'}).catch(()=>null))?.pending??null
+   h.snapshot=(await read(h.date,false,{report:'pending'}).catch(()=>null))?.pending??null
    if(h.snapshot)successes++;else failures++
-   if(!valid())return
-   const previousDate=new Date(Date.parse(h.date)-86400000).toISOString().slice(0,10)
-   if(!h.date.endsWith('-01')&&!history.some(r=>r.date===previousDate)&&!previousSnapshots.has(previousDate)){
-    previousSnapshots.set(previousDate,(await read(previousDate,false,{report:'pending'}).catch(()=>null))?.pending??null)
-   }
    if(!valid())return
    drawHeat()
    const next=savings(),mix=structures()
