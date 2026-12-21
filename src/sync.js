@@ -1,7 +1,7 @@
 // Old cost and ST keys are never replaced by downloaded data.
 const financeSync=(()=>{
  let session=null
- const keyPattern=/^(?:(?:adjust|goals|income|calendar)?20\d\d-(?:0[1-9]|1[0-2])|20\d\d-W\d\d|(?:hours|meal|other)?20\d\d-\d\d-\d\d)$/
+ const keyPattern=/^(?:(?:adjust|goals|income|calendar|fx)?20\d\d-(?:0[1-9]|1[0-2])|20\d\d-W\d\d|(?:hours|meal|other)?20\d\d-\d\d-\d\d)$/
  function check(p){
   if(!p||!p.cost||Array.isArray(p.cost)||typeof p.cost!=='object'||!Array.isArray(p.st))throw Error()
   for(const [k,v] of Object.entries(p.cost)){

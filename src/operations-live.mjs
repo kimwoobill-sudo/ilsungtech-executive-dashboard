@@ -1,3 +1,4 @@
+import {renderLoss} from './loss-panels.mjs'
 import {renderHR} from './hr-panels.mjs'
 import {renderPanels} from './operations-panels.mjs'
 import {qualityPayload} from '../supabase/functions/production/operations.mjs'
@@ -229,37 +230,8 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     add(output,'p','Giá trị tiền và số lượng EA được hiển thị riêng.')
     add(output,'p','Hiện tại = Đầu kỳ + Phát sinh − Saving − Offset + Điều chỉnh.')
-    const topGrid=add(output,'div');topGrid.className='pendingTopGrid'
-    const top=data.codes.filter(r=>Number.isFinite(r.remaining)&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,10)
-    const topPanel=panel('Top 10 mã Pending Loss cao nhất','Theo giá trị còn lại · USD',topGrid)
-    if(top.length)bars(topPanel,top.map(r=>[r.code,r.remaining]),unit)
-    else empty(topPanel,'Không có mã có giá trị tồn dương','Các giá trị 0 hoặc âm vẫn được giữ trong bảng chi tiết.')
-    const positive=data.codes.filter(r=>r.qty>0).sort((a,b)=>b.qty-a.qty).slice(0,10)
-    const topCodes=panel('Top 10 mã tồn dương','Theo số lượng còn lại',topGrid)
-    const priorCodes=new Map((prior?.codes||[]).map(r=>[r.code,r]))
-    if(positive.length)bars(topCodes,positive.map(r=>{const p=priorCodes.get(r.code);return [r.code+(p?' · '+(r.qty-p.qty>=0?'▲ ':'▼ ')+format(Math.abs(r.qty-p.qty),r.unit)+' so với tháng trước':''),r.qty]}),'')
-    else empty(topCodes,'Không có mã tồn dương','Không có số lượng còn lại lớn hơn 0 trong báo cáo.')
-    const byDate=new Map([...(old?.series||[]),...(data.series||[])].map(r=>[r.date,r]))
-    const last7=Array.from({length:7},(_,i)=>new Date(Date.parse(day)-(6-i)*86400000).toISOString().slice(0,10))
-    const daily=panel('Loss phát sinh · 7 ngày gần nhất','Giá trị phát sinh từng ngày · USD; — là chưa có dữ liệu.')
-    bars(daily,last7.map(d=>[d.slice(8)+'/'+d.slice(5,7),byDate.get(d)?.issued??null]),unit)
-    const cumulative=panel('Xu hướng Pending Loss lũy kế theo ngày','Số dư cuối mỗi ngày trong kỳ báo cáo · USD')
-    const history=(data.series||[]).filter(r=>r.current!=null).sort((a,b)=>a.date.localeCompare(b.date))
-    if(history.length){
-     const width=Math.max(900,history.length*90),wrap=add(cumulative,'div');wrap.style.overflowX='auto'
-     const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 '+width+' 240');svg.setAttribute('role','img');svg.setAttribute('aria-label','Số dư Pending Loss theo ngày');svg.style.cssText='width:100%;min-width:'+width+'px;height:240px'
-     const values=history.map(r=>r.current),min=Math.min(0,...values),max=Math.max(1,...values),range=max-min
-     const points=history.map((r,i)=>({x:50+i*(width-100)/Math.max(1,history.length-1),y:190-(r.current-min)*130/range,r}))
-     const line=doc.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',points.map(p=>p.x+','+p.y).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#159e97');line.setAttribute('stroke-width','3');svg.append(line)
-     for(const p of points){const dot=doc.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);dot.setAttribute('r','4');dot.setAttribute('fill','#164eaa');const title=doc.createElementNS(svg.namespaceURI,'title');title.textContent=p.r.date+' · '+format(p.r.current,unit);dot.append(title);svg.append(dot);for(const [y,label] of [[p.y-12,format(p.r.current)],[220,p.r.date.slice(8)+'/'+p.r.date.slice(5,7)]]){const text=doc.createElementNS(svg.namespaceURI,'text');text.setAttribute('x',p.x);text.setAttribute('y',y);text.setAttribute('text-anchor','middle');text.setAttribute('font-size','12');text.setAttribute('fill','#284564');text.textContent=label;svg.append(text)}}
-     wrap.append(svg)
-    }
-    else empty(cumulative,'Chưa có số dư theo ngày','Cần dữ liệu series từ NextERP.')
-    const weeklyGrid=add(output,'div');weeklyGrid.className='pendingTopGrid'
-    const weekly=panel('Top 10 mã Loss phát sinh trong tuần','Giá trị phát sinh theo mã · USD',weeklyGrid)
-    empty(weekly,'Chưa có dữ liệu phát sinh theo mã và tuần','Cần đối chiếu nguồn chi tiết từ NextERP.')
-    const consecutive=panel('Top 10 mã phát sinh trên 2.000 USD trong 2 tuần liên tiếp','Mỗi tuần phát sinh trên 2.000 USD',weeklyGrid)
-    empty(consecutive,'Chưa có dữ liệu đối chiếu hai tuần','Cần giá trị phát sinh theo mã cho từng tuần.')
+    await renderLoss(output,data,day,read,()=>id===revision&&root.isConnected,{add,panel,format})
+
    }else{
     if(!Array.isArray(data.rows)||!['working','off','active'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||data.target!=null&&(!Number.isFinite(data.target)||data.target<0)||data.attendance!=null&&(!Number.isFinite(data.attendance)||data.attendance<0||data.attendance>100))throw Error('Invalid manpower report')
     const total=key=>data.rows.reduce((sum,row)=>{
@@ -274,7 +246,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     await renderHR(output,data,day,read,()=>id===revision&&root.isConnected,{add,panel,format})
 
    }
-   if(report!=='manpower')renderPanels(report,data,day,{add,panel,bars,table,format,output})
+   if(report!=='manpower'&&report!=='pending')renderPanels(report,data,day,{add,panel,bars,table,format,output})
    const detail=output.querySelector?.('.opsDetails')
    if(detail)output.append(detail)
    root.setAttribute('data-state','ready')

@@ -119,6 +119,7 @@ window.saveMonthST=(m,n)=>putPlan('goals'+m,[n,...monthlyGoals(m).slice(1)])
 function saveSetup(f){
  const values=Array.from(f.querySelectorAll('input'),x=>x.type==='date'?+x.value.slice(-2):x.type==='number'?x.valueAsNumber:amountValue(x))
  const out=f.querySelector('output')
+ if(f.dataset.key.startsWith('fx')&&!(values[0]>0)){out.textContent='Tỷ giá phải lớn hơn 0';return}
  if(values.some(n=>!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER)){out.textContent='Kiểm tra lại giá trị nhập.';return}
  if(f.dataset.key.startsWith('goals')){
   // Retain historic storage slots so ST and production targets keep their indices.
@@ -133,7 +134,7 @@ function setupPanel(m){
  const goals=monthlyGoals(m),adj=data['income'+m]??[0,1,0,1]
  const targets='<label>Tỷ lệ lỗi OQC (%)<input type=number min=0 max=100 step=0.1 required value="'+goals[1]+'"></label><label>Hiệu suất ST (%)<input type=number min="0.1" max=100 step="0.1" required value="'+goals[0]+'"></label><label>Sản lượng (EA)'+moneyInput(goals[6])+'</label>'
  const changes=each(['+ Doanh thu tháng trước chuyển qua','− Phế Samsung khấu trừ'],(n,i)=>'<label>'+n+' (VND)'+moneyInput(adj[2*i])+'</label><label>Ngày ghi nhận<input type=date required min="'+m+'-01" max="'+last(m+'-01')+'" value="'+m+'-'+String(adj[2*i+1]).padStart(2,'0')+'"></label>')
- return '<div class=grid id=monthlySetup>'+box('Kế hoạch vận hành · '+m,fields('goals',targets))+box('Điều chỉnh doanh thu · '+m,'<p class=sub>Nhập số dương. Mỗi khoản tính một lần vào ngày ghi nhận trong báo cáo thực tế và Forecast. Mục tiêu doanh thu giữ nguyên.</p>'+fields('income',changes))+'</div>'
+ return '<div class=grid id=monthlySetup>'+box('Tỷ giá USD · '+m,fields('fx','<label>VND cho 1 USD'+moneyInput(data['fx'+m]?.[0]??26200)+'</label>'))+box('Kế hoạch vận hành · '+m,fields('goals',targets))+box('Điều chỉnh doanh thu · '+m,'<p class=sub>Nhập số dương. Mỗi khoản tính một lần vào ngày ghi nhận trong báo cáo thực tế và Forecast. Mục tiêu doanh thu giữ nguyên.</p>'+fields('income',changes))+'</div>'
 }
 function revenueFor(a,b,base){
  let carry=0,scrap=0
@@ -1273,3 +1274,5 @@ function exportCosts(){
 }
 
 window.oqcTarget=day=>monthlyGoals(day.slice(0,7))[1]
+
+window.lossUsdRate=day=>data['fx'+day.slice(0,7)]?.[0]??26200
