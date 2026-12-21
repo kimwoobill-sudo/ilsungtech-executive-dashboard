@@ -1,4 +1,4 @@
-import {shiftMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
+import {scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
 window.mountOperationsLive=mountOperationsLive
@@ -148,14 +148,13 @@ function render(data,old,read,valid){
  refreshST()
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
- let dailyGoal=0,minutes=null
+ let dailyGoal=0
  async function showProgress(){
  const loading=add(progress,'small','Đang tải Line Confirm từ NextERP…')
  let target=null
  try{
   const plan=await read(d,true,{report:'line-confirm'})
   target=plan.lineConfirm
-  if(plan.workPeriods)minutes=shiftMinutes(plan.workPeriods.A,plan.workPeriods.C)
  }catch{}
  if(!valid())return
  loading.remove()
@@ -314,9 +313,13 @@ function render(data,old,read,valid){
   add(legend,'span',hourlyShift==='A'?'08h → 19h':hourlyShift==='C'?'20h → 07h':'08h → 07h')
   const selected=r=>hourlyShift==='All'||(rank(r.label)<12?'A':'C')===hourlyShift
   const a=cum(hours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
-  const ls=[...a.keys()],common=ls.filter(l=>b.has(l)).at(-1)
-  const goals=dailyGoal?hourlyGoals(dailyGoal,ls,hourlyShift,minutes):[]
-  if(dailyGoal&&!minutes)add(legend,'span','Chưa có lịch làm việc để phân bổ Line Confirm.')
+  const actualLabels=[...a.keys()],common=actualLabels.filter(l=>b.has(l)).at(-1)
+  // Retain meal slots even when ERP omits hours without output.
+  const start=hourlyShift==='C'?12:0
+  const byHour=new Map(actualLabels.map(l=>[rank(l),l]))
+  const ls=actualLabels.length?Array.from({length:rank(actualLabels.at(-1))-start+1},(_,i)=>
+   byHour.get(start+i)??String((start+i+8)%24).padStart(2,'0')+(actualLabels[0].includes(':')?':00':'h')):[]
+  const goals=dailyGoal?hourlyGoals(dailyGoal,ls,hourlyShift,scheduledMinutes):[]
   if(goals.length)add(legend,'strong','┄ Line Confirm · phân bổ theo phút làm việc').style.color='#ac5500'
   plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
   if(common){

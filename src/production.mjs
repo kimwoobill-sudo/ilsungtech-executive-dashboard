@@ -112,3 +112,9 @@ export function shiftMinutes(day,night){
   if(!periods.length)throw Error('No work')
   return workingMinutes(periods)
 }
+
+// Fixed working windows for the production day, excluding both breaks and meals.
+export const scheduledMinutes=Object.freeze(shiftMinutes(
+  '08:00-10:00,10:10-12:00,13:00-15:00,15:10-18:00,18:30-20:00',
+  '20:00-22:00,22:10-00:00,01:00-03:00,03:10-06:00,06:30-08:00'
+))

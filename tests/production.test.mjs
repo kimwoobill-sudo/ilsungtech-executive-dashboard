@@ -69,3 +69,12 @@ test('shift periods exclude meals, support days off and validate boundaries',()=
  assert.throws(()=>shiftMinutes('08:00-20:30','0'))
  assert.throws(()=>shiftMinutes('08:00-17:00, 16:00-18:00','0'))
 })
+
+import {scheduledMinutes} from '../src/production.mjs'
+test('confirmed schedule has 610 working minutes per shift and a flat meal hour',()=>{
+ const shift=[60,60,50,60,0,60,60,50,60,60,30,60]
+ assert.deepEqual(scheduledMinutes,[...shift,...shift])
+ assert.deepEqual(hourlyGoals(1220,['11h','12h','19h','23h','00h','07h'],'All',scheduledMinutes),[230,230,610,840,840,1220])
+ assert.deepEqual(hourlyGoals(38491,['19h'],'A',scheduledMinutes),[19246])
+ assert.deepEqual(hourlyGoals(38491,['07h'],'C',scheduledMinutes),[19245])
+})
