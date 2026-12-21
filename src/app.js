@@ -496,7 +496,7 @@ function render(data,old,read,valid){
  if(slot&&data.version===2)sync()
  else unpaired(summary.textContent)
  showPage(host.dataset.view)
- let month=panel(out,'Sản lượng và hiệu suất ST · '+vn(d).slice(3),'month'),msg=add(month,'p','Đang tổng hợp…')
+ let month=panel(out,'Sản lượng lũy kế · '+vn(d).slice(3),'month'),msg=add(month,'p','Đang tổng hợp…')
  let days=[data],cursor=d,failed=false
  async function collect(){
  while(cursor.slice(-2)!=='01'&&valid()){
@@ -519,24 +519,47 @@ function render(data,old,read,valid){
  msg.remove()
  let dates=active.map(r=>vn(r.date).slice(0,5))
  const plots=add(month,'div','','compactPlots')
- const left=add(plots,'div',''),right=add(plots,'div','')
+ const left=add(plots,'div',''),right=panel(out,'Hiệu suất ST · '+vn(d).slice(3),'dailyST')
  add(add(left,'div','','heading'),'b','Lũy kế · EA');plot(left,dates,[values])
  left.querySelector('.scroll')?.scrollTo({left:99999})
  const closed=active.filter(r=>r.date<productionDay()&&Number.isFinite(r.kpi.eff_st)).map(r=>({date:r.date,v:r.kpi.eff_st}))
  const sortRow=add(right,'div','','heading'),caption=add(sortRow,'b','')
- const order=add(sortRow,'select','')
- order.ariaLabel='Sắp xếp ST Final'
- order.add(new Option('ST cao → thấp','st'));order.add(new Option('Theo ngày','date'))
  const chart=add(right,'div','')
  function daily(){
  caption.textContent='ST Final · '+pct(stTarget)
- const sorted=order.value==='st'?[...closed].sort(byST):closed
+ const sorted=closed
  chart.replaceChildren()
  plot(chart,sorted.map(r=>vn(r.date).slice(0,5)),[sorted.map(r=>r.v)],'%')
  }
- order.onchange=daily;daily();updateTarget.push(daily)
+ daily();updateTarget.push(daily)
  if(data.version!==2)return
- const rankBox=panel(out,'ST Final theo model · 01 → '+vn(d),'st')
+ const analysis=add(out,'div','','panels')
+ out.insertBefore(analysis,m.nextSibling)
+ const rankBox=panel(analysis,'Ranking ST theo model','st')
+ add(rankBox,'small','01 → '+vn(d)+' · Đỏ <50% · Vàng dưới mục tiêu · Xanh đạt mục tiêu')
+ const heat=panel(analysis,'Heatmap ST theo line và khung giờ','stHeat')
+ const heatBody=add(heat,'div','','scroll')
+ add(heat,'small','Đỏ <40% · Vàng 40–49% · Xanh nhạt 50–59% · Xanh đậm ≥60%')
+ async function heatmap(){
+ const table=add(heatBody,'table','')
+ const header=add(table,'tr','');add(header,'th','Line')
+ const labels=Array.from({length:24},(_,i)=>String((i+8)%24).padStart(2,'0')+'h')
+ for(const label of labels)add(header,'th',label)
+ for(const line of [...new Set(rows.map(r=>r.line).filter(Boolean))].sort()){
+  const result=await read(d,true,{line}).catch(()=>null)
+  if(!valid())return
+  const tr=add(table,'tr','');add(tr,'th',line)
+  for(let i=0;i<24;i++){
+   const value=result?.hours.find(h=>rank(h.label)===i)?.eff_st
+   const td=add(tr,'td',Number.isFinite(value)?pct(value):'—')
+   if(Number.isFinite(value)){
+    td.style.background=value<40?'#d35353':value<50?'#f2d38b':value<60?'#a8cbbb':'#21866d'
+    td.style.color=value<40||value>=60?'white':'#183b37'
+   }
+  }
+ }
+ }
+ heatmap()
  const btn=add(rankBox,'button',''),list=add(rankBox,'div','')
  const models=[...new Set(active.flatMap(day=>day.rows.map(r=>r.model)).filter(Boolean))]
  let results=[]
@@ -548,7 +571,7 @@ function render(data,old,read,valid){
  const row=add(list,'div','','pair')
  add(row,'b',(v==null?'':(++pos)+'. ')+model);add(row,'b',err?'Lỗi tải':rate(v))
  const bar=add(add(list,'div','','track'),'i','')
- bar.style.width=(v||0)*100/max+'%';bar.style.background=v>=stTarget?'#008561':'#df7928'
+ bar.style.width=(v||0)*100/max+'%';bar.style.background=v>=stTarget?'#008561':v<50?'#cf5353':'#d5a03f'
  }
  if(!models.length)add(list,'small','Chưa có model')
  if(!btn.disabled)btn.textContent='↻ ST · '+pct(stTarget)

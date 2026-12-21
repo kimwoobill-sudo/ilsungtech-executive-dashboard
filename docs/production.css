@@ -79,3 +79,8 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
  .pair{gap:5px;overflow-wrap:anywhere}
  .scroll{overscroll-behavior-x:contain}
 }
+#st>div:last-child{max-height:340px;overflow:auto}
+#stHeat table{border-spacing:4px;width:max-content;font-size:12px}
+#stHeat td{min-width:54px;padding:9px 5px;text-align:center;border-radius:3px}
+#stHeat th{white-space:nowrap;padding:4px}
+#stHeat .scroll{max-height:380px}

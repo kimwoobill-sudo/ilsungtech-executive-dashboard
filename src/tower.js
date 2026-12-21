@@ -260,11 +260,11 @@ const board=(()=>{
     if(!result)return
     const {rows,total:{costs,v,p,m}}=result
     if(i===7){
-     if(!(v>0)||p==null||p<0||costs.missing||costs.cost.some(x=>x<0))return {note:'Cần doanh thu dương, đủ chi phí và lợi nhuận không âm.'}
+     if(!(v>0)||p==null||p<0||costs.cost.some(x=>x<0))return {note:'Chưa có doanh thu và chi phí hợp lệ để lập cơ cấu.'}
      const [pay,fixed,insurance,meal]=costs.cost
      const loss=demo?Math.min(fixed,v*.04):0
      const values=[pay+insurance,meal,...(demo?[loss]:[]),fixed-loss,p].map(x=>100*x/v)
-     return {type:'doughnut',labels:['Lương & BH','Ăn',...(demo?['Material Loss']:[]),'Khác','Lợi nhuận'],values,center:number(m)+'%',note:demo?'% doanh thu':'% doanh thu · Chưa có giá trị Loss bằng VND'}
+     return {type:'doughnut',labels:['Lương & BH','Ăn',...(demo?['Material Loss']:[]),'Khác','Lợi nhuận'],values,center:number(m)+'%',note:demo?'% doanh thu':(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+'% doanh thu · Chưa có giá trị Loss bằng VND'}
     }
     if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
     if(i===0)return {labels,note:'Triệu VND',sets:['v','c','p'].map((key,j)=>series(['Doanh thu','Chi phí','Lợi nhuận'][j],rows.map(r=>r[key]==null?null:r[key]/1e6)))}
