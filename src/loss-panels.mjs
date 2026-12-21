@@ -109,7 +109,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const structure=structures()
  const area=chart('Cơ cấu Pending Loss · Rear và vật liệu nhỏ','line',labels,[{label:'Rear',data:structure.map(r=>r?.rear??null),fill:'origin',stack:'loss',borderWidth:2,backgroundColor:'#347ea499'},
   {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:'-1',stack:'loss',borderWidth:2,backgroundColor:'#dfad5599'}],{structureLabels:true,scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},spanGaps:false})
- const heat=panel('Heatmap Loss phát sinh theo line và ngày','USD · Dấu — khi chưa đủ số liệu đối chiếu ngày',grid)
+ const heat=panel('Heatmap Loss phát sinh theo line và ngày','USD · Hàng: line · Cột: ngày phát sinh Unplan',grid)
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
  const previousSnapshots=new Map()
  function dailyLines(i){
@@ -123,13 +123,14 @@ export async function renderLoss(root,data,day,read,valid,ui){
  function drawHeat(){
   heatWrap.replaceChildren()
   const maps=history.map((_,i)=>dailyLines(i)),names=[...new Set(maps.flatMap(m=>m?[...m.keys()]:[]))].sort()
+  if(!names.length){add(heatWrap,'p','Chưa có dữ liệu Loss phát sinh theo line và ngày từ phiếu Unplan.');return}
   const table=add(heatWrap,'table'),head=add(table,'tr');add(head,'th','Line')
   labels.forEach(label=>add(head,'th',label))
   const max=Math.max(1,...maps.flatMap(m=>m?[...m.values()].map(Math.abs):[]))
   for(const name of names){
    const tr=add(table,'tr');add(tr,'th',name)
    maps.forEach(map=>{
-    const value=map?map.get(name)||0:null,td=add(tr,'td',value==null?'—':format(Math.round(value)))
+    const value=map?.get(name)??null,td=add(tr,'td',value==null?'—':format(Math.round(value)))
     if(value!=null)td.style.background=value<0?'#b9dfcf':value===0?'#f1f5f9':value/max>.6?'#e89590':value/max>.3?'#f2d38b':'#b9dfcf'
    })
   }
