@@ -170,7 +170,7 @@ test('NextERP supplies yesterday when the quality snapshot omits it',async()=>{
  await settle()
  assert.deepEqual(days,[date,'2026-01-14'])
  assert.match(f.root.textContent,/Ngày trước 1 %/)
- assert.match(f.root.textContent,/⚠/)
+ assert.match(f.root.textContent,/NextERP chưa cung cấp số liệu/)
 })
 test('unavailable service never calls a legacy report or opens manual entry',async()=>{
  const f=fixture()

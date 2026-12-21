@@ -53,9 +53,9 @@ export function renderPanels(report,data,day,ui){
   const daily=(data.daily||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
   const native=data.basis==='ng/output'
   function pareto(title,rows,field){
-   const el=block(title,'Cột giảm dần · '+(field==='rate'?'Tích lũy tổng các tỷ lệ':'Tích lũy lượt lỗi')+' · Mốc 80%')
+   const el=block(title,'Cột giảm dần · '+(field==='scrapCount'?'Số Scrap (EA) và tỷ trọng tích lũy':'Lượt lỗi và tỷ trọng tích lũy')+' · Mốc 80%')
    const values=(rows||[]).filter(r=>Number.isFinite(r[field])&&r[field]>=0).sort((a,b)=>b[field]-a[field])
-   if(!values.length)return missing(el,'số liệu')
+   if(!values.length||!values.some(r=>r[field]>0))return missing(el,'số liệu lỗi lớn hơn 0 để lập Pareto')
    const total=values.reduce((n,r)=>n+r[field],0),max=Math.max(1,...values.map(r=>r[field]))
    const w=Math.max(600,values.length*85),points=[];let acc=0
    const box=add(el,'div');box.className='scroll'
@@ -66,8 +66,10 @@ export function renderPanels(report,data,day,ui){
    values.forEach((r,i)=>{
     const x=30+i*(w-40)/values.length,bw=(w-40)/values.length-12,h=200*r[field]/max
     draw('rect',{x,y:224-h,width:bw,height:h,fill:'#164eaa',rx:3})
+    if(Number.isFinite(r.rate))draw('text',{x,y:270,'font-size':11,fill:'#546c88'},'Tỷ lệ '+format(field==='scrapCount'?r.scrap:r.rate,'%'))
+
     draw('text',{x,y:240,'font-size':11},r.label||r.line)
-    draw('text',{x,y:218-h,'font-size':11},format(r[field])+(field==='rate'&&((data.goal!=null&&r[field]>data.goal)||(r.previous!=null&&r[field]>r.previous))?' ⚠':''))
+    draw('text',{x,y:218-h,'font-size':11},format(r[field]))
     acc+=r[field];const percent=total?100*acc/total:0
     points.push((x+bw/2)+','+(224-2*percent))
     draw('text',{x:x+bw/2,y:215-2*percent,'font-size':11,fill:'#ac6400'},format(percent,'%'))
@@ -75,11 +77,12 @@ export function renderPanels(report,data,day,ui){
    draw('polyline',{points:points.join(' '),fill:'none',stroke:'#d99a28','stroke-width':3})
   }
   pareto('Nhóm lỗi OQC',data.defectGroups,'ng')
-  pareto('Tỷ lệ lỗi OQC theo model',data.models,'rate')
-  pareto('Tỷ lệ lỗi OQC theo line',data.rows,'rate')
-  pareto('Tỷ lệ Scrap theo model',data.scrapModels,'rate')
+  pareto('Pareto lỗi OQC theo model',data.models,'ng')
+  pareto('Pareto lỗi OQC theo line',data.rows,'ng')
+  pareto('Pareto Scrap theo model',data.models,'scrapCount')
   const trend=block('Xu hướng lỗi OQC theo ngày','Ca A · Ca C · Total · Ngưỡng '+format(data.goal,'%'))
-  const ns='http://www.w3.org/2000/svg',svg=output.ownerDocument.createElementNS(ns,'svg'),wrap=add(trend,'div')
+  chooser(trend,'Ca sản xuất',['Total','Ca A','Ca C','Tất cả'],(body,selected)=>{
+  const ns='http://www.w3.org/2000/svg',svg=output.ownerDocument.createElementNS(ns,'svg'),wrap=add(body,'div')
   wrap.className='scroll';wrap.append(svg)
   const history=data.shiftHistory||[],w=Math.max(600,history.length*65)
   svg.setAttribute('viewBox','0 0 '+w+' 280');svg.style.minWidth=w+'px'
@@ -87,14 +90,18 @@ export function renderPanels(report,data,day,ui){
   const max=Math.max(data.goal*1.3,1,...history.flatMap(r=>[r.A,r.C,r.total]).filter(Number.isFinite)),y=v=>230-200*v/max
   draw('path',{d:'M25 '+y(data.goal)+' H'+(w-15),stroke:'#d95551','stroke-dasharray':'6 4'})
   for(const [key,color] of [['A','#164eaa'],['C','#008561'],['total','#8055c7']]){
+   if(selected!==3&&key!==['total','A','C'][selected])continue
    const points=[]
    history.forEach((r,i)=>{const x=30+i*(w-60)/Math.max(1,history.length-1),v=r[key]
-    if(v!=null){points.push(x+','+y(v));draw('circle',{cx:x,cy:y(v),r:4,fill:v>data.goal?'#d95551':color})}
-    if(key==='total')draw('text',{x,y:254,'font-size':10},r.date.slice(8))
+    if(v!=null){draw('text',{x,y:y(v)-10,'font-size':11,fill:color},format(v,'%'));points.push(x+','+y(v));draw('circle',{cx:x,cy:y(v),r:4,fill:v>data.goal?'#d95551':color})}
+    if(key===(selected===1?'A':selected===2?'C':'total'))draw('text',{x,y:254,'font-size':10},r.date.slice(8))
    })
    draw('polyline',{points:points.join(' '),stroke:color,fill:'none','stroke-width':2})
   }
+  })
   const scrap=block('Xu hướng Scrap theo ngày')
+  trend.className+=' qualityTrend'
+  scrap.className+=' qualityTrend'
   const models=[...new Set(daily.map(r=>r.model).filter(Boolean))]
   if(native)dailyColumns(scrap,daily,'scrap','%')
   else chooser(scrap,'Model Scrap',['Toàn nhà máy',...models],(body,i)=>{

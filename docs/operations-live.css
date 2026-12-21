@@ -52,3 +52,12 @@
 .oqcColumns>div>div{height:125px;display:flex;align-items:flex-end;justify-content:center;margin:8px 0;border-bottom:1px solid #ccdaea;background:repeating-linear-gradient(to top,#e8eff6 0 1px,transparent 1px 25%)}
 .oqcColumns span{display:block;width:55%;border-radius:4px 4px 0 0;background:linear-gradient(#13a28c,#115992)}
 .pendingTopGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}.pendingTopGrid .opsLivePanel{margin:0;min-width:0}.pendingTopGrid .opsLiveBar{padding:5px 0}.pendingTopGrid .opsLiveBar>div:first-child{margin-bottom:4px}.pendingTopGrid .opsLiveTrack{height:6px}@media(max-width:850px){.pendingTopGrid{grid-template-columns:minmax(0,1fr)}}
+
+.operationsLive .opGrid:has(.qualityTrend){align-items:stretch}
+.operationsLive .qualityTrend{display:flex;flex-direction:column;min-height:420px}
+.operationsLive .qualityTrend .scroll{height:280px;max-height:none}
+.operationsLive .qualityTrend svg{height:260px}
+.operationsLive .qualityTrend .oqcColumns{margin-top:auto;min-height:280px;align-items:end}
+.operationsLive .qualityTrend .oqcColumns>div>div{height:190px}
+.operationsLive .qualityTrend label{min-height:64px}
+@media(max-width:850px){.operationsLive .qualityTrend{min-height:0}}
