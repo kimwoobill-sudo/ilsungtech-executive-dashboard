@@ -156,5 +156,6 @@ và không xuất hiện trong cơ cấu chi phí/doanh thu. Không có nhóm ch
 Biểu đồ vào mới và nghỉ việc chỉ thống kê nhân viên chính thức.
 Nguồn nghỉ việc do HR cập nhật tại Employee Separation
 (/desk/tenure/employee-separation). Không suy ra số nghỉ việc từ biến động Active.
-Link người dùng gửi có bộ lọc boarding_status=Pending, cần xác minh ngày hiệu lực
-và ý nghĩa trạng thái trước khi tính vào số nghỉ thực tế.
+Chủ dự án xác nhận tính theo ngày nghỉ thực tế. Không tính hồ sơ chờ nghỉ chưa
+đến ngày hiệu lực. Link nguồn có boarding_status=Pending, không dùng riêng trạng
+thái này để kết luận nhân viên đã nghỉ. Cần kết nối trường ngày nghỉ thực tế.
