@@ -67,7 +67,7 @@ export function renderPanels(report,data,day,ui){
     const x=30+i*(w-40)/values.length,bw=(w-40)/values.length-12,h=200*r[field]/max
     draw('rect',{x,y:224-h,width:bw,height:h,fill:'#164eaa',rx:3})
     draw('text',{x,y:240,'font-size':11},r.label||r.line)
-    draw('text',{x,y:218-h,'font-size':11},format(r[field])+(field==='rate'&&data.goal!=null&&r[field]>data.goal?' ⚠':''))
+    draw('text',{x,y:218-h,'font-size':11},format(r[field])+(field==='rate'&&((data.goal!=null&&r[field]>data.goal)||(r.previous!=null&&r[field]>r.previous))?' ⚠':''))
     acc+=r[field];const percent=total?100*acc/total:0
     points.push((x+bw/2)+','+(224-2*percent))
     draw('text',{x:x+bw/2,y:215-2*percent,'font-size':11,fill:'#ac6400'},format(percent,'%'))
