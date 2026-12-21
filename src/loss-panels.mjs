@@ -29,7 +29,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
     meta.data.forEach((point,i)=>{const value=values[i];if(!Number.isFinite(value))return
      if(c.options.quantityValues){
       ctx.save();ctx.translate(point.x,point.y-7);ctx.rotate(-Math.PI/2);ctx.textAlign='left'
-      ctx.fillText(format(c.options.quantityValues[i])+' EA · '+format(Math.round(value))+' USD',0,0);ctx.restore()
+      ctx.fillText(format(c.options.quantityValues[i])+' EA',0,-5);ctx.fillText(format(Math.round(value))+' USD',0,9);ctx.restore()
      }else if(c.options.verticalLabels){
       ctx.save();ctx.translate(point.x,point.y-7);ctx.rotate(-Math.PI/2);ctx.textAlign='left';ctx.fillText(format(Math.round(value)),0,0);ctx.restore()
      }else ctx.fillText(format(Math.round(value)),point.x,Math.max(c.chartArea.top+11,point.y-8))
