@@ -61,11 +61,12 @@ export async function renderHR(root,data,day,read,valid,ui){
    if(rate!=null)td.style.background=rate>=95?'#83c9ac':rate>=90?'#f2d38b':'#e89590'
   }
  }
- const movement=chart('Vào mới và nghỉ việc','bar',['Ngày','Tuần','Tháng'],[
-  {label:'Vào mới',data:['today','week','month'].map(k=>data.hires?.length?data.hires.reduce((n,r)=>n+r[k],0):null)},
+ const officialHires=data.hires?.filter(r=>group(r.type)===0)
+ const movement=chart('Vào mới và nghỉ việc · Chính thức','bar',['Ngày','Tuần','Tháng'],[
+  {label:'Vào mới',data:['today','week','month'].map(k=>officialHires?.length?officialHires.reduce((n,r)=>n+r[k],0):null)},
   {label:'Nghỉ việc',data:[null,null,null],backgroundColor:'#d95551'}
  ])
- add(movement.el,'p','Chưa có dữ liệu nghỉ việc và lịch sử biến động theo ngày. Không suy ra nghỉ việc từ chênh lệch Active.')
+ add(movement.el,'p','Chỉ tính nhân viên chính thức. Chưa kết nối dữ liệu Employee Separation để thống kê nghỉ việc.')
  const staffing=data.staffing?.filter(r=>r.date===day)||[]
  chart('Tiêu chuẩn và thực tế theo phòng ban','bar',staffing.map(r=>r.department),[{label:'Tiêu chuẩn',data:staffing.map(r=>r.target)},{label:'Working',data:staffing.map(r=>r.working)}])
  if(!staffing.length)add(grid,'p','Chưa có định biên theo phòng ban ngày '+day+'.')

@@ -151,3 +151,10 @@ Chi phí chỉ gồm lương và bảo hiểm, suất ăn, chi phí cố định
 Lương gồm chính thức, hướng nghiệp, thời vụ, người nước ngoài và Viettech.
 Material Loss/Pending Loss được theo dõi riêng, không cộng vào chi phí kế toán
 và không xuất hiện trong cơ cấu chi phí/doanh thu. Không có nhóm chi phí khác.
+
+## Biến động nhân sự
+Biểu đồ vào mới và nghỉ việc chỉ thống kê nhân viên chính thức.
+Nguồn nghỉ việc do HR cập nhật tại Employee Separation
+(/desk/tenure/employee-separation). Không suy ra số nghỉ việc từ biến động Active.
+Link người dùng gửi có bộ lọc boarding_status=Pending, cần xác minh ngày hiệu lực
+và ý nghĩa trạng thái trước khi tính vào số nghỉ thực tế.
