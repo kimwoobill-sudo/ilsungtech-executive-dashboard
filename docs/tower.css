@@ -121,3 +121,5 @@ body.tvTask main{display:block;margin:0;padding:12px 2vw}
 
 .tkpis>div{background:radial-gradient(circle at 102% 109%,#58cc9d26 26%,#68cd9612 26% 34%,transparent 34%),linear-gradient(120deg,#061e4b,#133f74);color:white;border:0;border-radius:16px}
 .tkpis>div strong,.tkpis>div:nth-child(2) strong,.tkpis>div:nth-child(n+3) strong{color:white}
+.tvBoard .tkpis>div{padding:10px 14px}
+.tvBoard .tkpis strong{font-size:clamp(26px,2vw,42px)}
