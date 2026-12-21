@@ -8,16 +8,19 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.goto('http://localhost:8141/')
  await p.waitForFunction(()=>typeof window.mountOperationsLive==='function')
  await p.evaluate(()=>{
- const read=async(date,force,filter)=>filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100,issued:50,saving:30,offset:0,adjust:0,current:120},dailyIssued:50,
+ const read=async(date,force,filter)=>{
+ if(filter?.report==='pending'&&date.slice(0,7)!==new Date(Date.now()-3600000).toISOString().slice(0,7))await new Promise(resolve=>setTimeout(resolve,5000))
+ return filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100,issued:50,saving:30,offset:0,adjust:0,current:120},dailyIssued:50,
  codes:Array.from({length:10},(_,i)=>({code:'C'+i,name:'',kind:'rear',models:i===0?'S958, S958 Block 3':'M'+i,opening:10,issued:5,saving:3,adjust:0,remaining:12,qty:2,unit:'EA'})),
- series:Array.from({length:3},(_,i)=>({date:new Date(Date.parse(date)-(2-i)*86400000).toISOString().slice(0,10),issued:50,current:120})),trend:[]}})
+ series:Array.from({length:3},(_,i)=>({date:new Date(Date.parse(date)-(2-i)*86400000).toISOString().slice(0,10),issued:50,current:120})),trend:[]}})}
  window.openDashboard('loss-test',read,{rows:[],operationsReports:['pending']},()=>{},()=>65,()=>null,false)
- window.go(4)
+ window.fixtureStarted=performance.now();window.go(4)
  })
- await p.getByRole('heading',{name:'Top 7 mã tồn dương',exact:true}).waitFor()
+ await p.getByRole('heading',{name:'Top 7 mã Dương kho',exact:true}).waitFor()
+ assert.ok(await p.evaluate(()=>performance.now()-window.fixtureStarted<4000))
  const result=await p.evaluate(()=>{
   const canvases=[...document.querySelectorAll('.lossGrid canvas')]
-  const pareto=Chart.getChart(canvases.at(-1))
+  const pareto=Chart.getChart(canvases.at(-2))
   return {labels:pareto.data.labels,sum:pareto.data.datasets[0].data.reduce((a,b)=>a+b,0),datasets:pareto.data.datasets.length,overflow:document.documentElement.scrollWidth>innerWidth}
  })
  assert.equal(result.labels.length,7)
@@ -31,8 +34,9 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.ok(!rear.labels.includes('S958 Block 3'))
  assert.equal(rear.total,120)
  assert.equal(rear.quantity,20)
+ await p.getByRole('heading',{name:'Cơ cấu Pending Loss · Rear và vật liệu nhỏ',exact:true}).scrollIntoViewIfNeeded()
  await p.getByText('Đã tải 3/3 ngày',{exact:true}).waitFor()
- const top=p.locator('article').filter({has:p.getByRole('heading',{name:'Top 7 mã tồn dương',exact:true})})
+ const top=p.locator('article').filter({has:p.getByRole('heading',{name:'Top 7 mã Pending Loss cao nhất',exact:true})})
  await top.locator('select').selectOption('vl')
  assert.equal(await top.locator('table').count(),0)
  await top.locator('select').selectOption('rear')
@@ -40,8 +44,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  const label=await top.locator('canvas').evaluate(el=>Chart.getChart(el).data.labels[0])
  assert.deepEqual(label,['C0','S958','12 USD'])
  assert.equal(await p.evaluate(()=>Chart.getChart(document.querySelectorAll('.lossGrid canvas')[2]).config.type),'line')
- assert.equal(await p.getByRole('heading',{name:'Heatmap Loss phát sinh theo model và ngày',exact:true}).count(),1)
+ assert.equal(await p.getByRole('heading',{name:'Heatmap Loss phát sinh theo line và ngày',exact:true}).count(),1)
  assert.equal(await p.getByRole('heading',{name:'Pending Rear theo model chính',exact:true}).count(),1)
+ assert.equal(await p.evaluate(()=>Chart.getChart([...document.querySelectorAll('.lossGrid canvas')].at(-1)).data.labels.length),0)
+ assert.match(await p.locator('.lossGrid').textContent(),/Chưa kết nối Dương kho/)
  assert.equal(result.overflow,false)
  assert.deepEqual(errors,[])
  console.log('PASS Loss',width)

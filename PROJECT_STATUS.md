@@ -183,3 +183,13 @@ Nguồn phát sinh model/ngày được chủ dự án chỉ định là
 https://next.il-sungtech.com/desk/stock/material-request-report.
 Nguồn này hiện yêu cầu đăng nhập trong môi trường trợ lý, chưa xác minh API/schema.
 Không suy diễn việc đã kết nối nguồn này từ URL màn hình.
+
+## Pending Loss — nguồn Dương và heatmap
+Chủ dự án xác nhận Top 7 mã Dương xếp theo Dương kho — Giá trị USD trong
+tab Cuối kỳ của Material Request Report, không phải mã Pending có qty > 0.
+Đã dừng hiển thị tập Pending thay thế để tránh nhầm dữ liệu đối chiếu.
+Heatmap mới là Loss phát sinh theo line/ngày, cần nguồn Unplan có line.
+Chưa xác minh API/schema của tab Cuối kỳ và nguồn Unplan theo line/ngày vì
+trang ERP yêu cầu đăng nhập. Không điền 0 hoặc phân bổ từ model để thay thế.
+Màn Pending vẽ snapshot chính trước, số so sánh tải nền, lịch sử tải khi cuộn
+đến cơ cấu/heatmap và ưu tiên ngày gần nhất.

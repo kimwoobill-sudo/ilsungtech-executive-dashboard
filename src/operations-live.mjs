@@ -218,24 +218,37 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     if(!keys.every(k=>Number.isFinite(data.totals[k])))throw Error('Invalid amounts')
     // The owner confirmed that this NextERP Pending Loss report is in USD.
     const unit='USD'
-    const previousDay=await previousPlannedDay(day,read)
+    let previousDay=null
     const lastMonth=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7)-1,0))
     lastMonth.setUTCDate(Math.min(+day.slice(-2),lastMonth.getUTCDate()))
     const previousMonth=lastMonth.toISOString().slice(0,10)
-    const [yesterday,priorMonth]=await Promise.all([previousDay?read(previousDay,false,{report}).catch(()=>null):null,read(previousMonth,true,{report}).catch(()=>null)])
-    if(id!==revision||!root.isConnected)return
-    const old=yesterday?.date===previousDay?yesterday.pending:null
-    const prior=priorMonth?.date===previousMonth?priorMonth.pending:null
+    const old=null,prior=null
+    const comparisons=Promise.all([
+     previousPlannedDay(day,read).then(async d=>{previousDay=d;return d?(await read(d,false,{report}).catch(()=>null))?.pending:null}),
+     read(previousMonth,false,{report}).then(r=>r?.pending).catch(()=>null)
+    ])
     const compare=(value,previous,label)=>Number.isFinite(value)&&Number.isFinite(previous)?(value-previous>=0?'▲ ':'▼ ')+format(Math.abs(value-previous),'USD')+' · '+label:null
     status.textContent=data.start+' → '+day+' · '+unit
     if(data.ea)cards([['Pending Loss hiện tại',data.ea.current,'EA'],['Forecast cuối tháng',data.ea.forecast,'EA'],['Loss phát sinh',data.ea.issued,'EA'],['Giảm Loss',data.ea.reduced,'EA'],['Pending Loss đầu kỳ',data.ea.opening,'EA']])
     const positiveValue=data.codes.filter(r=>r.qty>0).reduce((sum,r)=>sum+r.remaining,0)
     const priorPositive=prior?.codes?.reduce((sum,r)=>sum+(r.qty>0?r.remaining:0),0)
-    cards([['Pending Loss hiện tại',data.totals.current,unit,compare(data.totals.current,old?.totals?.current,'so với '+(previousDay||'ngày có kế hoạch gần nhất'))],['Đầu kỳ',data.totals.opening,unit,compare(data.totals.opening,prior?.totals?.opening,'so với đầu kỳ trước')],['Phát sinh',data.totals.issued,unit,compare(data.totals.issued,prior?.totals?.issued,'so với cùng ngày tháng trước')],['Saving',data.totals.saving,unit,compare(data.totals.saving,prior?.totals?.saving,'so với cùng ngày tháng trước')],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit,compare(data.dailyIssued,old?.dailyIssued,'so với cả ngày trước')],['Tổng giá trị code dương',positiveValue,unit,compare(positiveValue,priorPositive,'so với cùng ngày tháng trước')]])
-    add(output,'p','Tổng giá trị code dương là tổng giá trị USD của các mã có số lượng tồn lớn hơn 0. Chưa có dữ liệu theo thời điểm để so sánh Loss với hôm trước.').className='sub'
+    cards([['Pending Loss hiện tại',data.totals.current,unit,compare(data.totals.current,old?.totals?.current,'so với '+(previousDay||'ngày có kế hoạch gần nhất'))],['Đầu kỳ',data.totals.opening,unit,compare(data.totals.opening,prior?.totals?.opening,'so với đầu kỳ trước')],['Phát sinh',data.totals.issued,unit,compare(data.totals.issued,prior?.totals?.issued,'so với cùng ngày tháng trước')],['Saving',data.totals.saving,unit,compare(data.totals.saving,prior?.totals?.saving,'so với cùng ngày tháng trước')],[day===currentDay()?'Loss phát sinh hôm nay':'Loss phát sinh ngày chọn',data.dailyIssued??null,unit,compare(data.dailyIssued,old?.dailyIssued,'so với cả ngày trước')],['Giá trị Pending có số dư dương',positiveValue,unit,compare(positiveValue,priorPositive,'so với cùng ngày tháng trước')]])
+    add(output,'p','Pending có số dư dương là chỉ số riêng, không phải số Dương hệ thống/kho tại tab Cuối kỳ.').className='sub'
     if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
     add(output,'p','Giá trị tiền và số lượng EA được hiển thị riêng.')
     add(output,'p','Hiện tại = Đầu kỳ + Phát sinh − Saving − Offset + Điều chỉnh.')
+    const summaries=[...(output.querySelectorAll?.('.cards')||[])].at(-1)
+    comparisons.then(([old,prior])=>{
+     if(id!==revision||!root.isConnected)return
+     const notes=[
+      compare(data.totals.current,old?.totals?.current,'so với '+previousDay),
+      compare(data.totals.opening,prior?.totals?.opening,'so với đầu kỳ trước'),
+      compare(data.totals.issued,prior?.totals?.issued,'so với cùng ngày tháng trước'),
+      compare(data.totals.saving,prior?.totals?.saving,'so với cùng ngày tháng trước'),
+      compare(data.dailyIssued,old?.dailyIssued,'so với ngày '+previousDay)
+     ]
+     summaries?.querySelectorAll('article').forEach((card,i)=>{if(notes[i])add(card,'small',notes[i])})
+    }).catch(()=>{})
     await renderLoss(output,data,day,read,()=>id===revision&&root.isConnected,{add,panel,format})
 
    }else{

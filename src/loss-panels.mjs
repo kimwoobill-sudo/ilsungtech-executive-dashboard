@@ -109,27 +109,21 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const structure=structures()
  const area=chart('Cơ cấu Pending Loss · Rear và vật liệu nhỏ','line',labels,[{label:'Rear',data:structure.map(r=>r?.rear??null),fill:'origin',stack:'loss',borderWidth:2,backgroundColor:'#347ea499'},
   {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:'-1',stack:'loss',borderWidth:2,backgroundColor:'#dfad5599'}],{structureLabels:true,scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},spanGaps:false})
- const heat=panel('Heatmap Loss phát sinh theo model và ngày','USD · Dấu — khi chưa đủ số liệu đối chiếu ngày',grid)
+ const heat=panel('Heatmap Loss phát sinh theo line và ngày','USD · Dấu — khi chưa đủ số liệu đối chiếu ngày',grid)
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
  const previousSnapshots=new Map()
- function dailyModels(i){
-  const h=history[i],current=h.snapshot
-  if(!current)return null
-  const previousDate=new Date(Date.parse(h.date)-86400000).toISOString().slice(0,10)
-  const previous=history.find(r=>r.date===previousDate)?.snapshot||previousSnapshots.get(previousDate)
-  if(!h.date.endsWith('-01')&&!previous)return null
-  const now=aggregate(current.codes,'issued'),before=h.date.endsWith('-01')?new Map():aggregate(previous.codes,'issued')
-  const result=new Map([...new Set([...now.keys(),...before.keys()])].map(model=>[model,(now.get(model)||0)-(before.get(model)||0)]))
-  const total=[...result.values()].reduce((a,b)=>a+b,0)
-  const expected=current.dailyIssued??series.get(h.date)?.issued
-  if(!Number.isFinite(expected))return null
-  if(Math.abs(total-expected)>=.05)result.set('Chênh lệch cần đối chiếu',expected-total)
-  return result
+ function dailyLines(i){
+  const h=history[i]
+  const rows=h.snapshot?.lineDaily?.filter(r=>r.date===h.date)
+  if(!rows?.length)return null
+  const values=new Map()
+  for(const r of rows)if(typeof r.line==='string'&&Number.isFinite(r.amount))values.set(r.line,(values.get(r.line)||0)+r.amount)
+  return values.size?values:null
  }
  function drawHeat(){
   heatWrap.replaceChildren()
-  const maps=history.map((_,i)=>dailyModels(i)),names=[...new Set([...models.keys(),...maps.flatMap(m=>m?[...m.keys()]:[])])].sort()
-  const table=add(heatWrap,'table'),head=add(table,'tr');add(head,'th','Model')
+  const maps=history.map((_,i)=>dailyLines(i)),names=[...new Set(maps.flatMap(m=>m?[...m.keys()]:[]))].sort()
+  const table=add(heatWrap,'table'),head=add(table,'tr');add(head,'th','Line')
   labels.forEach(label=>add(head,'th',label))
   const max=Math.max(1,...maps.flatMap(m=>m?[...m.values()].map(Math.abs):[]))
   for(const name of names){
@@ -163,28 +157,29 @@ export async function renderLoss(root,data,day,read,valid,ui){
   const empty=add(result.el,'small','')
   function update(){
    const kind=select.value||'rear'
-   const rows=data.codes.filter(r=>kindOf(r)===kind&&r.remaining>0&&(!positive||r.qty>0)).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
+   const rows=(positive?[]:data.codes).filter(r=>kindOf(r)===kind&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
    result.instance.data.labels=rows.map(r=>[r.code,kindOf(r)==='rear'?mainModel(r):modelName(r),format(Math.round(r.remaining))+' USD'])
    result.instance.data.datasets[0].data=rows.map(r=>r.remaining)
    result.instance.options.plugins.tooltip={callbacks:{label:c=>{
     const r=rows[c.dataIndex];return [format(r.remaining,'USD'),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
    }}}
    result.instance.update()
-   empty.textContent=rows.length?'':'Không có mã phù hợp.'
+   empty.textContent=rows.length?'':positive?'Chưa kết nối Dương kho — Giá trị USD tại tab Cuối kỳ.':'Không có mã phù hợp.'
 
   }
   select.onchange=update;update()
  }
  topCodes('Top 7 mã Pending Loss cao nhất',false)
- topCodes('Top 7 mã tồn dương',true)
+ topCodes('Top 7 mã Dương kho',true)
  const historyStatus=add(area.el,'small','Đang tải chi tiết cơ cấu theo ngày…')
- const heatStatus=add(heat,'small','Đang đối chiếu số liệu từng ngày…')
+ const heatStatus=add(heat,'small','Cần dữ liệu Unplan theo line/ngày từ Material Request Report. Nguồn hiện chưa gửi lineDaily.')
  let successes=1,failures=0
  // History already returned by ERP renders immediately. Enrich only the missing detail in background.
+ const queue=[...history.keys()].reverse()
  let cursor=0
  async function worker(){
   while(cursor<history.length){
-   const i=cursor++,h=history[i]
+   const i=queue[cursor++],h=history[i]
    if(h.date===day)continue
    h.snapshot=(await read(h.date,true,{report:'pending'}).catch(()=>null))?.pending??null
    if(h.snapshot)successes++;else failures++
@@ -204,12 +199,22 @@ export async function renderLoss(root,data,day,read,valid,ui){
    area.instance.update()
   }
  }
- Promise.all(Array.from({length:Math.min(3,history.length)},worker)).then(()=>{
+ let started=false
+ function startHistory(){
+ if(started||!valid())return
+ started=true
+ Promise.all(Array.from({length:Math.min(2,history.length)},worker)).then(()=>{
   if(!valid())return
   const available=history.filter(h=>h.snapshot).length
   historyStatus.textContent='Đã tải '+available+'/'+history.length+' ngày'+(failures?' · '+failures+' ngày nguồn chưa trả dữ liệu hợp lệ.':'')
-  const cells=history.map((_,i)=>dailyModels(i))
-  heatStatus.textContent='Đối chiếu được '+cells.filter(Boolean).length+'/'+history.length+' ngày'+(failures?' · Cần kiểm tra API lịch sử.':'')
+  const cells=history.map((_,i)=>dailyLines(i))
+  heatStatus.textContent=cells.some(Boolean)?'Đã có dữ liệu '+cells.filter(Boolean).length+'/'+history.length+' ngày':'Nguồn hiện chưa có số Loss theo line/ngày. Cần kết nối dữ liệu Unplan.'
  }).catch(()=>{if(valid())historyStatus.textContent='Chưa tải đủ lịch sử. Nhấn Cập nhật để thử lại.'})
+ }
+ const observer=new IntersectionObserver(entries=>{
+  if(entries.some(e=>e.isIntersecting)){observer.disconnect();startHistory()}
+ },{rootMargin:'100px'})
+ observer.observe(area.el);observer.observe(heat)
+
 
 }
