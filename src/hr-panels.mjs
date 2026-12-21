@@ -51,15 +51,32 @@ export async function renderHR(root,data,day,read,valid,ui){
  const attendance=chart('Tỷ lệ đi làm theo ngày','line',labels,[])
  const select=add(attendance.el,'select');select.ariaLabel='Phân nhóm tỷ lệ đi làm'
  for(const [value,text] of [['shift','Theo ca'],['type','Theo loại nhân sự'],['department','Theo bộ phận']])add(select,'option',text).value=value
+ const scale=add(attendance.el,'button','Xem đủ 0–100%');scale.type='button'
+ let fullScale=false
+ scale.onclick=()=>{fullScale=!fullScale;select.onchange()}
+ const axisNote=add(attendance.el,'small','')
  select.onchange=()=>{
   const field=select.value||'shift'
   const groups=field==='type'?names:[...new Set(history.flatMap(h=>(h.data?.allRows||h.data?.rows||[]).map(r=>r[field])))]
-  attendance.instance.data.datasets=groups.map((label,i)=>({label,borderColor:colors[i%4],spanGaps:false,data:history.map(h=>{
+  attendance.instance.data.datasets=groups.map((label,i)=>({label,borderColor:colors[i%4],borderDash:[[],[7,4],[2,4]][i%3],pointStyle:['circle','rect','triangle'][i%3],pointRadius:3,spanGaps:false,data:history.map(h=>{
    if(!h.data)return null
    const rows=(h.data.allRows||h.data.rows).filter(r=>(field==='type'?names[group(r.type)]:r[field])===label)
    const work=rows.reduce((n,r)=>n+r.working,0),active=rows.reduce((n,r)=>n+r.working+r.off,0)
    return active?100*work/active:null
-  })}));attendance.instance.update()
+  })}))
+  const observed=attendance.instance.data.datasets.flatMap(ds=>ds.data).filter(Number.isFinite)
+  let lo=0,hi=100
+  if(!fullScale&&observed.length){
+   lo=Math.max(0,Math.floor((Math.min(...observed)-3)/5)*5)
+   hi=Math.min(100,Math.ceil((Math.max(...observed)+3)/5)*5)
+   if(hi-lo<10){lo=Math.max(0,hi-10);hi=Math.min(100,lo+10)}
+  }
+  attendance.instance.options.scales.y={min:lo,max:hi,ticks:{callback:v=>v+'%',maxTicksLimit:6}}
+  attendance.instance.options.plugins.tooltip={callbacks:{label:ctx=>ctx.dataset.label+' · '+format(ctx.raw,'%')}}
+  scale.textContent=fullScale?'Phóng vùng dữ liệu':'Xem đủ 0–100%'
+  scale.setAttribute('aria-pressed',String(fullScale))
+  axisNote.textContent='Trục tỷ lệ '+lo+'–'+hi+'%'
+  attendance.instance.update()
  }
  select.onchange()
  const heat=panel('Heatmap tỷ lệ đi làm theo bộ phận','Xanh ≥95% · Vàng 90–95% · Đỏ <90%',grid),scroll=add(heat,'div');scroll.className='scroll hrHeatScroll'
