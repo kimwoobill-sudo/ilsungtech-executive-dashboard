@@ -118,3 +118,6 @@ body.tvTask main{display:block;margin:0;padding:12px 2vw}
 .tvTask main>header{display:none}
 .tvTask #screen{display:flex;position:sticky;top:0;z-index:1000;align-items:center;justify-content:space-between;min-height:0;background:#16364b;color:white;padding:10px 2vw;font-size:clamp(16px,1.4vw,28px)}
 .tvTask #screen button{color:#16364b}
+
+.tkpis>div{background:radial-gradient(circle at 102% 109%,#58cc9d26 26%,#68cd9612 26% 34%,transparent 34%),linear-gradient(120deg,#061e4b,#133f74);color:white;border:0;border-radius:16px}
+.tkpis>div strong,.tkpis>div:nth-child(2) strong,.tkpis>div:nth-child(n+3) strong{color:white}

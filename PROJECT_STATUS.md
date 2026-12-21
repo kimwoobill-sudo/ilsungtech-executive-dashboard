@@ -145,3 +145,9 @@ Yêu cầu mới thay thế hướng chọn nguồn và nhập tay ở các ph�
 ## OQC gốc sau 068625b
 
 Ảnh DevTools đã xác nhận phương thức, tham số POST và các trường chính. Đã nối bộ đọc vào Edge Function và giao diện, thay trạng thái mapping_pending cho phương thức OQC gốc. Kết quả đối chiếu tỷ lệ theo ảnh khớp sau làm tròn. Đã kiểm thử với 57 test Node, Deno check và Chromium 1440px/390px trên dữ liệu giả lập. Kiểm tra trực tiếp tại Cloud vẫn trả missing_server_credentials. Chưa triển khai lên production. Xem OPERATIONS_ERP.md để xác nhận mục tiêu và Scrap.
+
+## Quy tắc kế toán đã xác nhận
+Chi phí chỉ gồm lương và bảo hiểm, suất ăn, chi phí cố định.
+Lương gồm chính thức, hướng nghiệp, thời vụ, người nước ngoài và Viettech.
+Material Loss/Pending Loss được theo dõi riêng, không cộng vào chi phí kế toán
+và không xuất hiện trong cơ cấu chi phí/doanh thu. Không có nhóm chi phí khác.

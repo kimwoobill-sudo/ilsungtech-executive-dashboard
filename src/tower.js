@@ -1,7 +1,7 @@
 // The overview owns its requests. Leaving it invalidates pending work and charts.
 const board=(()=>{
  const titles=['Doanh thu, chi phí và lợi nhuận','Biên lợi nhuận và dự báo','Sản lượng kế hoạch và thực tế','Xu hướng hiệu suất ST%','Cơ cấu nhân lực và biến động nhân lực','Tỷ lệ lỗi OQC','Biến động Material Loss','Cơ cấu chi phí trên doanh thu']
- const blue='#4389e9',green='#41b57b',orange='#ee883d',red='#d95551',teal='#19846e'
+ const blue='#164eaa',green='#008561',orange='#df7928',red='#d95551',teal='#19846e'
  const palette=[blue,green,orange,'#9caabb',teal]
  const finite=Number.isFinite
  const ratio=(x,y)=>finite(x)&&y>0?100*x/y:null
@@ -234,9 +234,13 @@ const board=(()=>{
   }
   async function readReport(report,d){
    if(demo||!valid()||!operations.supports(availableReports,report))return null
-   const result=await api(d,true,{report}).catch(()=>null)
+   const result=await Promise.race([
+    api(d,true,{report}),
+    new Promise((_,reject)=>setTimeout(()=>reject(Error('Report timeout')),35000))
+   ]).catch(()=>null)
    return result?.date===d&&result[report]?.date===d?result[report]:null
   }
+  const pendingReport=readReport('pending',b)
   const quality=readReport('quality',b)
   quality.then(q=>{
    const rate=demo ? .8 : q?.rate,goal=demo ? .3 : q?.goal
@@ -260,11 +264,11 @@ const board=(()=>{
     if(!result)return
     const {rows,total:{costs,v,p,m}}=result
     if(i===7){
-     if(!(v>0)||p==null||p<0||costs.cost.some(x=>x<0))return {note:'Chưa có doanh thu và chi phí hợp lệ để lập cơ cấu.'}
+     if(!(v>0)||p==null||costs.cost.some(x=>x<0))return {note:'Chưa có doanh thu và chi phí hợp lệ để lập cơ cấu.'}
      const [pay,fixed,insurance,meal]=costs.cost
-     const loss=demo?Math.min(fixed,v*.04):0
-     const values=[pay+insurance,meal,...(demo?[loss]:[]),fixed-loss,p].map(x=>100*x/v)
-     return {type:'doughnut',labels:['Lương & BH','Ăn',...(demo?['Material Loss']:[]),'Khác','Lợi nhuận'],values,center:number(m)+'%',note:demo?'% doanh thu':(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+'% doanh thu · Chưa có giá trị Loss bằng VND'}
+     const values=[pay+insurance,meal,fixed,Math.max(0,p)].map(x=>100*x/v)
+     return {type:'doughnut',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,center:number(m)+'%',note:(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
+
     }
     if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
     if(i===0)return {labels,note:'Triệu VND',sets:['v','c','p'].map((key,j)=>series(['Doanh thu','Chi phí','Lợi nhuận'][j],rows.map(r=>r[key]==null?null:r[key]/1e6)))}
@@ -383,7 +387,7 @@ const board=(()=>{
     }
     return {type:'line',oqc:true,labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
    }
-   const pending=await readReport('pending',b)
+   const pending=await pendingReport
    const loss=pending?.totals
    if(!demo&&(!loss||pending.currency!=='USD'))return {note:'Chưa có số liệu Pending Loss ngày '+short(b)}
    if(pending?.warning)warn('loss',pending.warning)
@@ -399,7 +403,7 @@ const board=(()=>{
     const el=entry.target
     observer.unobserve(el)
     Promise.all([spec(+el.dataset.index),loadLibrary()]).then(([model])=>{
-     if(valid()&&model)render(el,model)
+     if(valid())render(el,model||{note:'Chưa có dữ liệu. Nhấn Cập nhật để thử lại.'})
     }).catch(()=>{if(valid())el.querySelector('.plot').textContent='Không tải được biểu đồ.'})
    }
   },{rootMargin:'90px'})
@@ -415,7 +419,7 @@ const board=(()=>{
    btn.hidden=true;return
   }
   el.querySelector('.tnote').textContent=note
-  const datasets=pie?[{data:values,backgroundColor:values.length===5?['#337fa5','#83b9aa',red,'#a1aaba',teal]:['#337fa5','#83b9aa','#a1aaba',teal],borderWidth:0}]:sets.map(({name,values,color},i)=>({
+  const datasets=pie?[{data:values,backgroundColor:values.length===5?['#337fa5','#83b9aa',red,'#a1aaba',teal]:[blue,green,'#a1aaba',teal],borderWidth:0}]:sets.map(({name,values,color},i)=>({
    label:name,data:values,backgroundColor:color||palette[i],borderColor:color||palette[i],
    borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3
   }))
