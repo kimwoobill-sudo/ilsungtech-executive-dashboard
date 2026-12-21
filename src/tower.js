@@ -279,12 +279,12 @@ const board=(()=>{
      const fc=await fetchForecast(a,future.at(-1).at(-1),valid).catch(()=>null)
      if(!valid())return
      if(fc?.price!=null){
-      const plan=projectDays(a,future.at(-1).at(-1),fc.weeks,fc.outputs)
+      const plan=forecastRows(projectDays(a,future.at(-1).at(-1),fc.weeks,fc.outputs,fc.actual),fc)
       const bases=new Map(plan.map(r=>[r.d,r.base]))
       forecast=future.map(ds=>{
        const part=plan.filter(r=>ds.includes(r.d))
        if(part.some(r=>r.qty==null))return null
-       const revenue=revenueFor(ds[0],ds.at(-1),Math.round(sum(part.map(r=>r.qty))*fc.price)).total
+       const revenue=revenueFor(ds[0],ds.at(-1),part.every(r=>Number.isFinite(r.amount))?sum(part.map(r=>r.amount)):null).total
        const cost=accountingCosts(ds[0],ds.at(-1),bases)
        return cost.missing||cost.total==null?null:ratio(revenue-cost.total,revenue)
       })

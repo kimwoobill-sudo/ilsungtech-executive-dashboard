@@ -278,6 +278,39 @@ function ledgerRange(){
  const b=forecast||last(a)<today?last(a):today
  return {a,b,forecast,key:[a,b,simMode,today].join(':')}
 }
+async function actualRevenueRows(a,b,valid,report=null){
+ const r=report??(await api(b,true,{report:'revenue',period:'month'})).revenue
+ if(!valid())return
+ if(!Number.isFinite(r?.amount)||!Array.isArray(r.daily))throw Error('Chi tiết GMES chưa hợp lệ.')
+ const amounts=new Map(b===a?[[a,r.amount]]:r.daily.map(x=>[x.date,x.amount]))
+ const reconcile=Math.abs(sum([...amounts.values()])-r.amount)>1
+ const rows=dates(a,b).map(d=>({d,amount:amounts.get(d)??0,qty:0,actual:true,hasAmount:amounts.has(d)}))
+ const queue=rows.filter(x=>reconcile||amounts.has(x.d))
+ async function worker(){
+  while(queue.length&&valid()){
+   const row=queue.shift(),result=await api(row.d,false,{report:'revenue',period:'day'}).catch(()=>null)
+   if(!valid())return
+   row.qty=result?.revenue?.qty??null
+   row.available=Number.isFinite(row.qty)&&Number.isFinite(result?.revenue?.amount)&&(amounts.has(row.d)||row.qty>0)
+   if(reconcile)row.amount=result?.revenue?.amount??NaN
+  }
+ }
+ await Promise.all([worker(),worker(),worker()])
+ if(!valid())return
+ if(!(Math.abs(sum(rows.map(x=>x.amount))-r.amount)<=1))throw Error('Chi tiết GMES chưa khớp tổng tháng. Vui lòng cập nhật lại.')
+ return {rows,missing:r.missing}
+}
+function forecastRows(days,fc){
+ let projectedQty=0
+ return days.map(row=>{
+  const actual=fc.actual?.get(row.d)
+  if(actual)return {...row,...actual,actual:true}
+  const previous=Math.round(projectedQty*fc.price)
+  if(row.qty==null||!Number.isFinite(fc.price))return {...row,amount:null}
+  projectedQty+=row.qty
+  return {...row,amount:Math.round(projectedQty*fc.price)-previous,actual:false}
+ })
+}
 async function loadLedger(){
  const {a,b,forecast,key}=ledgerRange()
  if(ledger?.key===key)return
@@ -287,33 +320,15 @@ async function loadLedger(){
  const fc=await fetchForecast(a,b,()=>ledger===state)
  if(state!==ledger)return
  if(fc?.price==null)throw Error('Thiếu đơn giá GMES.')
- const days=projectDays(a,b,fc.weeks,fc.outputs)
- let qty=0
- state.rows=days.map(({d,base,qty:n})=>{
- if(n==null)throw Error('Chưa có tuần dự báo trên NextERP.')
- const previous=Math.round(qty*fc.price)
- qty+=n
- return {d,base,qty:n,amount:Math.round(qty*fc.price)-previous}
- })
+ const days=projectDays(a,b,fc.weeks,fc.outputs,fc.actual)
+ state.rows=forecastRows(days,fc)
+ if(state.rows.some(r=>!Number.isFinite(r.qty)||!Number.isFinite(r.amount)))throw Error('Chưa có tuần dự báo hoặc doanh thu thực tế trên NextERP.')
+ state.missing=fc.missing
  state.bases=new Map(state.rows.map(r=>[r.d,r.base]))
  }else{
- const {revenue:r}=await api(b,true,{report:'revenue',period:'month'})
- if(!Number.isFinite(r.amount))throw Error()
- const amounts=new Map(b===a?[[a,r.amount]]:r.daily.map(x=>[x.date,x.amount]))
- const reconcile=Math.abs(sum([...amounts.values()])-r.amount)>1
- state.missing=r.missing
- state.rows=dates(a,b).map(d=>({d,amount:amounts.get(d)??0,qty:0}))
- const queue=state.rows.filter(x=>reconcile||amounts.has(x.d))
- async function worker(){
- while(queue.length&&state===ledger){
- const row=queue.shift()
- const result=await api(row.d,false,{report:'revenue',period:'day'}).catch(()=>null)
- row.qty=result?.revenue?.qty??null
- if(reconcile)row.amount=result?.revenue?.amount??NaN
- }
- }
- await Promise.all([worker(),worker(),worker()])
- if(!(Math.abs(sum(state.rows.map(x=>x.amount))-r.amount)<=1))throw Error('Chi tiết GMES chưa khớp tổng tháng. Vui lòng cập nhật lại.')
+ const actual=await actualRevenueRows(a,b,()=>ledger===state)
+ if(state!==ledger)return
+ state.rows=actual.rows;state.missing=actual.missing
  }
  }catch(e){state.error=e.message?.startsWith('Chi tiết')||e.message?.startsWith('Thiếu đơn')||e.message?.startsWith('Chưa có tuần')?e.message:'Không tải được báo cáo NextERP.'}
  if(ledger!==state)return
@@ -1097,14 +1112,14 @@ async function ensureOverview(){
  if(page===0&&mode!==2&&!sample&&focusPanel<0&&!$('pop').open&&!document.activeElement.matches('#app form input'))draw()
 }
 // Never use a sample payroll, price, or budget to calculate a live result.
-function projectDays(a,b,weeks,outputs){
+function projectDays(a,b,weeks,outputs,actual=new Map()){
  const available=weeks.filter(w=>w?.days.some(x=>Number.isFinite(x.qty)))
  const cells=available.flatMap(w=>w.days.map(x=>({...x,draft:w.draft})))
  const refs=Object.keys(outputs).filter(d=>outputs[d]>0&&data[d]?.every(Number.isFinite)).sort()
  return dates(a,b).map(d=>{
  const distance=x=>Math.abs(index(d)-index(x.day))
  const source=cells.filter(x=>distance(x)%7===0).sort((x,y)=>distance(x)-distance(y)||x.day.localeCompare(y.day))[0]
- const qty=source?(source.qty??0):null
+ const qty=actual.get(d)?.qty??(source?(source.qty??0):null)
  const candidate=refs.filter(x=>x<d).at(-1)
  const ref=Object.keys(outputs).some(x=>x<d&&(!candidate||x>candidate)&&outputs[x]===null)?null:candidate
  const base=data[d]??(qty===0?[0,0,0]:qty>0&&ref?data[ref].map(v=>Math.round(v*qty/outputs[ref])):null)
@@ -1114,8 +1129,9 @@ function projectDays(a,b,weeks,outputs){
 async function fetchForecast(a,b,valid){ const ds=dates(a,b)
  // Seven-day strides plus the final day cover both partial weeks regardless of ERP week boundaries.
  const probes=[...new Set([...ds.filter((_,i)=>i%7===0),b])]
+ const actualThrough=[b,today].sort()[0]
  const getWeek=async d=>(await api(d,true,{report:'forecast'})).forecast
- const [weeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),api(b<today?b:today,true,{report:'revenue',period:'month'}).catch(()=>null)])
+ const [weeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null)])
  if(!valid())return
  if(!weeks.some(w=>w?.days.some(x=>Number.isFinite(x.qty)))){
  for(let i=1;i<=4;i++){
@@ -1124,7 +1140,10 @@ async function fetchForecast(a,b,valid){ const ds=dates(a,b)
  if(priorWeek?.days.some(x=>Number.isFinite(x.qty))){weeks.push(priorWeek);break}
  }
  }
- const outputs={}
+ const actualResult=a<=actualThrough?await actualRevenueRows(a,actualThrough,valid,report?.revenue):{rows:[],missing:0}
+ if(!valid())return
+ const actual=new Map(actualResult.rows.filter(r=>r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
+ const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
  const paidDays=Object.keys(data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=today).sort().reverse()
  const needed=new Set(ds.filter(d=>!data[d]).map(d=>paidDays.find(x=>x<d)).filter(Boolean))
  for(const start of needed){
@@ -1141,7 +1160,7 @@ async function fetchForecast(a,b,valid){ const ds=dates(a,b)
  }
  if(!valid())return
  const r=report?.revenue
- return {weeks,outputs,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
+ return {weeks,outputs,actual,actualThrough,missing:actualResult.missing,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
 }
 async function loadForecast(a,b){
  const id=++revision
@@ -1160,21 +1179,23 @@ function forecastOverview(){
  data=readLocal('cost',data)
  if(snapshot?.key!=='fc'+today)loadForecast(a,b)
  const fc=snapshot.fc
- const rows=fc?projectDays(a,b,fc.weeks,fc.outputs):[]
+ const rows=fc?projectDays(a,b,fc.weeks,fc.outputs,fc.actual):[]
  const bases=new Map(rows.map(r=>[r.d,r.base]))
  const costs=accountingCosts(a,b,bases)
  snapshot.projected=costs
- const qty=rows.length&&rows.every(r=>r.qty!=null)?sum(rows.map(r=>r.qty)):null
- const adj=revenueFor(a,b,qty!=null&&fc.price!=null?Math.round(qty*fc.price):null),rev=adj.total
+ const revenueRows=fc?forecastRows(rows,fc):[]
+ const qty=revenueRows.length&&revenueRows.every(r=>r.qty!=null)?sum(revenueRows.map(r=>r.qty)):null
+ const forecastRevenue=revenueRows.length&&revenueRows.every(r=>Number.isFinite(r.amount))?sum(revenueRows.map(r=>r.amount)):null
+ const adj=revenueFor(a,b,forecastRevenue),rev=adj.total
  const cost=qty==null?null:costs.total
- const profit=cost!=null&&rev!=null&&!costs.missing?rev-cost:null
+ const profit=cost!=null&&rev!=null&&!costs.missing&&!fc?.missing?rev-cost:null
  const notes=[qty==null?'Chờ sản lượng':fmt(qty)+' EA · NextERP',costs.missing?'Chưa đủ chi phí':'Gồm lương dự báo','Sau chi phí','Trên doanh thu']
  const amounts=[rev,cost,profit,profit!=null&&rev?profit/rev*100:null]
  let html=periodTabs()+'<p class=sub>'+range(a,b)+'　·　Sales Forecast · VND</p>'
  html+='<div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><b>'+t+'</b><strong>'+(amounts[i]==null?'—':i===3?rate(amounts[i]):money(amounts[i]))+'</strong><small>'+notes[i]+'</small></article>')+'</div>'
  const status=snapshot.loading?'Đang tải dự báo NextERP…':snapshot.error?'Không tải được dữ liệu NextERP. Bấm Cập nhật để thử lại.':qty==null?'Không tìm thấy tuần dự báo trong tháng và 4 tuần trước.':null
  if(status)return html+'<div class="grid ops">'+box('Sales Forecast',status)+'</div>'
- const info=fc.price==null?'Chưa đủ đơn giá GMES':('Đơn giá bình quân GMES từ '+short(a)+' đến '+short(today)+' · '+fmt(fc.price)+' VND/EA')
+ const info='Ưu tiên doanh thu từng ngày có trên ERP. Phần còn lại dùng sản lượng planner; tuần chưa có dùng quy tắc tuần gần nhất cùng thứ. '+(fc.price==null?'Chưa đủ đơn giá GMES.':'Đơn giá dự báo '+fmt(fc.price)+' VND/EA.')
  const costsInfo=costs.missing?'<p>Chưa đủ dữ liệu · '+costs.gaps.map(esc).join(' · ')+'</p>':''
  html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo',costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
  return html

@@ -219,3 +219,11 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Extracted accountingPeriodCosts shared by Simulation weekly ledger and accountingCosts range wrapper. Overview, cost breakdown, and forecast use shared accounting cycles. Calendar revenue unchanged.
 - Regression checks assert overview matches Simulation total cost, TV and meal totals for Dec01–21 and whole month, including extra TV pay and uploaded base precedence. No authenticated live amounts reproduced.
 - Passed simulation-cycle test, desktop/mobile Simulation, TV 1366/1920 and dashboard 1440/390/320/430.
+
+## Forecast priority approved by owner
+- No separate closing-date marker. Owner confirms actual ERP data is authoritative per day, including current day; no blanket yesterday cutoff.
+- Forecast combines reconciled actual GMES daily quantity/amount with planner quantities for days lacking actuals. Missing planner weeks retain previous same-weekday nearest-week fallback. Future amounts use GMES weighted average unit price as before.
+- Shared actualRevenueRows now supplies both actual ledger and forecast, with reconciliation and known-zero preservation; missing actual quantity is not silently repriced as forecast.
+- Existing uploaded wages retain precedence; only missing wage bases are projected. Accounting cycles unchanged.
+- Applied same blend to Revenue Simulation, classic forecast overview and Tower margin forecast.
+- Passed forecast + accounting cycle tests (5), Simulation desktop/mobile, dashboard widths1440/390/320/430, TV1366/1920. Live ERP amounts not verified without authenticated access.
