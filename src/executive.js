@@ -1115,15 +1115,15 @@ async function ensureOverview(){
 function projectDays(a,b,weeks,outputs,actual=new Map()){
  const available=weeks.filter(w=>w?.days.some(x=>Number.isFinite(x.qty)))
  const cells=available.flatMap(w=>w.days.map(x=>({...x,draft:w.draft})))
- const refs=Object.keys(outputs).filter(d=>outputs[d]>0&&data[d]?.every(Number.isFinite)).sort()
+ const refs=Object.keys(data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&working(d)&&Array.isArray(data[d])&&data[d].slice(0,3).length===3&&data[d].slice(0,3).every(Number.isFinite)).sort()
  return dates(a,b).map(d=>{
  const distance=x=>Math.abs(index(d)-index(x.day))
  const source=cells.filter(x=>distance(x)%7===0).sort((x,y)=>distance(x)-distance(y)||x.day.localeCompare(y.day))[0]
  const qty=actual.get(d)?.qty??(source?(source.qty??0):null)
- const candidate=refs.filter(x=>x<d).at(-1)
- const ref=Object.keys(outputs).some(x=>x<d&&(!candidate||x>candidate)&&outputs[x]===null)?null:candidate
- const base=data[d]??(qty===0?[0,0,0]:qty>0&&ref?data[ref].map(v=>Math.round(v*qty/outputs[ref])):null)
- return {d,source,qty,base,ref:data[d]?d:qty?ref:null}
+ const weekStart=index(d)-(new Date(d).getUTCDay()+6)%7
+ const ref=refs.filter(x=>index(x)<weekStart).at(-1)
+ const base=data[d]??(!working(d)?[0,0,0]:ref?data[ref].slice(0,3):null)
+ return {d,source,qty,base,ref:data[d]?d:working(d)?ref:null}
  })
 }
 async function fetchForecast(a,b,valid){ const ds=dates(a,b)
@@ -1144,20 +1144,6 @@ async function fetchForecast(a,b,valid){ const ds=dates(a,b)
  if(!valid())return
  const actual=new Map(actualResult.rows.filter(r=>r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
  const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
- const paidDays=Object.keys(data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=today).sort().reverse()
- const needed=new Set(ds.filter(d=>!data[d]).map(d=>paidDays.find(x=>x<d)).filter(Boolean))
- for(const start of needed){
- for(const d of paidDays.filter(x=>x<=start)){
- if(!valid())return
- if(!(d in outputs)){
- const daily=await api(d,true,{report:'revenue',period:'day'}).catch(()=>null)
- outputs[d]=daily?.revenue?.qty
- if(!Number.isFinite(outputs[d]))outputs[d]=null
- }
- if(outputs[d]===null)break
- if(outputs[d]>0)break
- }
- }
  if(!valid())return
  const r=report?.revenue
  return {weeks,outputs,actual,actualThrough,missing:actualResult.missing,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
@@ -1197,7 +1183,7 @@ function forecastOverview(){
  if(status)return html+'<div class="grid ops">'+box('Sales Forecast',status)+'</div>'
  const info='Ưu tiên doanh thu từng ngày có trên ERP. Phần còn lại dùng sản lượng planner; tuần chưa có dùng quy tắc tuần gần nhất cùng thứ. '+(fc.price==null?'Chưa đủ đơn giá GMES.':'Đơn giá dự báo '+fmt(fc.price)+' VND/EA.')
  const costsInfo=costs.missing?'<p>Chưa đủ dữ liệu · '+costs.gaps.map(esc).join(' · ')+'</p>':''
- html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo',costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
+ html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo','<p>Lương CT/SV/TV chưa upload lấy mức mỗi ngày từ ngày lương thực tế gần nhất của tuần trước; chưa điều chỉnh theo sản lượng.</p>'+costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
  return html
 }
 function costsFor(a,b,bases=null){

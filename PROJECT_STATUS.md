@@ -227,3 +227,10 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Existing uploaded wages retain precedence; only missing wage bases are projected. Accounting cycles unchanged.
 - Applied same blend to Revenue Simulation, classic forecast overview and Tower margin forecast.
 - Passed forecast + accounting cycle tests (5), Simulation desktop/mobile, dashboard widths1440/390/320/430, TV1366/1920. Live ERP amounts not verified without authenticated access.
+
+## Temporary wage forecast rule approved by owner
+- Missing CT/SV/TV daily wages now repeat the latest uploaded working-day wage before the target week's Monday (W52 example: Dec19 from W51). If the immediately preceding week has no upload, the latest earlier uploaded working day remains the reference; if none, missing stays null.
+- Removed production-ratio scaling. Working-day forecast pay is not reduced just because planned output drops or is zero. Nonworking days follow saved calendar. Existing uploaded wages, including zero, retain priority.
+- Actual ERP revenue and planner/W53 fallback rules unchanged; fixed costs, foreign wages, insurance, Viettech, extra-pay allocation and TV/meal cycles unchanged.
+- Removed redundant payroll-reference ERP quantity requests; the wage reference no longer needs output quantities.
+- Regression covers W52 reference Dec19, partial Dec21 upload excluded as a reference for the same week, different planned volumes, off days, explicit zero upload and missing reference. Passed six unit tests, Simulation1440/390 and dashboard1440/390/320/430.
