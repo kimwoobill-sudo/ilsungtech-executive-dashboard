@@ -213,3 +213,9 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Fixed daily-saving chart's history trigger: observe its own panel, not only lower structure/heatmap panels. Desktop/mobile regression asserts daily-saving values load from this panel.
 - Live report redirects to login without ERP session; Cloud browser control also failed requirements/native input. No report response/schema obtained.
 - Heatmap and top remaining warehouse surplus remain unconnected. Need custom ERP source (unplan_loss.py and Material Request Report client) or authenticated report response; do not invent fields or values.
+
+## Overview vs Revenue Simulation accounting reconciliation
+- Root cause in source: Simulation used TV 26(previous)–25(current), meals 21(previous)–20(current), plus TV registered extras; Tower/Overview used calendar-only costsFor.
+- Extracted accountingPeriodCosts shared by Simulation weekly ledger and accountingCosts range wrapper. Overview, cost breakdown, and forecast use shared accounting cycles. Calendar revenue unchanged.
+- Regression checks assert overview matches Simulation total cost, TV and meal totals for Dec01–21 and whole month, including extra TV pay and uploaded base precedence. No authenticated live amounts reproduced.
+- Passed simulation-cycle test, desktop/mobile Simulation, TV 1366/1920 and dashboard 1440/390/320/430.

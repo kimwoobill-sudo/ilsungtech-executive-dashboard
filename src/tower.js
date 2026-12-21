@@ -176,7 +176,7 @@ const board=(()=>{
    const missing=reports.some(r=>r.missing)
    const amounts=ds=>{
     const from=ds[0],to=ds.at(-1)
-    const costs=demo?calc(from,to):costsFor(from,to)
+    const costs=demo?calc(from,to):accountingCosts(from,to)
     const base=ds===days?sum(reports.map(r=>r.amount)):months.includes(ds)?reports[months.indexOf(ds)]?.amount:sum(ds.map(d=>daily.get(d)||0))
     const v=demo?sum(ds.map(liveRev)):complete?revenueFor(from,to,base).total:null
     const c=demo?sum(costs.cost):costs.total
@@ -285,7 +285,7 @@ const board=(()=>{
        const part=plan.filter(r=>ds.includes(r.d))
        if(part.some(r=>r.qty==null))return null
        const revenue=revenueFor(ds[0],ds.at(-1),Math.round(sum(part.map(r=>r.qty))*fc.price)).total
-       const cost=costsFor(ds[0],ds.at(-1),bases)
+       const cost=accountingCosts(ds[0],ds.at(-1),bases)
        return cost.missing||cost.total==null?null:ratio(revenue-cost.total,revenue)
       })
      }
