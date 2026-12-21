@@ -14,7 +14,10 @@ test('overview week starts Monday and quarters stop at the production date',()=>
  assert.deepEqual(bounds('2026-05-12',5),['2026-04-01','2026-06-30'])
  assert.deepEqual(bounds('2026-12-20',5),['2026-10-01','2026-12-20'])
  assert.deepEqual(bounds('2026-12-20',3),['2026-01-01','2026-12-20'])
- assert.deepEqual(bounds('2024-02-18',2),['2024-02-01','2024-02-29'])
+ assert.deepEqual(bounds('2024-02-18',2),['2024-02-01','2024-02-18'])
+ assert.deepEqual(bounds('2026-12-19',2),['2026-12-01','2026-12-19'])
+ assert.deepEqual(bounds('2026-11-19',2),['2026-11-01','2026-11-19'])
+ assert.deepEqual(bounds('2026-12-01',2),['2026-12-01','2026-12-01'])
  assert.deepEqual(bounds('2026-12-20',4),['2026-11-28','2026-12-02'])
 })
 test('month boundaries retain every selected day exactly once',()=>{

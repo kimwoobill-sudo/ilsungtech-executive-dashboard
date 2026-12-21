@@ -28,7 +28,7 @@ const board=(()=>{
   const monday=day(d,1-(new Date(d).getUTCDay()||7))
   const quarter=d.slice(0,5)+String(Math.floor((Number(d.slice(5,7))-1)/3)*3+1).padStart(2,'0')+'-01'
   const a=[d,monday,first(d),d.slice(0,4)+'-01-01',start,quarter][i]
-  const until=[d,day(monday,6),last(d),d.slice(0,4)+'-12-31',end,last(day(quarter,65))][i]
+  const until=[d,day(monday,6),d,d.slice(0,4)+'-12-31',end,last(day(quarter,65))][i]
   return [a,until>today?today:until]
  }
  function groups(ds,key){
@@ -137,7 +137,7 @@ const board=(()=>{
   <div class="tgrid"><section id="twarn"><h2>Cảnh báo quản trị</h2><div aria-live="polite"></div></section>
   ${each(titles,(t,i)=>`<article data-index="${i}"><h2><span>0${i+1}</span>${t}</h2><button aria-label="Chi tiết ${t}" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><div class="plot">Đang tải…</div><div class="tnote"></div></article>`)}</div>`
   root.querySelectorAll('.tperiod button').forEach(el=>el.onclick=()=>{
-   periodIndex=Number(el.dataset.period);mode=periodIndex===4?5:0;draw()
+   periodIndex=Number(el.dataset.period);if(periodIndex===2)anchor='';mode=periodIndex===4?5:0;draw()
   })
   root.querySelector('input').onchange=e=>{
    if(e.target.value&&e.target.validity.valid){anchor=e.target.value;draw()}

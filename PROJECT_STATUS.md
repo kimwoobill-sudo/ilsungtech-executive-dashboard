@@ -234,3 +234,8 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Actual ERP revenue and planner/W53 fallback rules unchanged; fixed costs, foreign wages, insurance, Viettech, extra-pay allocation and TV/meal cycles unchanged.
 - Removed redundant payroll-reference ERP quantity requests; the wage reference no longer needs output quantities.
 - Regression covers W52 reference Dec19, partial Dec21 upload excluded as a reference for the same week, different planned volumes, off days, explicit zero upload and missing reference. Passed six unit tests, Simulation1440/390 and dashboard1440/390/320/430.
+
+## Overview month cutoff selected date
+- Fixed Tower month bounds: first day of selected month through selected date (previously through month-end capped at today, ignoring selected day).
+- Clicking Month resets anchor to current production date; changing its date input then updates summary, source requests, costs and displayed range to that cutoff. Existing payroll/meal accounting cycles retained.
+- Passed Tower9 unit tests including Dec19, historical month, month-first-day, leap-year selection; dashboard1440/390/320/430 checks changed revenue request/value/description and Month reset to today using mocked revenue.
