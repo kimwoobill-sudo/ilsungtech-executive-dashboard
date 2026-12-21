@@ -1140,7 +1140,7 @@ async function fetchForecast(a,b,valid){ const ds=dates(a,b)
  if(priorWeek?.days.some(x=>Number.isFinite(x.qty))){weeks.push(priorWeek);break}
  }
  }
- const actualResult=a<=actualThrough?await actualRevenueRows(a,actualThrough,valid,report?.revenue):{rows:[],missing:0}
+ const actualResult=a<=actualThrough?await actualRevenueRows(actualThrough.slice(0,8)+'01',actualThrough,valid,report?.revenue):{rows:[],missing:0}
  if(!valid())return
  const actual=new Map(actualResult.rows.filter(r=>r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
  const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
