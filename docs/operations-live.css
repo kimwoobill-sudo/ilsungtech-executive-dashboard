@@ -75,3 +75,10 @@
 .operationsLive .qualityTrend h2{padding-right:30px}
 .operationsLive .qualityTrend:not(.enlarged){height:390px}
 .operationsLive .qualityTrend.enlarged{height:auto;min-height:100vh}
+
+.hrGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.hrGrid article{min-width:0;position:relative}
+.hrPlot{height:260px}
+.hrGrid .scroll{overflow:auto;max-height:340px}
+.hrGrid td{min-width:62px;text-align:center}
+@media(max-width:850px){.hrGrid{grid-template-columns:minmax(0,1fr)}.hrPlot{height:230px}}

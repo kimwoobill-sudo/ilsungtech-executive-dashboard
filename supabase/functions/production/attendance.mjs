@@ -44,13 +44,22 @@ export function activeAttendance(message,date,standard,now=new Date()){
  const byType=new Map()
  for(const r of all.rows)byType.set(r.type,(byType.get(r.type)||0)+r.working+r.off)
  const structure=Array.from(byType,([type,active])=>({type,active}))
- const chosen=r=>normalize(r.shift)===scope||(scope==='day'&&normalize(r.shift)==='hc')
+ const hasNight=message.current.some(r=>normalize(r.shift)==='night'&&r.total>0)
+ const historicalTotal=date<today&&hasNight
+ const chosen=r=>historicalTotal||normalize(r.shift)===scope||(scope==='day'&&normalize(r.shift)==='hc')
  if(message.current.some(r=>normalize(r.shift)==='unknown'&&(r.total||r.work)))throw Error('Unknown attendance shift')
  const current=message.current.filter(chosen)
  const work=current.reduce((a,r)=>a+r.work,0),total=current.reduce((a,r)=>a+r.total,0)
  const filtered={...message,current,daily:[{key:date,work,total}]}
  const standards=standard&&{...standard,current:standard.current?.filter(chosen)}
  const result=attendancePayload(filtered,date,standards)
- const label=scope==='day'?'Ca ngày + HC':'Ca đêm'
- return {...result,structure,scope,warning:[date!==today?'Ngày quá khứ mặc định so sánh ca ngày + HC.':null,result.warning].filter(Boolean).join(' ')||null,scopeLabel:label}
+ const label=historicalTotal?'Total · Tất cả ca':scope==='day'?'Ca ngày + HC':'Ca đêm'
+ const staffing=[]
+ if(result.target!=null){
+  const departments=new Set(result.rows.map(r=>r.department))
+  for(const department of departments)staffing.push({date,department,
+   working:result.rows.filter(r=>r.department===department).reduce((n,r)=>n+r.working,0),
+   target:(standards?.current||[]).filter(r=>r.dept===department).reduce((n,r)=>n+r.standard,0)})
+ }
+ return {...result,allRows:all.rows,staffing,structure,scope,warning:[date<today&&!hasNight?'Chưa có ca C, đang hiển thị ca A + HC.':null,result.warning].filter(Boolean).join(' ')||null,scopeLabel:label}
 }

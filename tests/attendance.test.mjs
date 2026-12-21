@@ -1,3 +1,4 @@
+import {activeAttendance} from '../supabase/functions/production/attendance.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {attendancePayload} from '../supabase/functions/production/attendance.mjs'
@@ -41,4 +42,14 @@ test('active shift compares consistent attendance and standards across Vietnam s
   assert.deepEqual([result.scope,result.working,result.target],[scope,working,target])
  }
  assert.equal(activeAttendance(m,date,standard,new Date('2026-12-20T13:00:00Z')).scope,'day')
+})
+
+test('past day includes uploaded night shift in total',()=>{
+ const message={period:'day',date:'2026-12-20',from_date:'2026-12-20',to_date:'2026-12-20',
+ current:[{dept:'PROD',etype:'CT',shift:'Day',work:8,total:10},{dept:'PROD',etype:'CT',shift:'Night',work:9,total:10}],
+ daily:[{key:'2026-12-20',work:17,total:20}]}
+ const r=activeAttendance(message,'2026-12-20',null,new Date('2026-12-21T05:00:00Z'))
+ assert.equal(r.working,17)
+ assert.equal(r.active,20)
+ assert.equal(r.scopeLabel,'Total · Tất cả ca')
 })

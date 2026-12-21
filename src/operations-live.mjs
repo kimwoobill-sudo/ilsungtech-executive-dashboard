@@ -1,3 +1,4 @@
+import {renderHR} from './hr-panels.mjs'
 import {renderPanels} from './operations-panels.mjs'
 import {qualityPayload} from '../supabase/functions/production/operations.mjs'
 // ERP-only view. Monetary amounts and quantities stay in separate series.
@@ -6,7 +7,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
  const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=String(value);parent.append(el);return el}
  root.className='operationsLive'
  const form=add(root,'form');form.className='row opsLiveToolbar'
- const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Ảnh chụp nhân lực theo ngày')
+ const heading=add(form,'div');add(heading,'b',report==='quality'?'Chất lượng OQC theo line':report==='pending'?'Theo dõi giá trị Pending Loss':'Tổng quan Nhân sự')
  const label=add(form,'label','Ngày báo cáo')
  const date=add(label,'input');date.type='date';date.required=true;date.value=initialDate;date.min='2020-01-01'
  const currentDay=()=>options.currentDay?.()||options.today
@@ -269,22 +270,16 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     const attendance=data.active?100*data.working/data.active:null
     if(attendance===null?data.attendance!=null:data.attendance==null||Math.abs(attendance-data.attendance)>0.005)throw Error('Inconsistent attendance')
     status.textContent=data.scopeLabel||''
-    cards([['Working hiện tại',data.working,'người'],['Active hiện tại',data.active,'người'],['Tỷ lệ đi làm tổng',data.attendance,'%'],['Nghỉ',data.off,'người'],['Định biên',data.target,''],['Thiếu định biên',data.target==null?null:Math.max(0,data.target-data.working),'người']])
-    if(data.warning){const warning=add(output,'p',data.warning);warning.className='opsLiveWarning';warning.setAttribute('role','alert')}
-    if(data.target==null&&!data.warning)add(output,'p','Chưa có định biên hợp lệ; không tính thiếu hụt.')
-    const departments=new Map()
-    for(const row of data.rows)departments.set(row.department,(departments.get(row.department)||0)+row.working)
-    const distribution=panel('Có mặt theo bộ phận','Tổng số người có mặt trong các ca của snapshot · Không phải định biên')
-    const grouped=[...departments].sort((a,b)=>b[1]-a[1])
-    if(grouped.length)bars(distribution,grouped,'người');else empty(distribution,'Không có dòng nhân lực trong snapshot.','Thử một ngày đã có dữ liệu trên NextERP.')
-    if(data.rows.length)details('Nhân lực chi tiết',['Bộ phận','Loại lao động','Ca','Có mặt','Nghỉ'],data.rows.map(r=>[r.department,r.type,r.shift,format(r.working),format(r.off)]),data.rows.map(r=>[r.department,r.type].join(' ')),data.rows.map(r=>r.shift),'Ca làm việc',data.rows)
+    if(data.warning)add(output,'p',data.warning)
+    await renderHR(output,data,day,read,()=>id===revision&&root.isConnected,{add,panel,format})
+
    }
-   renderPanels(report,data,day,{add,panel,bars,table,format,output})
+   if(report!=='manpower')renderPanels(report,data,day,{add,panel,bars,table,format,output})
    const detail=output.querySelector?.('.opsDetails')
    if(detail)output.append(detail)
    root.setAttribute('data-state','ready')
    const time=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})
-   freshness.textContent='Đã tải lúc '+time+' (VN)'+(followToday?' · Tự cập nhật 5 phút khi không lọc':'')
+   freshness.textContent='Đã tải lúc '+time+' (VN)'+(followToday?' · Tự cập nhật 15 phút khi không lọc':'')
    options.onReady?.()
   }catch(error){
    if(id!==revision||!root.isConnected)return
