@@ -66,7 +66,7 @@ test('pending and manpower enforce access and use the correct ERP periods',async
  assert.deepEqual(calls,[])
  const loss=await (await read('pending')).json()
  assert.equal(loss.pending.currencyConfirmed,false)
- assert.deepEqual(calls.pop(),['get_unplan_loss',{period:'closing',date,line:'[]',model:'[]',refresh:'0'},'POST'])
+ assert.deepEqual(calls.pop(),['get_unplan_loss',{period:'closing',date,line:'[]',model:'[]',refresh:'1'},'POST'])
  pending.currency='USD'
  assert.equal((await (await read('pending')).json()).pending.currencyConfirmed,true)
  pending.currency='VND'

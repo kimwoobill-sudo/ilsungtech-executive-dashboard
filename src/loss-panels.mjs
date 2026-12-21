@@ -5,6 +5,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  Chart.defaults.font.family=getComputedStyle(root).fontFamily
  Chart.defaults.color='#546c88'
  const grid=add(root,'div');grid.className='lossGrid'
+ const kindOf=r=>{const k=String(r.kind).toLowerCase().replace(/[^a-z]/g,'');return k==='rear'?'rear':['vl','material','materials','small','smallmaterial'].includes(k)?'vl':null}
  const colors=['#164eaa','#008561','#df7928','#8055c7']
  function chart(title,type,labels,sets,options={}){
   const el=panel(title,'USD',grid),wrap=add(el,'div');wrap.className='lossPlot'
@@ -14,7 +15,9 @@ export async function renderLoss(root,data,day,read,valid,ui){
     const ctx=c.ctx,meta=c.getDatasetMeta(0),values=c.data.datasets[0]?.data||[]
     ctx.save();ctx.font='bold 10px '+Chart.defaults.font.family;ctx.textAlign='center';ctx.fillStyle='#18364a'
     meta.data.forEach((point,i)=>{const value=values[i];if(!Number.isFinite(value))return
-     ctx.fillText(format(Math.round(value)),point.x,Math.max(c.chartArea.top+11,point.y-8))
+     if(c.options.verticalLabels){
+      ctx.save();ctx.translate(point.x,point.y-7);ctx.rotate(-Math.PI/2);ctx.textAlign='left';ctx.fillText(format(Math.round(value)),0,0);ctx.restore()
+     }else ctx.fillText(format(Math.round(value)),point.x,Math.max(c.chartArea.top+11,point.y-8))
     });ctx.restore();return
    }
    const ctx=c.ctx,bars=c.getDatasetMeta(0).data,values=c.data.datasets[0].data
@@ -65,7 +68,12 @@ export async function renderLoss(root,data,day,read,valid,ui){
  }
  const modelName=code=>{
   const name=code.models?.trim()
-  return !name||/[,;\n|]/.test(name)?'Chưa phân bổ':name
+  if(!name)return 'Chưa có model'
+  if(kindOf(code)==='rear'){
+   const names=name.split(/[;,|\n]+/).map(s=>s.trim()).filter(Boolean)
+   return names.find(s=>/block\s*3|\bb3\b/i.test(s))||names[0]||'Chưa có model'
+  }
+  return /[,;\n|]/.test(name)?'Dùng chung nhiều model':name
  }
  const aggregate=(codes,field)=>{
   const result=new Map()
@@ -74,16 +82,18 @@ export async function renderLoss(root,data,day,read,valid,ui){
  }
  const models=aggregate(data.codes,'issued')
  pareto('Pareto Loss phát sinh theo model',[...models].map(([label,value])=>({label,value})))
- chart('Xu hướng Pending Loss lũy kế theo ngày','line',labels,[{label:'Pending Loss',data:history.map(h=>h.snapshot?.totals.current??series.get(h.date)?.current??null)}])
+ chart('Xu hướng Pending Loss lũy kế theo ngày','line',labels,[{label:'Pending Loss',data:history.map(h=>h.snapshot?.totals.current??series.get(h.date)?.current??null)}],{verticalLabels:true,layout:{padding:{top:50}}})
  const structures=()=>history.map(h=>{
+  const original=series.get(h.date)
+  if(Number.isFinite(original?.rear)&&Number.isFinite(original?.vl)&&Math.abs(original.rear+original.vl-original.current)<.05)return {rear:original.rear,vl:original.vl}
   if(!h.snapshot)return null
-  const sum=kind=>h.snapshot.codes.filter(r=>r.kind===kind).reduce((n,r)=>n+r.remaining,0)
+  const sum=kind=>h.snapshot.codes.filter(r=>kindOf(r)===kind).reduce((n,r)=>n+r.remaining,0)
   const rear=sum('rear'),vl=sum('vl')
   return Math.abs(rear+vl-h.snapshot.totals.current)<.05?{rear,vl}:null
  })
  const structure=structures()
- const area=chart('Cơ cấu Pending Loss · Rear và vật liệu nhỏ','line',labels,[{label:'Rear',data:structure.map(r=>r?.rear??null),fill:true,stack:'loss',backgroundColor:'#164eaa66'},
-  {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:true,stack:'loss',backgroundColor:'#df792866'}],{scales:{y:{stacked:true,beginAtZero:true}}})
+ const area=chart('Cơ cấu Pending Loss · Rear và vật liệu nhỏ','line',labels,[{label:'Rear',data:structure.map(r=>r?.rear??null),fill:'origin',stack:'loss',borderWidth:2,backgroundColor:'#347ea499'},
+  {label:'Vật liệu nhỏ',data:structure.map(r=>r?.vl??null),fill:'-1',stack:'loss',borderWidth:2,backgroundColor:'#dfad5599'}],{scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}},spanGaps:false})
  const heat=panel('Heatmap Loss phát sinh theo model và ngày','USD · Dấu — khi chưa đủ số liệu đối chiếu ngày',grid)
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
  const previousSnapshots=new Map()
@@ -97,7 +107,9 @@ export async function renderLoss(root,data,day,read,valid,ui){
   const result=new Map([...new Set([...now.keys(),...before.keys()])].map(model=>[model,(now.get(model)||0)-(before.get(model)||0)]))
   const total=[...result.values()].reduce((a,b)=>a+b,0)
   const expected=current.dailyIssued??series.get(h.date)?.issued
-  return Number.isFinite(expected)&&Math.abs(total-expected)<.05?result:null
+  if(!Number.isFinite(expected))return null
+  if(Math.abs(total-expected)>=.05)result.set('Chênh lệch cần đối chiếu',expected-total)
+  return result
  }
  function drawHeat(){
   heatWrap.replaceChildren()
@@ -115,17 +127,58 @@ export async function renderLoss(root,data,day,read,valid,ui){
   requestAnimationFrame(()=>heatWrap.scrollLeft=heatWrap.scrollWidth)
  }
  drawHeat()
- const rearModels=aggregate(data.codes.filter(r=>r.kind.toLowerCase()==='rear'),'remaining')
- chart('Pending Rear theo model','bar',[...rearModels.keys()],[{label:'Pending Rear (USD)',data:[...rearModels.values()]}])
- pareto('Top 7 mã Pending Loss cao nhất + Others',data.codes.map(r=>({label:r.code,value:r.remaining})))
- pareto('Top 7 mã tồn dương + Others · Theo giá trị',data.codes.filter(r=>r.qty>0).map(r=>({label:r.code,value:r.remaining})))
+ const rearModels=aggregate(data.codes.filter(r=>kindOf(r)==='rear'),'remaining')
+ const rear=chart('Pending Rear theo model','bar',[...rearModels.keys()],[{label:'Pending Rear (USD)',data:[...rearModels.values()]}],{verticalLabels:true,layout:{padding:{top:50}}})
+ const shared=data.codes.filter(r=>kindOf(r)==='rear'&&/[,;\n|]/.test(r.models||''))
+ if(shared.length)add(rear.el,'small',shared.length+' mã dùng chung · '+format(shared.reduce((n,r)=>n+r.remaining,0),'USD')+'. Gom theo model đại diện, ưu tiên Block 3; nếu không có, lấy model đầu tiên. Mỗi mã chỉ tính một lần.')
+ if(shared.length){
+  const details=add(rear.el,'details'),summary=add(details,'summary','Xem các mã Rear dùng chung')
+  const wrap=add(details,'div');wrap.className='scroll'
+  const table=add(wrap,'table'),head=add(table,'tr')
+  for(const text of ['Code','Các model sử dụng','Model đại diện','Giá trị USD'])add(head,'th',text)
+  for(const code of shared){
+   const tr=add(table,'tr')
+   for(const value of [code.code,code.models,modelName(code),format(code.remaining)])add(tr,'td',value)
+  }
+ }
+ function topCodes(title,positive){
+  const result=chart(title,'bar',[],[{label:'Giá trị (USD)',data:[]}],{verticalLabels:true,layout:{padding:{top:50}}})
+  const label=add(result.el,'label','Loại vật tư'),select=add(label,'select')
+  for(const [value,text] of [['rear','Rear'],['vl','Vật liệu nhỏ']])add(select,'option',text).value=value
+  const details=add(result.el,'div');details.className='scroll'
+  function update(){
+   const kind=select.value||'rear'
+   const rows=data.codes.filter(r=>kindOf(r)===kind&&r.remaining>0&&(!positive||r.qty>0)).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
+   result.instance.data.labels=rows.map(r=>r.code)
+   result.instance.data.datasets[0].data=rows.map(r=>r.remaining)
+   result.instance.options.plugins.tooltip={callbacks:{label:c=>{
+    const r=rows[c.dataIndex];return [format(r.remaining,'USD'),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
+   }}}
+   result.instance.update()
+   details.replaceChildren()
+   const table=add(details,'table'),head=add(table,'tr')
+   for(const text of ['Line','Code','Model','Số lượng','Giá trị USD'])add(head,'th',text)
+   for(const r of rows){
+    const tr=add(table,'tr')
+    for(const value of [r.line||'—',r.code,r.models||'—',format(r.qty)+(r.unit?' '+r.unit:''),format(r.remaining)])add(tr,'td',value)
+   }
+   if(!rows.length)add(details,'p','Không có mã phù hợp.')
+  }
+  select.onchange=update;update()
+ }
+ topCodes('Top 7 mã Pending Loss cao nhất',false)
+ topCodes('Top 7 mã tồn dương',true)
+ const historyStatus=add(area.el,'small','Đang tải chi tiết cơ cấu theo ngày…')
+ const heatStatus=add(heat,'small','Đang đối chiếu số liệu từng ngày…')
+ let successes=1,failures=0
  // History already returned by ERP renders immediately. Enrich only the missing detail in background.
  let cursor=0
  async function worker(){
   while(cursor<history.length){
    const i=cursor++,h=history[i]
    if(h.date===day)continue
-   h.snapshot=(await read(h.date,false,{report:'pending'}).catch(()=>null))?.pending??null
+   h.snapshot=(await read(h.date,true,{report:'pending'}).catch(()=>null))?.pending??null
+   if(h.snapshot)successes++;else failures++
    if(!valid())return
    const previousDate=new Date(Date.parse(h.date)-86400000).toISOString().slice(0,10)
    if(!h.date.endsWith('-01')&&!history.some(r=>r.date===previousDate)&&!previousSnapshots.has(previousDate)){
@@ -142,6 +195,12 @@ export async function renderLoss(root,data,day,read,valid,ui){
    area.instance.update()
   }
  }
- Promise.all(Array.from({length:Math.min(4,history.length)},worker)).catch(()=>{})
+ Promise.all(Array.from({length:Math.min(3,history.length)},worker)).then(()=>{
+  if(!valid())return
+  const available=history.filter(h=>h.snapshot).length
+  historyStatus.textContent='Đã tải '+available+'/'+history.length+' ngày'+(failures?' · '+failures+' ngày nguồn chưa trả dữ liệu hợp lệ.':'')
+  const cells=history.map((_,i)=>dailyModels(i))
+  heatStatus.textContent='Đối chiếu được '+cells.filter(Boolean).length+'/'+history.length+' ngày'+(failures?' · Cần kiểm tra API lịch sử.':'')
+ }).catch(()=>{if(valid())historyStatus.textContent='Chưa tải đủ lịch sử. Nhấn Cập nhật để thử lại.'})
 
 }

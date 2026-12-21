@@ -9,21 +9,35 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.waitForFunction(()=>typeof window.mountOperationsLive==='function')
  await p.evaluate(()=>{
  const read=async(date,force,filter)=>filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100,issued:50,saving:30,offset:0,adjust:0,current:120},dailyIssued:50,
- codes:Array.from({length:10},(_,i)=>({code:'C'+i,name:'',kind:'rear',models:'M'+i,opening:10,issued:5,saving:3,adjust:0,remaining:12,qty:2,unit:'EA'})),
- series:[{date,issued:50,current:120}],trend:[]}})
+ codes:Array.from({length:10},(_,i)=>({code:'C'+i,name:'',kind:'rear',models:i===0?'S958, S958 Block 3':'M'+i,opening:10,issued:5,saving:3,adjust:0,remaining:12,qty:2,unit:'EA'})),
+ series:Array.from({length:3},(_,i)=>({date:new Date(Date.parse(date)-(2-i)*86400000).toISOString().slice(0,10),issued:50,current:120})),trend:[]}})
  window.openDashboard('loss-test',read,{rows:[],operationsReports:['pending']},()=>{},()=>65,()=>null,false)
  window.go(4)
  })
- await p.getByRole('heading',{name:'Top 7 mã tồn dương + Others · Theo giá trị',exact:true}).waitFor()
+ await p.getByRole('heading',{name:'Top 7 mã tồn dương',exact:true}).waitFor()
  const result=await p.evaluate(()=>{
   const canvases=[...document.querySelectorAll('.lossGrid canvas')]
   const pareto=Chart.getChart(canvases.at(-1))
-  return {labels:pareto.data.labels,sum:pareto.data.datasets[0].data.reduce((a,b)=>a+b,0),percent:pareto.data.datasets[1].data.at(-1),overflow:document.documentElement.scrollWidth>innerWidth}
+  return {labels:pareto.data.labels,sum:pareto.data.datasets[0].data.reduce((a,b)=>a+b,0),datasets:pareto.data.datasets.length,overflow:document.documentElement.scrollWidth>innerWidth}
  })
- assert.equal(result.labels.at(-1),'Others')
- assert.equal(result.labels.length,8)
- assert.equal(result.sum,120)
- assert.equal(result.percent,100)
+ assert.equal(result.labels.length,7)
+ assert.equal(result.sum,84)
+ assert.equal(result.datasets,1)
+ const rear=await p.evaluate(()=>{
+  const el=[...document.querySelectorAll('.lossGrid article')].find(el=>el.querySelector('h2')?.textContent==='Pending Rear theo model')
+  const c=Chart.getChart(el.querySelector('canvas'));return {labels:c.data.labels,total:c.data.datasets[0].data.reduce((a,b)=>a+b,0),vertical:c.options.verticalLabels}
+ })
+ assert.ok(rear.labels.includes('S958 Block 3'))
+ assert.ok(!rear.labels.includes('S958'))
+ assert.equal(rear.total,120)
+ assert.equal(rear.vertical,true)
+ await p.getByText('Đã tải 3/3 ngày',{exact:true}).waitFor()
+ const top=p.locator('article').filter({has:p.getByRole('heading',{name:'Top 7 mã tồn dương',exact:true})})
+ await top.locator('select').selectOption('vl')
+ assert.equal(await top.locator('table tr').count(),1)
+ await top.locator('select').selectOption('rear')
+ assert.equal(await top.locator('table tr').count(),8)
+ assert.match(await top.locator('table').textContent(),/Số lượng.*Giá trị USD/)
  assert.equal(await p.evaluate(()=>Chart.getChart(document.querySelectorAll('.lossGrid canvas')[2]).config.type),'line')
  assert.equal(await p.getByRole('heading',{name:'Heatmap Loss phát sinh theo model và ngày',exact:true}).count(),1)
  assert.equal(await p.getByRole('heading',{name:'Pending Rear theo model',exact:true}).count(),1)

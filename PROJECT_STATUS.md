@@ -168,3 +168,9 @@ Bảng tuần mở rộng sang các tuần trước tháng để thể hiện ch
 Không đưa doanh thu tháng trước vào các tuần chỉ có chi phí chuyển kỳ.
 Mô phỏng hòa vốn ban đầu coi Lương & BH và suất ăn là biến phí, chi phí cố định
 là định phí. Người xem có thể sửa giả định, đây không phải phân loại kế toán mới.
+
+## Rear dùng chung model
+Theo xác nhận của chủ dự án, Rear dùng chung được gom toàn bộ giá trị mỗi mã
+vào một model đại diện, ưu tiên model có Block 3. Nếu không có Block 3 thì dùng
+model đầu tiên nguồn ERP trả về. Không nhân tổng tiền cho từng model dùng chung.
+Biểu đồ có bảng đối chiếu mã, danh sách model và model đại diện.

@@ -162,3 +162,14 @@ test('closing saving uses matched subtotals plus positive usage when gross inclu
  assert.equal(partial.savingCheck.status,'mismatch')
  assert.equal(partial.savingCheck.matched,undefined)
 })
+
+test('pending forwards available daily material structure and code line without inventing missing values',()=>{
+ const input=loss()
+ input.series=[{key:date,current:{amount:110,rear:80,vl:30},issued:{amount:20},saving:{amount:5}}]
+ input.codes[0].line='L01'
+ const result=pendingPayload(input,start,date)
+ assert.deepEqual(result.series,[{date,issued:20,current:110,rear:80,vl:30,saving:5}])
+ assert.equal(result.codes[0].line,'L01')
+ const missing=pendingPayload(loss(),start,date)
+ assert.equal(missing.codes[0].line,null)
+})
