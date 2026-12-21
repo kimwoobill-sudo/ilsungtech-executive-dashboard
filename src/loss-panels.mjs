@@ -122,7 +122,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  function drawHeat(){
   heatWrap.replaceChildren()
   const maps=history.map((_,i)=>dailyLines(i)),names=[...new Set(maps.flatMap(m=>m?[...m.keys()]:[]))].sort()
-  if(!names.length){add(heatWrap,'p','Chưa có dữ liệu Loss phát sinh theo line và ngày từ phiếu Unplan.');return}
+  if(!names.length){add(heatWrap,'p','Chưa kết nối dữ liệu Daily loss theo line và ngày vào dashboard.');return}
   const table=add(heatWrap,'table'),head=add(table,'tr');add(head,'th','Line')
   labels.forEach(label=>add(head,'th',label))
   const max=Math.max(1,...maps.flatMap(m=>m?[...m.values()].map(Math.abs):[]))
@@ -172,7 +172,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  topCodes('Top 7 mã Pending Loss cao nhất',false)
  topCodes('Top 7 mã còn dương',true)
  const historyStatus=add(area.el,'small','Đang tải chi tiết cơ cấu theo ngày…')
- const heatStatus=add(heat,'small','Cần dữ liệu Unplan theo line/ngày từ Material Request Report. Nguồn hiện chưa gửi lineDaily.')
+ const heatStatus=add(heat,'small','Dashboard chưa kết nối chi tiết Daily loss theo line/ngày từ Material Request Report.')
  let successes=1,failures=0
  // History already returned by ERP renders immediately. Enrich only the missing detail in background.
  const queue=[...history.keys()].reverse()
@@ -203,13 +203,13 @@ export async function renderLoss(root,data,day,read,valid,ui){
   const available=history.filter(h=>h.snapshot).length
   historyStatus.textContent='Đã tải '+available+'/'+history.length+' ngày'+(failures?' · '+failures+' ngày nguồn chưa trả dữ liệu hợp lệ.':'')
   const cells=history.map((_,i)=>dailyLines(i))
-  heatStatus.textContent=cells.some(Boolean)?'Đã có dữ liệu '+cells.filter(Boolean).length+'/'+history.length+' ngày':'Nguồn hiện chưa có số Loss theo line/ngày. Cần kết nối dữ liệu Unplan.'
+  heatStatus.textContent=cells.some(Boolean)?'Đã có dữ liệu '+cells.filter(Boolean).length+'/'+history.length+' ngày':'Dashboard chưa kết nối chi tiết Daily loss theo line/ngày từ ERP.'
  }).catch(()=>{if(valid())historyStatus.textContent='Chưa tải đủ lịch sử. Nhấn Cập nhật để thử lại.'})
  }
  const observer=new IntersectionObserver(entries=>{
   if(entries.some(e=>e.isIntersecting)){observer.disconnect();startHistory()}
  },{rootMargin:'100px'})
- observer.observe(area.el);observer.observe(heat)
+ observer.observe(dual.el);observer.observe(area.el);observer.observe(heat)
 
 
 }

@@ -207,3 +207,9 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Freshness shows source/cache wait and chart-render duration separately. No authenticated live ERP timing available in workspace.
 - Server reader still sends ERP refresh=1 on actual network requests; no server deployment performed in this change.
 - Browser check-loss passes desktop/mobile, including cache flag, rounding and early render with delayed comparisons. Legacy operations-live unit suite remains incompatible with current chart DOM/old expectations (7 failures).
+
+## Follow-up Daily loss / remaining surplus
+- Owner confirms ERP Daily loss → Day includes issued USD by model and line. Missing dashboard integration must not be described as missing ERP data.
+- Fixed daily-saving chart's history trigger: observe its own panel, not only lower structure/heatmap panels. Desktop/mobile regression asserts daily-saving values load from this panel.
+- Live report redirects to login without ERP session; Cloud browser control also failed requirements/native input. No report response/schema obtained.
+- Heatmap and top remaining warehouse surplus remain unconnected. Need custom ERP source (unplan_loss.py and Material Request Report client) or authenticated report response; do not invent fields or values.
