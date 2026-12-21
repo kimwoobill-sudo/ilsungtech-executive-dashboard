@@ -193,3 +193,9 @@ Chưa xác minh API/schema của tab Cuối kỳ và nguồn Unplan theo line/ng
 trang ERP yêu cầu đăng nhập. Không điền 0 hoặc phân bổ từ model để thay thế.
 Màn Pending vẽ snapshot chính trước, số so sánh tải nền, lịch sử tải khi cuộn
 đến cơ cấu/heatmap và ưu tiên ngày gần nhất.
+
+## Đính chính nguồn Còn dương
+Xác nhận mới nhất của chủ dự án: tab Pending_loss → Kho dương trừ vào loss,
+cột Còn dương sau khi trừ phiếu Unplan. Thay thế cách hiểu trước về tab Cuối kỳ.
+Cần dùng số lượng còn lại và giá trị USD tương ứng của cùng mã. Chưa xác minh
+trường API, không dùng codes.remaining_qty của Pending làm số kho còn dương.

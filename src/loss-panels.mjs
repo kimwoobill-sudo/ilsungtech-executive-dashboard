@@ -164,13 +164,13 @@ export async function renderLoss(root,data,day,read,valid,ui){
     const r=rows[c.dataIndex];return [format(r.remaining,'USD'),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
    }}}
    result.instance.update()
-   empty.textContent=rows.length?'':positive?'Chưa kết nối Dương kho — Giá trị USD tại tab Cuối kỳ.':'Không có mã phù hợp.'
+   empty.textContent=rows.length?'':positive?'Chưa kết nối cột Còn dương tại Pending_loss → Kho dương trừ vào loss.':'Không có mã phù hợp.'
 
   }
   select.onchange=update;update()
  }
  topCodes('Top 7 mã Pending Loss cao nhất',false)
- topCodes('Top 7 mã Dương kho',true)
+ topCodes('Top 7 mã còn dương',true)
  const historyStatus=add(area.el,'small','Đang tải chi tiết cơ cấu theo ngày…')
  const heatStatus=add(heat,'small','Cần dữ liệu Unplan theo line/ngày từ Material Request Report. Nguồn hiện chưa gửi lineDaily.')
  let successes=1,failures=0
