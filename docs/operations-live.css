@@ -61,3 +61,17 @@
 .operationsLive .qualityTrend .oqcColumns>div>div{height:190px}
 .operationsLive .qualityTrend label{min-height:64px}
 @media(max-width:850px){.operationsLive .qualityTrend{min-height:0}}
+
+.operationsLive .qualityTrend{display:block;min-height:0}
+.operationsLive .qualityTrend .scroll{height:220px;max-height:220px}
+.operationsLive .qualityTrend svg{height:210px;display:block}
+.operationsLive .qualityTrend .oqcColumns{margin:0;min-height:0;height:220px;align-items:end;padding:10px 0}
+.operationsLive .qualityTrend .oqcColumns>div>div{height:150px}
+.operationsLive .qualityTrend .oqcLegend{display:flex;gap:8px;margin:6px 0 10px;min-height:36px}
+.operationsLive .oqcLegend button{padding:5px 10px;min-height:36px;background:white;border:1px solid #dce4ed;border-radius:7px}
+.operationsLive .oqcLegend button[aria-pressed=false]{opacity:.45}
+.operationsLive .qualityTrend .opsLiveExpand{position:absolute;top:12px;right:12px;align-self:auto}
+.operationsLive .qualityTrend>.zoomBtn{position:absolute;top:10px;right:10px;width:32px;height:32px;min-height:0;padding:5px}
+.operationsLive .qualityTrend h2{padding-right:30px}
+.operationsLive .qualityTrend:not(.enlarged){height:390px}
+.operationsLive .qualityTrend.enlarged{height:auto;min-height:100vh}

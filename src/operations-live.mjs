@@ -314,7 +314,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
   const today=currentDay()
   date.max=today
   if(!followToday||refresh.disabled||!date.validity.valid)return
-  if(date.value===today&&now-lastRequest<300000)return
+  if(date.value===today&&now-lastRequest<900000)return
   if(root.querySelector?.('input:focus,select:focus,.enlarged')||doc.fullscreenElement)return
   const filtering=output.querySelector?.('input[type=search]')?.value ||
    Array.from(output.querySelectorAll?.('select')||[]).some(el=>el.selectedIndex>0) ||

@@ -192,10 +192,10 @@ test('poll follows production day, pauses with filters, and never polls a histor
  assert.deepEqual(calls,requests)
  const output=f.all().find(el=>el.className==='opsLiveOutput')
  output.querySelector=()=>({value:'filter'})
- await poll(Date.now()+301000)
+ await poll(Date.now()+901000)
  assert.equal(calls.length,3)
  output.querySelector=()=>null
- await poll(Date.now()+301000)
+ await poll(Date.now()+901000)
  assert.equal(calls.length,6)
  today='2026-01-16'
  await poll()
@@ -204,7 +204,7 @@ test('poll follows production day, pauses with filters, and never polls a histor
  const field=f.find('input')
  field.value=date;field.onchange()
  await settle()
- await poll(Date.now()+301000)
+ await poll(Date.now()+901000)
  assert.deepEqual(calls,[...requests,...requests,today,date,'2025-12-16',...requests])
  f.root.isConnected=false
  await poll(Date.now()+601000)

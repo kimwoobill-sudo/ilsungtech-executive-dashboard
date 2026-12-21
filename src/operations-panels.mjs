@@ -81,7 +81,17 @@ export function renderPanels(report,data,day,ui){
   pareto('Pareto lỗi OQC theo line',data.rows,'ng')
   pareto('Pareto Scrap theo model',data.models,'scrapCount')
   const trend=block('Xu hướng lỗi OQC theo ngày','Ca A · Ca C · Total · Ngưỡng '+format(data.goal,'%'))
-  chooser(trend,'Ca sản xuất',['Total','Ca A','Ca C','Tất cả'],(body,selected)=>{
+  const legend=add(trend,'div');legend.className='oqcLegend'
+  const body=add(trend,'div'),enabled=new Set(['total'])
+  const buttons=[]
+  for(const [key,label,color] of [['A','Ca A','#164eaa'],['C','Ca C','#008561'],['total','Total','#8055c7']]){
+   const button=add(legend,'button','● '+label);button.type='button';button.style.color=color
+   button.onclick=()=>{enabled.has(key)?enabled.delete(key):enabled.add(key);paintTrend()}
+   buttons.push([key,button])
+  }
+  function paintTrend(){
+  body.replaceChildren()
+  for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(enabled.has(key)))
   const ns='http://www.w3.org/2000/svg',svg=output.ownerDocument.createElementNS(ns,'svg'),wrap=add(body,'div')
   wrap.className='scroll';wrap.append(svg)
   const history=data.shiftHistory||[],w=Math.max(600,history.length*65)
@@ -90,15 +100,16 @@ export function renderPanels(report,data,day,ui){
   const max=Math.max(data.goal*1.3,1,...history.flatMap(r=>[r.A,r.C,r.total]).filter(Number.isFinite)),y=v=>230-200*v/max
   draw('path',{d:'M25 '+y(data.goal)+' H'+(w-15),stroke:'#d95551','stroke-dasharray':'6 4'})
   for(const [key,color] of [['A','#164eaa'],['C','#008561'],['total','#8055c7']]){
-   if(selected!==3&&key!==['total','A','C'][selected])continue
+   if(!enabled.has(key))continue
    const points=[]
    history.forEach((r,i)=>{const x=30+i*(w-60)/Math.max(1,history.length-1),v=r[key]
     if(v!=null){draw('text',{x,y:y(v)-10,'font-size':11,fill:color},format(v,'%'));points.push(x+','+y(v));draw('circle',{cx:x,cy:y(v),r:4,fill:v>data.goal?'#d95551':color})}
-    if(key===(selected===1?'A':selected===2?'C':'total'))draw('text',{x,y:254,'font-size':10},r.date.slice(8))
+    if(key===[...enabled][0])draw('text',{x,y:254,'font-size':10},r.date.slice(8))
    })
    draw('polyline',{points:points.join(' '),stroke:color,fill:'none','stroke-width':2})
   }
-  })
+  }
+  paintTrend()
   const scrap=block('Xu hướng Scrap theo ngày')
   trend.className+=' qualityTrend'
   scrap.className+=' qualityTrend'

@@ -1193,7 +1193,7 @@ document.addEventListener('visibilitychange',pollOperations)
 setInterval(()=>{
  if(!authorized||document.hidden||page!==0||mode===2||isSample()||focusPanel>=0||$('pop').open||document.activeElement.matches('input,select'))return
  resetOverview();draw()
-},300000)
+},900000)
 
 // Reconcile original entries, without adding the allocated costs a second time.
 let auditMonth=''

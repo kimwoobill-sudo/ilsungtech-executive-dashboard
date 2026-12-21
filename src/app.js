@@ -725,6 +725,6 @@ async function main(){
  if(document.hidden||host.hidden||root.activeElement?.closest('.stSettings,#date')||document.fullscreenElement||root.querySelector('.focus,details[open],#st button:disabled'))return
  if(followDay)date.value=productionDay()
  if(date.value>=productionDay())load()
- },300000)
+ },3600000)
 }
 main().catch(()=>status.textContent='Cần kiểm tra cấu hình đăng nhập.')
