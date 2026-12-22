@@ -5,12 +5,13 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   const p=await browser.newPage({viewport:{width,height:950}}),errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   await p.route('**/app.js*',r=>r.fulfill({body:''}))
-  await p.goto('http://localhost:8141/')
+  await p.goto(process.env.DASHBOARD_TEST_URL||'http://localhost:8141/')
   await p.evaluate(()=>{
-   window.pendingAttempts=0
+   window.pendingAttempts=0;window.pendingDates=[];window.revenueDates=[]
    const read=async(date,force,filter)=>{
     const base={date,shift:filter?.shift||'All',team:filter?.shift==='Day'?'A':filter?.shift==='Night'?'C':'All',rows:[{line:'L1',model:'M1',output:1000}],hours:[{label:'08h',output:1000}],kpi:{output:1000,eff_st:80}}
     if(filter?.report==='pending'){
+     window.pendingDates.push(date)
      if(window.failPending)throw Object.assign(Error(),{code:'PENDING_START_DATE',pendingPeriod:{from:date,to:date,period:'day'}})
      if(++window.pendingAttempts===1)throw Error('temporary source failure')
      return {date,pending:{date,currency:'USD',totals:{opening:100,issued:20,saving:5,offset:0,adjust:0,current:115},savingParts:{rework:5}}}
@@ -19,7 +20,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
     if(filter?.report==='line-confirm')return {date,lineConfirm:2000,lineConfirmByShift:{A:1200,C:800}}
     if(filter?.report==='forecast')return {date,forecast:null}
     if(filter?.report==='manpower')return {date,manpower:{date,rows:[]}}
-    if(filter?.report==='revenue')return {date,revenue:{amount:1000000,qty:1000,missing:0,models:[],daily:[{date,amount:1000000}]}}
+    if(filter?.report==='revenue'){window.revenueDates.push(date);return {date,revenue:{amount:1000000,qty:1000,missing:0,models:[],daily:[{date,amount:1000000}]}}}
     return base
    }
    openDashboard('day-test',read,{rows:[],operationsReports:['quality','pending','manpower']},()=>{},()=>65,()=>null,true)
@@ -39,6 +40,16 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    assert.ok(result.values.some(v=>Number.isFinite(v)||Array.isArray(v)))
   }
   assert.ok(await p.evaluate(()=>window.pendingAttempts>=2))
+  const cutoff=await p.evaluate(()=>day(today,-2))
+  await p.getByLabel('Ngày trong kỳ').fill(cutoff)
+  await p.getByLabel('Ngày trong kỳ').dispatchEvent('change')
+  await p.locator('article[data-index="6"]').scrollIntoViewIfNeeded()
+  const pendingToday=await p.evaluate(()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10))
+  await p.waitForFunction(date=>document.querySelector('article[data-index="6"] .tnote')?.textContent.includes(short(date)),pendingToday)
+  assert.ok((await p.evaluate(()=>window.pendingDates)).every(date=>date===pendingToday))
+  assert.ok((await p.evaluate(()=>window.revenueDates)).includes(cutoff))
+  assert.match(await p.locator('article[data-index="6"] .tnote').textContent(),/Pending Loss hiện tại/)
+
   await p.evaluate(()=>{window.failPending=true;resetOverview();draw()})
   await p.locator('article[data-index="6"]').scrollIntoViewIfNeeded()
   await p.getByText(/Mã PENDING_START_DATE/).waitFor()

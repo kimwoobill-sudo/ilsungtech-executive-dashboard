@@ -241,7 +241,8 @@ const board=(()=>{
    if(result)reportFailures.delete(report)
    return result?.date===d&&result[report]?.date===d?result[report]:null
   }
-  const pendingReport=readReport('pending',b).then(r=>r||readReport('pending',b))
+  const pendingDate=new Date(Date.now()+7*3600000).toISOString().slice(0,10)
+  const pendingReport=readReport('pending',pendingDate).then(r=>r||readReport('pending',pendingDate))
   const quality=readReport('quality',b)
   quality.then(q=>{
    const rate=demo ? .8 : q?.rate,goal=demo ? .3 : q?.goal
@@ -394,13 +395,13 @@ const board=(()=>{
     const error=reportFailures.get('pending'),reasons={PENDING_PERIOD:'ERP trả về loại kỳ khác kỳ yêu cầu.',PENDING_START_DATE:'Ngày bắt đầu kỳ ERP khác ngày 01 của tháng.',PENDING_END_DATE:'Ngày kết thúc ERP khác ngày đang chọn.',PENDING_CODES:'Cấu trúc chi tiết mã từ ERP không khớp.',PENDING_CURRENCY:'Đơn vị tiền từ ERP khác USD.',PENDING_BALANCE:'Tổng đầu kỳ, phát sinh và giảm loss chưa khớp số cuối kỳ.',PENDING_TIMEOUT:'ERP trả báo cáo quá thời gian chờ.',PENDING_SCHEMA:'Cấu trúc dữ liệu ERP chưa khớp bộ đọc.'}
     const period=error?.pendingPeriod,validDate=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)
     const range=validDate(period?.from)&&validDate(period?.to)?' Kỳ ERP: '+short(period.from)+' → '+short(period.to)+'.':''
-    return {note:'Không tải được Pending Loss ngày '+short(b)+'. '+(reasons[error?.code]||(error?.code?.startsWith('PENDING_HTTP_')?'ERP từ chối hoặc không xử lý được yêu cầu ('+error.code.slice(-3)+').':'Chưa nhận được phản hồi hợp lệ từ nguồn.'))+range+' '+(error?.code?'Mã '+error.code+'. ':'')+'Bấm Cập nhật để thử lại.'}
+    return {note:'Không tải được Pending Loss hiện tại ngày '+short(pendingDate)+'. '+(reasons[error?.code]||(error?.code?.startsWith('PENDING_HTTP_')?'ERP từ chối hoặc không xử lý được yêu cầu ('+error.code.slice(-3)+').':'Chưa nhận được phản hồi hợp lệ từ nguồn.'))+range+' '+(error?.code?'Mã '+error.code+'. ':'')+'Bấm Cập nhật để thử lại.'}
    }
    if(pending?.warning)warn('loss',pending.warning)
    const {labels:lossLabels,values,detailed}=lossSteps(
     demo?{opening:800,issued:400,saving:300,current:900}:loss,
     demo?{rework:120,vendor:100,unplan:80}:pending.savingParts)
-   const note='Lũy kế tháng đến '+short(b)+(demo?' · triệu VND':' · USD')+
+   const note='Pending Loss hiện tại · Lũy kế tháng đến '+short(pending?.date||pendingDate)+(demo?' · triệu VND':' · USD')+
     (!detailed&&loss.saving?' · '+savingNote(pending):'')
    return {water:true,labels:lossLabels,note,sets:[series('Loss',values,values.map(([from,to],j)=>!j||j===values.length-1?'#347ea4':to>from?red:teal))]}
   }

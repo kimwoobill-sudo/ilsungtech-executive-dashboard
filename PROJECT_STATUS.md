@@ -274,3 +274,9 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Added explicit from_date=month01 and to_date=selected date to existing closing request, retaining date, refresh1 and all strict response date/balance checks. ERP custom signature/source remains unavailable; this is a bounded-request candidate requiring live validation, not a verified recovery.
 - review/pending-date-fix/index.txt is a new single-file backend bundle for owner deployment. If same mismatch persists, inspect actual ERP request contract; do not loosen validation or re-label22 as21.
 -21 backend/API/window tests pass; bundled pending diagnostic and Line Confirm tests pass. No frontend change or data hardcoding.
+
+## Owner-approved current Pending Loss overview card
+- Owner explicitly changed only overview card07 to current Pending Loss, independent of selected finance/production date. Example historical selection21/12 should show current22/12 snapshot, clearly labelled.
+- Tower now requests pendingDate from current Vietnam calendar day (UTC+7), not selected range end or production-day cutoff. Existing backend strict response-window validation remains unchanged; no relabelling mismatched snapshots and no hardcoded22/12.
+- Note states Pending Loss hiện tại · Lũy kế tháng đến <validated pending.date>. Failure message uses the requested current date as well. Other reports/range filters and Pending Loss module unchanged.
+- Frontend-only. Browser test1440/390 selects historical cutoff and verifies all Pending requests use calendar today while revenue requests follow selected cutoff, checks actual-date label and diagnostic failures. Dashboard1440/390/320/430 and Tower9 tests pass.
