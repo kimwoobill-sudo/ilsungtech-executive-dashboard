@@ -59,8 +59,11 @@ function reconcileSaving(m,total){
 }
 export function pendingPayload(m, start, date) {
  if(m?.currency!=null&&m.currency!=="USD")throw Error("Unexpected loss currency")
- if (m?.period != null && m.period !== 'closing') throw Error('Invalid ERP closing period')
- if (m?.from_date !== start || m?.to_date !== date || !Array.isArray(m.codes)) throw Error('Invalid ERP period')
+ const periodError=message=>Object.assign(Error(message),{pendingPeriod:{from:m?.from_date,to:m?.to_date,period:m?.period}})
+ if (m?.period != null && m.period !== 'closing') throw periodError('Invalid ERP closing period')
+ if (m?.from_date !== start)throw periodError('Invalid ERP pending start')
+ if (m?.to_date !== date)throw periodError('Invalid ERP pending end')
+ if (!Array.isArray(m?.codes))throw Error('Invalid ERP pending codes')
  const totals = Object.fromEntries(['opening','issued','saving','adjust','offset','current'].map(k => [k, ['adjust','offset'].includes(k)&&m[k]==null?0:number(m[k]?.amount)]))
  if (Math.abs(totals.opening + totals.issued - totals.saving - totals.offset + totals.adjust - totals.current) > .05) throw Error('Unbalanced loss')
  const today=Array.isArray(m.series)?m.series.filter(r=>r?.key===date):[]

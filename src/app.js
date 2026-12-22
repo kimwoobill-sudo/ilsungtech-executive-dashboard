@@ -647,7 +647,10 @@ async function main(){
  const cached=!filter&&cache.get(day)
  if(!force&&cached&&Date.now()-cached.time<600000)return cached.value
  const res=await fetch(url+'/functions/v1/production?date='+encodeURIComponent(day)+(filter?'&'+new URLSearchParams(filter):''),{headers:{apikey:publishableKey,Authorization:'Bearer '+(await client.auth.getSession()).data.session?.access_token},cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(32000)])})
- if(!res.ok)throw Object.assign(Error(),{status:res.status})
+ if(!res.ok){
+ const error=await res.json().catch(()=>({}))
+ throw Object.assign(Error(),{status:res.status,code:/^PENDING_[A-Z_0-9]{1,40}$/.test(error.code)?error.code:null,pendingPeriod:error.pendingPeriod})
+ }
  const value=await res.json()
  if(['quality','pending','manpower'].includes(filter?.report)){
  if(value.date!==day||value[filter.report]?.date!==day)throw Error('Invalid operations response')

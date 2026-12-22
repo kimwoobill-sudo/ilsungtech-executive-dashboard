@@ -35,7 +35,17 @@ Deno.serve(async req=>{
  }
  if(reports.includes(report)){
   if(!reader.available.includes(report))return reply(501,{})
-  return reply(200,{date,[report]:await reader.read(report,date)})
+  try{return reply(200,{date,[report]:await reader.read(report,date)})}
+  catch(error){
+   if(report!=='pending')throw error
+   const err=error as {message?:string;name?:string;pendingPeriod?:{from?:string;to?:string;period?:string}}
+   const codes:Record<string,string>={'Invalid ERP closing period':'PENDING_PERIOD','Invalid ERP pending start':'PENDING_START_DATE','Invalid ERP pending end':'PENDING_END_DATE','Invalid ERP pending codes':'PENDING_CODES','Unexpected loss currency':'PENDING_CURRENCY','Unbalanced loss':'PENDING_BALANCE'}
+   const code=codes[err.message||'']||(/^ERP HTTP [45]\d\d$/.test(err.message||'')?'PENDING_HTTP_'+err.message!.slice(-3):err.name==='TimeoutError'||err.name==='AbortError'?'PENDING_TIMEOUT':'PENDING_SCHEMA')
+   const window=err.pendingPeriod
+   const pendingPeriod=window?{from:validDay(window.from||'')?window.from:null,to:validDay(window.to||'')?window.to:null,period:['day','month','closing'].includes(window.period||'')?window.period:null}:undefined
+   console.warn(JSON.stringify({event:'pending_read_failed',date,code}))
+   return reply(502,{code,...(pendingPeriod?{pendingPeriod}:{})})
+  }
  }
  if(query.get('report')==='revenue'){
   const start=query.get('period')==='month'?date.slice(0,8)+'01':date

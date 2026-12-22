@@ -11,6 +11,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    const read=async(date,force,filter)=>{
     const base={date,shift:filter?.shift||'All',team:filter?.shift==='Day'?'A':filter?.shift==='Night'?'C':'All',rows:[{line:'L1',model:'M1',output:1000}],hours:[{label:'08h',output:1000}],kpi:{output:1000,eff_st:80}}
     if(filter?.report==='pending'){
+     if(window.failPending)throw Object.assign(Error(),{code:'PENDING_START_DATE',pendingPeriod:{from:date,to:date,period:'day'}})
      if(++window.pendingAttempts===1)throw Error('temporary source failure')
      return {date,pending:{date,currency:'USD',totals:{opening:100,issued:20,saving:5,offset:0,adjust:0,current:115},savingParts:{rework:5}}}
     }
@@ -38,6 +39,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
    assert.ok(result.values.some(v=>Number.isFinite(v)||Array.isArray(v)))
   }
   assert.ok(await p.evaluate(()=>window.pendingAttempts>=2))
+  await p.evaluate(()=>{window.failPending=true;resetOverview();draw()})
+  await p.locator('article[data-index="6"]').scrollIntoViewIfNeeded()
+  await p.getByText(/Mã PENDING_START_DATE/).waitFor()
+  assert.match(await p.locator('article[data-index="6"]').textContent(),/Ngày bắt đầu kỳ ERP khác ngày 01/)
   assert.deepEqual(errors,[])
   console.log('PASS Single-day overview',width)
   await p.close()

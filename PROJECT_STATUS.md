@@ -259,3 +259,12 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Plan labels positioned above planned and actual points with extra top clearance; SVG regression checks separation. Removed irrelevant other-shift alert/heatmap columns in selected-shift views. Stale async render responses guarded by shift revision.
 - Tests:21 production/Tower/LineConfirm units; new single-day overview test1440/390 verifies chart data and Pending retry; dashboard1440/390/320/430 verifies All/Day/Night outputs/ST/progress/model/line and SVG labels; Simulation/Loss1440/390 and TV1366/1920 passed.
 - Frontend-only release; existing deployed per-shift backend is sufficient. No new Supabase deployment required.
+
+## Pending Loss source failure diagnosis (unresolved live)
+- Owner screenshot confirms ERP Pending_loss Day2026-12-21 has current58.58K USD, opening60.91K, issued1.99K, saving4.31K (rounded). Dashboard still fails; do not infer source absence.
+- Verified source calls period=closing and requires month-start from_date, selected to_date, codes and balanced totals. UI screenshot is Day. This is a mismatch to investigate, not confirmed root cause; no period/amount/validation bypass introduced.
+- Opened ERP via native Cloud browser; reaches Login. Browser plugin requirements failed, native app.typeCharacters works for navigation. No authenticated ERP response available.
+- Added safe backend error codes PENDING_PERIOD/START_DATE/END_DATE/CODES/CURRENCY/BALANCE/TIMEOUT/HTTP_xxx/SCHEMA; only valid dates/allowlisted period metadata and error code returned/logged after existing auth.
+- Frontend propagates safe codes and shows human-readable reason + source date window in the failing loss panel. Existing generic502 masked the root before this change.
+- review/pending-diagnostic/index.txt is a single-file bundle to copy into Supabase production index.ts. Deployment requires owner; workspace has no Supabase deployment connection.
+- Backend19 tests pass, exact bundle diagnostic tests pass, browser day overview1440/390 tests check visible error reason and Pending retry, dashboard1440/390/320/430 passes. Live Pending Loss remains unresolved until deployed diagnostic code is observed.
