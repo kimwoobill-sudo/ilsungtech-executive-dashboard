@@ -246,3 +246,8 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Hourly UI requires confirmed per-shift values; never derives a 50/50 split from scalar legacy response. Each shift independently uses610min excluding breaks; All joins A thenC. Legend shows both shift plans. Missing split hides curve with explicit message.
 - Tests: A18h18033, A19h20000, C07h15495, All07h35495; off-shift zero, invalid split, unavailable Night;12 unit tests and browser widths1440/390/320/430 passed.
 - Frontend may be deployed via Pages, but Supabase function index.ts must also be updated. Workspace has no Supabase deployment CLI/token connection. Actual ERP Day/Night-filtered returned figures not verified live; owner should verify legend A20000/C15495 after function update. No hardcoded production plans.
+
+## Supabase paste/bundle deployment recovery
+- Owner reported deploy bundler parse error at index.ts:3:3 (`}`), before deployment. Repository source parses and passes backend tests; actual editor contents unavailable.
+- Prepared review/production-deploy/index.ts and identical index.txt as a self-contained esbuild ESM bundle with no local imports. Full-file replacement instructions in README. No frontend rebuild required for this recovery.
+- node --check and backend Line Confirm test passed against the exact bundled artifact via PRODUCTION_TEST_ENTRY; source production + endpoint12 tests pass as well. Live Supabase deployment remains user-operated.

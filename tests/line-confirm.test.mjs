@@ -19,7 +19,7 @@ test('Line Confirm requests the selected day and rejects mismatched or missing d
   if(message.totals.line_confirm_qty!=null)message.totals.line_confirm_qty=options.body.get('shift')==='Day'?20000:15495
   return Response.json({message})
  }
- await import('../supabase/functions/production/index.ts?line-confirm')
+ await import(process.env.PRODUCTION_TEST_ENTRY||'../supabase/functions/production/index.ts?line-confirm')
  const read=()=>handler(new Request(origin+'/?date='+date+'&report=line-confirm',{headers:{origin,authorization:'Bearer mock'}}))
  assert.deepEqual(await (await read()).json(),{date,lineConfirm:35495,lineConfirmByShift:{A:20000,C:15495}})
  unavailableShift='Night'
