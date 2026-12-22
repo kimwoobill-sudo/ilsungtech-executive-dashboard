@@ -231,13 +231,20 @@ const board=(()=>{
    const idle=!response.kpi&&response.hours?.length===0&&response.rows?.length===0&&plan?.lineConfirm===0
    return {...response.kpi,output:idle?0:response.kpi?.output,target:plan?.lineConfirm??null}
   }
-  const reportFailures=new Map()
-  async function readReport(report,d){
+  const reportFailures=new Map(),reportReads=new Map()
+  function readReport(report,d){
+   const key=report+':'+d
+   if(reportReads.has(key))return reportReads.get(key)
+   const task=fetchReport(report,d).then(value=>{if(!value)reportReads.delete(key);return value})
+   reportReads.set(key,task);return task
+  }
+  async function fetchReport(report,d){
    if(demo||!valid()||!operations.supports(availableReports,report))return null
+   let timeout
    const result=await Promise.race([
     api(d,false,{report}),
-    new Promise((_,reject)=>setTimeout(()=>reject(Error('Report timeout')),35000))
-   ]).catch(error=>{reportFailures.set(report,error);return null})
+    new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Report timeout')),35000)})
+   ]).catch(error=>{reportFailures.set(report,error);return null}).finally(()=>clearTimeout(timeout))
    if(result)reportFailures.delete(report)
    return result?.date===d&&result[report]?.date===d?result[report]:null
   }
@@ -369,25 +376,50 @@ const board=(()=>{
    }
    if(i===5){
     const q=await quality
-    const history=new Map((q?.daily||[]).map(r=>[r.date,r]))
-    history.set(b,q)
-    const values=[]
-    for(const [j,ds] of buckets.entries()){
-     if(!valid())return
-     const d=ds.at(-1)
-     if(demo)values.push(.8-j*.04+.2*Math.sin(j*1.4))
-     else if(monthlyPoints)values.push((d===b?q:await readReport('quality',d))?.mtdRate??null)
-     else{
-      const rows=[]
-      for(const date of ds){
-       if(!valid())return
-       if(!history.has(date))history.set(date,await readReport('quality',date))
-       rows.push(history.get(date))
-      }
-      values.push(ds.length===1?rows[0]?.rate??null:oqcRate(rows))
+    const needed=new Set(buckets.flat()),countedDates=new Set(buckets.filter(ds=>ds.length>1).flat()),history=new Map()
+    const counted=row=>finite(row?.ng??row?.defective)&&finite(row?.output??row?.inspected)
+    const merge=report=>{
+     for(const row of report?.daily||[]){
+      if(needed.has(row.date)&&!row.model&&(!history.has(row.date)||!counted(history.get(row.date))&&counted(row)))history.set(row.date,row)
      }
+     if(needed.has(report?.date))history.set(report.date,report)
     }
-    return {type:'line',oqc:true,labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+    merge(q)
+    const ready=date=>{const r=history.get(date);return !!r&&(countedDates.has(date)?counted(r):finite(r.rate)||counted(r))}
+    const model=loading=>{
+     const values=buckets.map((ds,j)=>demo ? .8-j*.04+.2*Math.sin(j*1.4) : ds.every(ready)?ds.length===1?history.get(ds[0])?.rate??oqcRate([history.get(ds[0])]):oqcRate(ds.map(d=>history.get(d))):null)
+     const known=values.filter(finite).length
+     return {type:'line',oqc:true,labels,loading,note:scope+' · % lỗi OQC trên sản lượng'+(loading?' · Đang bổ sung lịch sử ('+known+'/'+buckets.length+' kỳ)':'')+(known<buckets.length&&!loading?' · Thiếu dữ liệu '+(buckets.length-known)+' kỳ':''),sets:[series('Lỗi OQC',values)]}
+    }
+    if(monthlyPoints){
+     const values=Array(buckets.length).fill(null);let cursor=0
+     async function worker(){
+      while(cursor<buckets.length&&valid()){
+       const i=cursor++,d=buckets[i].at(-1)
+       values[i]=demo ? .8 : (d===b?q:await readReport('quality',d))?.mtdRate??null
+      }
+     }
+     await Promise.all([worker(),worker()])
+     return {type:'line',oqc:true,labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+    }
+    if(demo||[...needed].every(ready))return model(false)
+    const initial=model(true)
+    initial.enrich=async publish=>{
+     const queue=[...needed].sort().reverse();let cursor=0
+     async function worker(){
+      while(cursor<queue.length&&valid()){
+       const date=queue[cursor++]
+       if(ready(date))continue
+       const report=await readReport('quality',date)
+       if(!valid())return
+       if(report)merge(report)
+       publish(model(true))
+      }
+     }
+     await Promise.all([worker(),worker()])
+     if(valid())publish(model(false))
+    }
+    return initial
    }
    const pending=await pendingReport
    const loss=pending?.totals
@@ -410,7 +442,9 @@ const board=(()=>{
     const el=entry.target
     observer.unobserve(el)
     Promise.all([spec(+el.dataset.index),loadLibrary()]).then(([model])=>{
-     if(valid())render(el,model||{note:'Chưa có dữ liệu. Nhấn Cập nhật để thử lại.'})
+     if(!valid())return
+     render(el,model||{note:'Chưa có dữ liệu. Nhấn Cập nhật để thử lại.'})
+     if(model?.enrich)model.enrich(next=>{if(valid())render(el,next)}).catch(()=>{if(valid())el.querySelector('.tnote').textContent='Chưa tải đủ lịch sử OQC. Bấm Cập nhật để thử lại.'})
     }).catch(()=>{if(valid())el.querySelector('.plot').textContent='Không tải được biểu đồ.'})
    }
   },{rootMargin:'90px'})
@@ -421,9 +455,11 @@ const board=(()=>{
   const single=labels?.length===1&&!water&&!stacked
   const type=single&&requestedType==='line'?'bar':requestedType
   const pie=type==='doughnut',plot=el.querySelector('.plot')
+  const oldCanvas=plot.querySelector('canvas'),oldChart=oldCanvas&&Chart.getChart(oldCanvas)
+  if(oldChart){oldChart.destroy();charts=charts.filter(c=>c!==oldChart)}
   const btn=el.querySelector('button')
   if(!pie&&!water&&!sets.some(s=>s.name!=='Mục tiêu'&&s.values.some(finite))){
-   plot.textContent=sets.length?'Chưa có dữ liệu trong kỳ':note
+   plot.textContent=model.loading?'Đang bổ sung lịch sử OQC…':sets.length?'Chưa có dữ liệu trong kỳ':note
    if(sets.length)el.querySelector('.tnote').textContent=note
    btn.hidden=true;return
   }
@@ -487,6 +523,7 @@ const board=(()=>{
     }}]
    })
   }
+  btn.hidden=false
   charts.push(show(plot))
   btn.disabled=false
   btn.onclick=()=>{

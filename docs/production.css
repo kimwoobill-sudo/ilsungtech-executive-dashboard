@@ -83,6 +83,9 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 #stHeat table{border-spacing:4px;width:max-content;font-size:12px}
 #stHeat td{min-width:54px;padding:9px 5px;text-align:center;border-radius:3px}
 #stHeat th{white-space:nowrap;padding:4px}
+#stHeat table{border-collapse:separate}
+#stHeat tr>th:first-child{position:sticky;left:0;z-index:2;background:#fff;min-width:76px;box-shadow:3px 0 0 #fff}
+#stHeat tr:first-child>th:first-child{z-index:3}
 #stHeat .scroll{max-height:380px}
 
 @media(max-width:850px){

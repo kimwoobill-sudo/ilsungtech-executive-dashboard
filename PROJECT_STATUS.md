@@ -280,3 +280,11 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Tower now requests pendingDate from current Vietnam calendar day (UTC+7), not selected range end or production-day cutoff. Existing backend strict response-window validation remains unchanged; no relabelling mismatched snapshots and no hardcoded22/12.
 - Note states Pending Loss hiện tại · Lũy kế tháng đến <validated pending.date>. Failure message uses the requested current date as well. Other reports/range filters and Pending Loss module unchanged.
 - Frontend-only. Browser test1440/390 selects historical cutoff and verifies all Pending requests use calendar today while revenue requests follow selected cutoff, checks actual-date label and diagnostic failures. Dashboard1440/390/320/430 and Tower9 tests pass.
+
+## Production heatmap pinned Line / overview OQC loading
+- Production heatmap first th column now sticky left with opaque white background, stacking and separate table borders; horizontal and vertical scrolling preserved. Browser verifies line x stays fixed while data cells move at1440/390/320/430.
+- Root OQC wait in overview: sequential per-day reads for missing dates, unused history returned by those reads, and render gated on full period completion.
+- Per-view report promise cache deduplicates reads shared by widgets. OQC reuses allowlisted aggregate daily rows from each response, prioritizes newest missing dates, limits history/monthly fetch concurrency to2 and avoids already-covered dates. Weighted ng/output aggregation unchanged; missing counters never averaged/imputed.
+- Progressive render shows complete buckets immediately, labels historical loading progress, fills remaining buckets in background. Existing charts destroyed before redraw; stale view guards retained. Fetch timeout timers cleared on settlement.
+- New check-oqc-loading.cjs gates history to prove first partial chart appears before history resolves, checks exact weighted final values, no duplicate dates, max2 concurrent calls and5 report calls for a21-day rolling-history fixture (old path15). Desktop/mobile pass.
+- Single-day overview1440/390, dashboard1440/390/320/430, Tower9 units pass. Frontend-only release; no Supabase update required. Actual authenticated ERP response latency not measured here.

@@ -103,6 +103,19 @@ const path=require('node:path')
    await page.locator('#dailyProgress').filter({hasText:'9.000 / 12.000 EA'}).waitFor()
    assert.equal(await page.locator('#results .cards strong').first().textContent(),'9.000')
    assert.equal(await panel.locator('polyline[stroke="#dc7414"]').count(),1)
+   const heatScroll=page.locator('#stHeat .scroll')
+   await heatScroll.scrollIntoViewIfNeeded()
+   await heatScroll.locator('tr').nth(1).locator('th').waitFor()
+   const fixedLine=await heatScroll.evaluate(scroll=>{
+    const name=scroll.querySelector('tr:nth-child(2) th'),cell=scroll.querySelector('tr:nth-child(2) td')
+    const before=name.getBoundingClientRect().x,cellBefore=cell.getBoundingClientRect().x
+    scroll.scrollLeft=260
+    return {offset:scroll.scrollLeft,lineMovement:Math.abs(name.getBoundingClientRect().x-before),cellMovement:cellBefore-cell.getBoundingClientRect().x,position:getComputedStyle(name).position}
+   })
+   assert.ok(fixedLine.offset>0)
+   assert.ok(fixedLine.lineMovement<=5)
+   assert.ok(fixedLine.cellMovement>100)
+   assert.equal(fixedLine.position,'sticky')
    await tv('Sản xuất')
    assert.equal(await panel.locator('[aria-pressed=true]').textContent(),'2 ca')
    for(const i of [3,4,5]){
