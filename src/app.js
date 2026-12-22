@@ -16,7 +16,7 @@ const productionDay=()=>iso(Date.now()-3600000)
 const liveShift=()=>new Date(Date.now()-3600000).getUTCHours()<12?'Day':'Night'
 date.max=iso(Date.parse(today())+31*86400000)
 date.value=productionDay()
-let stMode='Auto',revenuePeriod='day'
+let stMode='All',revenuePeriod='day'
 const num=v=>Number.isFinite(v)?v.toLocaleString('vi-VN',{maximumFractionDigits:1}):'–'
 const pct=v=>Number.isFinite(v)?num(v)+'%':'–'
 const diff=(a,b)=>b>0&&a!=null?(a/b-1)*100:null
@@ -50,9 +50,10 @@ const rate=v=>v===0?'0%':pct(v)
 function plot(box,labels,series,unit='',goals=[]){
  if(!labels.length)return add(box,'small','Chưa có dữ liệu')
  const compact=!!box.closest('#month')
- let scroll=add(box,'div','','scroll'),w=compact?Math.max(620,labels.length*68):Math.max(900,labels.length*79),max=Math.max(...goals,unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>compact?138-102*v/max:258-210*v/max
+ const topPad=goals.length?40:0
+ let scroll=add(box,'div','','scroll'),w=compact?Math.max(620,labels.length*68):Math.max(900,labels.length*79),max=Math.max(...goals,unit?100:1,...series.flat().filter(Number.isFinite)),x=i=>labels.length===1?w/2:58+i*(w-106)/(labels.length-1),y=v=>compact?138-102*v/max:258+topPad-210*v/max
  let svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
- svg.setAttribute('viewBox','0 0 '+w+(compact?' 180':' 312'));svg.style.minWidth=w+'px';svg.classList.add('plot');scroll.append(svg)
+ svg.setAttribute('viewBox','0 0 '+w+(compact?' 180':' '+(312+topPad)));svg.style.minWidth=w+'px';svg.classList.add('plot');scroll.append(svg)
  function draw(tag,props,txt=''){let n=document.createElementNS(svg.namespaceURI,tag);for(let k in props)n.setAttribute(k,props[k]);n.textContent=txt;svg.append(n);return n}
  const label=(i,h,t,color='#546c88')=>draw('text',{x:x(i),y:h,'text-anchor':'middle','font-size':13,'font-weight':600,fill:color,stroke:'white','stroke-width':3,'paint-order':'stroke'},t)
  for(let i=0;i<=4;i++)draw('path',{d:'M25 '+y(max*i/4)+' H'+(w-20),stroke:'#dde7f2','stroke-dasharray':'5 4'})
@@ -60,12 +61,13 @@ function plot(box,labels,series,unit='',goals=[]){
   const color='#dc7414'
   draw('polyline',{points:goals.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:color,'stroke-width':2.5,'stroke-dasharray':'9 5'})
   goals.forEach((v,i)=>{
-   label(i,Math.min(compact?158:280,Math.max(14,y(v)+32)),qty(v),color)
+   const ceiling=Math.min(y(v),...series.map(s=>s[i]).filter(Number.isFinite).map(y))
+   label(i,Math.max(14,ceiling-40),qty(v),color).classList.add('planLabel')
    draw('circle',{cx:x(i),cy:y(v),r:4,fill:color})
   })
  }
  if(unit)draw('path',{d:'M25 '+y(stTarget)+' H'+(w-20),stroke:'#e48228','stroke-width':2,'stroke-dasharray':'6 4'})
- labels.forEach((l,i)=>label(i,compact?168:302,l))
+ labels.forEach((l,i)=>label(i,compact?168:302+topPad,l))
  series.forEach((s,j)=>{
  let color=['#164eaa','#008561'][j],points=[]
  s.forEach((v,i)=>{if(v!=null)points.push(x(i)+','+y(v))})
@@ -99,7 +101,9 @@ retry.hidden=true
 for(const [id,label] of [['hour','Theo giờ'],['models','Theo model'],['lines','Theo line'],['month','Lũy kế tháng'],['st','ST Final']]){
  add(el('links'),'button',label).onclick=()=>el(id)?.scrollIntoView({behavior:'smooth'})
 }
-function render(data,old,read,valid){
+function render(data,old,read,valid,onShift){
+ const scope=data.shift||'All'
+ hourlyShift=scope==='Day'?'A':scope==='Night'?'C':'All'
  const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=old?.date||previous(d)
  status.textContent=k?'':'Chưa có dữ liệu'
  const cards=add(out,'div','','cards')
@@ -122,32 +126,12 @@ function render(data,old,read,valid){
  for(const paint of updateTarget)paint()
  }
  syncGoal()
- mode.ariaLabel='Ca ST'
  for(const [v,title] of [['Day','Ca ngày'],['Night','Ca đêm'],['All','Tổng']])mode.add(new Option(title,v))
- mode.value=stMode==='Auto'?(live?liveShift():'All'):stMode
- let serial=0
- async function refreshST(){
- const ticket=++serial
-
- const shift=mode.value
- const value=st.querySelector('strong'),note=st.querySelector('small')
- value.textContent='–'
- if(shift==='All'){
- value.textContent=rate(k?.eff_st)
- note.textContent='Tổng'
- return
- }
- note.textContent=shift+' · Đang đọc NextERP…'
- try{
- const r=await read(d,true,{shift})
- if(!valid()||ticket!==serial)return
- if(r.shift!==shift){note.textContent='Cần cập nhật API để xem ST theo ca';return}
- value.textContent=rate(r.kpi?.eff_st)
- note.textContent=r.team&&r.team!=='All'?r.team:mode.selectedOptions[0].text
- }catch{if(ticket===serial)note.textContent='Không đọc được ST '+shift+'. Kiểm tra API.'}
- }
- mode.onchange=()=>{stMode=mode.value;refreshST()}
- refreshST()
+ mode.ariaLabel='Ca sản xuất'
+ mode.value=scope
+ st.querySelector('strong').textContent=rate(k?.eff_st)
+ st.querySelector('small').textContent=mode.selectedOptions[0].text
+ mode.onchange=()=>{stMode=mode.value;onShift?.(mode.value)}
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
  let dailyPlan=null
@@ -158,7 +142,7 @@ function render(data,old,read,valid){
   const plan=await read(d,true,{report:'line-confirm'})
   const shifts=plan.lineConfirmByShift
   if(!shifts||![shifts.A,shifts.C].every(n=>Number.isFinite(n)&&n>=0)||Math.abs(shifts.A+shifts.C-plan.lineConfirm)>.001)throw Error('Missing shift plans')
-  dailyPlan=shifts;target=plan.lineConfirm
+  dailyPlan=shifts;target=scope==='Day'?shifts.A:scope==='Night'?shifts.C:plan.lineConfirm
  }catch{}
  if(!valid())return
  loading.remove()
@@ -226,7 +210,7 @@ function render(data,old,read,valid){
  if(checked)return
  if(data.version!==2){lowST([],'Cần cập nhật API');lowModel([],'Cần cập nhật API');return}
  checked=true
- const shift=d===productionDay()?liveShift():'All'
+ const shift=scope
  for(const [field,display] of [['line',lowST],['model',lowModel]]){
  let issues=[],missing=0
  const names=[...new Set(rows.map(r=>r[field]).filter(Boolean))]
@@ -304,7 +288,7 @@ function render(data,old,read,valid){
  for(const [id,title] of [['All','2 ca'],['A','Ca A'],['C','Ca C']]){
   const button=add(switches,'button',title)
   button.value=id
-  button.onclick=()=>{hourlyShift=id;paintHours()}
+  button.onclick=()=>{if(onShift){onShift(id==='A'?'Day':id==='C'?'Night':'All');return}hourlyShift=id;paintHours()}
  }
  function paintHours(){
   for(const button of switches.children){
@@ -354,13 +338,13 @@ function render(data,old,read,valid){
  if(!valid())return
  const complete=actual.every((v,i)=>calendar[i].day>d||v!==undefined)&&actual.some((v,i)=>calendar[i].day<=d&&Number.isFinite(v))
  const done=actual.reduce((n,v,i)=>n+(calendar[i].day<=d?v??0:0),0)
- const target=f?.total
+ const target=scope==='All'?f?.total:null
  if(f)info.title=f.draft?'NextERP · Kế hoạch chưa chốt':'NextERP · Đã xác nhận'
  const remaining=target!=null&&complete?target-done:null
  weekCard.querySelector('strong').textContent=complete?qty(done):'—'
  weekCard.querySelector('small').textContent=remaining==null?'Còn lại —':(remaining<0?'Vượt ':'Còn lại ')+qty(Math.abs(remaining))
  weekCard.title='Thực tế đến '+vn(d)+' · Kế hoạch '+qty(target)+' EA'
- info.textContent='Kế hoạch tuần · '+(f?qty(target)+' EA'+(f.draft?' · Chưa chốt':''):res?'Chưa có kế hoạch':'Lỗi tải kế hoạch')
+ info.textContent=(scope==='All'?'Kế hoạch tuần · ':'Kế hoạch planner 2 ca · ')+(f?qty(scope==='All'?target:f.total)+' EA'+(f.draft?' · Chưa chốt':''):res?'Chưa có kế hoạch':'Lỗi tải kế hoạch')
  add(info,'b','● Kế hoạch')
  add(info,'b','● Thực tế')
  const wrap=add(fc,'div','','scroll'),strip=add(wrap,'div','')
@@ -372,7 +356,7 @@ function render(data,old,read,valid){
   cell.onclick=()=>{date.value=x.day;date.dispatchEvent(new Event('change'))}
   const pair=add(cell,'div','')
   pair.className='weekPair'
-  for(const [v,color] of [[x.qty,'#164eaa'],[actual[i],'#008561']]){
+  for(const [v,color] of [[scope==='All'?x.qty:null,'#164eaa'],[actual[i],'#008561']]){
    const bar=add(pair,'div','')
    bar.style.color=color
    add(bar,'span',v===undefined?'Lỗi':Number.isFinite(v)?qty(v):'—')
@@ -467,6 +451,7 @@ function render(data,old,read,valid){
  if(field==='line'){
   const names=new Set([...a,...b].map(x=>x.line))
   for(const shift of ['A','C']){
+   if(scope!=='All'&&(scope==='Day'?'A':'C')!==shift)continue
    if(shift==='C'&&cutoff<12)continue
    if(![data,old].every(day=>day.hours.some(r=>rank(r.label)<=cutoff&&(rank(r.label)<12?'A':'C')===shift))){
     gaps.push('Ca '+shift+': Thiếu dữ liệu so sánh')
@@ -548,13 +533,14 @@ function render(data,old,read,valid){
  async function heatmap(){
  const table=add(heatBody,'table','')
  const header=add(table,'tr','');add(header,'th','Line')
- const labels=Array.from({length:24},(_,i)=>String((i+8)%24).padStart(2,'0')+'h')
+ const hourRanks=Array.from({length:24},(_,i)=>i).filter(i=>scope==='All'||(i<12?'Day':'Night')===scope)
+ const labels=hourRanks.map(i=>String((i+8)%24).padStart(2,'0')+'h')
  for(const label of labels)add(header,'th',label)
  for(const line of [...new Set(rows.map(r=>r.line).filter(Boolean))].sort()){
   const result=await read(d,true,{line}).catch(()=>null)
   if(!valid())return
   const tr=add(table,'tr','');add(tr,'th',line)
-  for(let i=0;i<24;i++){
+  for(const i of hourRanks){
    const value=result?.hours.find(h=>rank(h.label)===i)?.eff_st
    const td=add(tr,'td',Number.isFinite(value)?pct(value):'—')
    if(Number.isFinite(value)){
@@ -683,16 +669,27 @@ async function main(){
  }
  const data=await read(d,true)
  if(!valid())return
- let started=false
+ let started=false,shiftRevision=0
+ async function renderShift(shift){
+  stMode=shift
+  const ticket=++shiftRevision,stillValid=()=>valid()&&ticket===shiftRevision
+  out.replaceChildren();status.textContent='Đang tải '+({All:'tổng hai ca',Day:'ca ngày',Night:'ca đêm'})[shift]+'…'
+  el('links').querySelector('.stSettings')?.remove()
+  const scopedRead=(day,force=false,filter=null)=>read(day,force,filter?.report?filter:{...filter,shift})
+  try{
+   const [current,compareDay]=await Promise.all([shift==='All'?Promise.resolve(data):scopedRead(d,true),previousPlannedDay(d,read)])
+   const old=compareDay?await scopedRead(compareDay,false).catch(()=>null):null
+   if(!stillValid())return
+   if(shift!=='All'&&current.shift!==shift)throw Error('Wrong shift')
+   out.replaceChildren();el('links').hidden=false
+   render({...current,shift},old,scopedRead,stillValid,renderShift)
+  }catch{if(stillValid())status.textContent='Không tải được dữ liệu ca đã chọn. Bấm Cập nhật để thử lại.'}
+ }
  activate=async section=>{
- host.dataset.view=section
- if(started){syncGoal();showPage(section);return}
- started=true
- const compareDay=await previousPlannedDay(d,read)
- const old=compareDay?await read(compareDay,false).catch(()=>null):null
- if(!valid())return
- el('links').hidden=false
- render(data,old,read,valid)
+  host.dataset.view=section
+  if(started){syncGoal();showPage(section);return}
+  started=true
+  await renderShift(stMode==='Auto'?'All':stMode)
  }
  el("filters").hidden=false
  status.textContent=data.kpi?"":"Chưa có dữ liệu"

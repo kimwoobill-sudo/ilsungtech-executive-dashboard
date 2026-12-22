@@ -26,16 +26,17 @@ const path=require('node:path')
     }
     if(u.searchParams.get('report')==='line-confirm')return send({date,lineConfirm:12000,lineConfirmByShift:{A:7000,C:5000}})
     if(u.searchParams.get('report')==='forecast')return send({date,forecast:{total:84000,days:Array.from({length:7},(_,i)=>({day:new Date(Date.parse(date)-i*86400000).toISOString().slice(0,10),qty:12000}))}})
-    const line=u.searchParams.get('line')
+    const line=u.searchParams.get('line'),model=u.searchParams.get('model'),shift=u.searchParams.get('shift')||'All'
     const current=date===new Date(Date.now()-3600000).toISOString().slice(0,10)
-    if(line){
-     const day=line==='L01'?(current?4000:4300):(current?3500:3200)
-     const total=line==='L01'?5100:3900
-     return send({date,version:2,rows:[{line,output:total}],hours:[{label:'08:00',output:day},{label:'20:00',output:total-day}],kpi:{output:total}})
+    const keep=h=>shift==='All'||(Number(h.label.slice(0,2))<20?'Day':'Night')===shift
+    if(line||model){
+     const name=line||(model==='A'?'L01':'L02'),day=name==='L01'?(current?4000:4300):(current?3500:3200),total=name==='L01'?5100:3900
+     const hours=[{label:'08:00',output:day},{label:'20:00',output:total-day}].filter(keep),output=hours.reduce((n,r)=>n+r.output,0)
+     return send({date,version:2,shift,rows:[{line:name,model:name==='L01'?'A':'B',output}],hours,kpi:{output}})
     }
-    const rows=[{line:'L01',model:'A',output:5100},{line:'L02',model:'B',output:3900}]
-    const hours=[1000,1800,2200,2500,1500].map((output,i)=>({label:String(i===4?20:i+8).padStart(2,'0')+':00',output,eff_st:84}))
-    return send({date,forecastAvailable:true,version:2,shift:u.searchParams.get('shift')||'All',rows,hours,kpi:{output:9000,target:12000,eff_st:84,lines_running:2,models_running:2,last_update:date+' 13:00'}})
+    const hours=[1000,1800,2200,2500,1500].map((output,i)=>({label:String(i===4?20:i+8).padStart(2,'0')+':00',output,eff_st:84})).filter(keep)
+    const rows=[{line:'L01',model:'A',output:shift==='Day'?(current?4000:4300):shift==='Night'?(current?1100:800):5100},{line:'L02',model:'B',output:shift==='Day'?(current?3500:3200):shift==='Night'?(current?400:700):3900}]
+    return send({date,forecastAvailable:true,version:2,shift,rows,hours,kpi:{output:hours.reduce((n,r)=>n+r.output,0),target:12000,eff_st:shift==='Night'?70:84,lines_running:2,models_running:2,last_update:date+' 13:00'}})
    })
    await page.addInitScript(()=>{
     sessionStorage.setItem('ils-executive',JSON.stringify({access_token:'fixture',refresh_token:'fixture',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'fixture'}}))
@@ -82,12 +83,28 @@ const path=require('node:path')
    assert.equal(await page.locator('#source').isVisible(),false)
    assert.match(await panel.textContent(),/Line Confirm đến 20:00 · 7.492 EA/)
    await panel.getByText('Ca C',{exact:true}).click()
+   await panel.filter({hasText:'Vượt 1.008 EA'}).waitFor()
    assert.match(await panel.textContent(),/1.500 \/ 1.500 EA.*Vượt 1.008 EA/)
+   assert.equal(await page.getByLabel('Ca sản xuất').inputValue(),'Night')
+   assert.match(await page.locator('#dailyProgress').textContent(),/1.500 \/ 5.000 EA/)
+   assert.equal(await page.locator('#results .cards strong').first().textContent(),'1.500')
+   assert.equal(await page.locator('#results .cards strong').nth(1).textContent(),'70%')
+   await page.locator('#models .pair > span').first().waitFor()
+   assert.match(await page.locator('#models .pair > span').first().textContent(),/1.100/)
+   assert.match(await page.locator('#lines .pair > span').first().textContent(),/1.100/)
    await panel.getByText('Ca A',{exact:true}).click()
+   await panel.filter({hasText:'Vượt 4.861 EA'}).waitFor()
    assert.match(await panel.textContent(),/7.500 \/ 7.500 EA.*Vượt 4.861 EA/)
+   assert.equal(await page.getByLabel('Ca sản xuất').inputValue(),'Day')
+   assert.match(await page.locator('#dailyProgress').textContent(),/7.500 \/ 7.000 EA/)
+   const separated=await panel.locator('svg').evaluate(svg=>[...svg.querySelectorAll('.planLabel')].every(goal=>[...svg.querySelectorAll('text')].filter(t=>t!==goal&&t.getAttribute('x')===goal.getAttribute('x')&&['#164eaa','#008561'].includes(t.getAttribute('fill'))).every(t=>+goal.getAttribute('y')<+t.getAttribute('y')-15)))
+   assert.ok(separated,'Line Confirm labels must remain above production labels')
+   await page.getByLabel('Ca sản xuất').selectOption('All')
+   await page.locator('#dailyProgress').filter({hasText:'9.000 / 12.000 EA'}).waitFor()
+   assert.equal(await page.locator('#results .cards strong').first().textContent(),'9.000')
    assert.equal(await panel.locator('polyline[stroke="#dc7414"]').count(),1)
    await tv('Sản xuất')
-   assert.equal(await panel.locator('[aria-pressed=true]').textContent(),'Ca A')
+   assert.equal(await panel.locator('[aria-pressed=true]').textContent(),'2 ca')
    for(const i of [3,4,5]){
     await page.evaluate(i=>window.go(i),i)
     await page.getByText('Chưa kết nối nguồn dữ liệu',{exact:true}).waitFor()

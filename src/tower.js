@@ -234,12 +234,12 @@ const board=(()=>{
   async function readReport(report,d){
    if(demo||!valid()||!operations.supports(availableReports,report))return null
    const result=await Promise.race([
-    api(d,true,{report}),
+    api(d,false,{report}),
     new Promise((_,reject)=>setTimeout(()=>reject(Error('Report timeout')),35000))
    ]).catch(()=>null)
    return result?.date===d&&result[report]?.date===d?result[report]:null
   }
-  const pendingReport=readReport('pending',b)
+  const pendingReport=readReport('pending',b).then(r=>r||readReport('pending',b))
   const quality=readReport('quality',b)
   quality.then(q=>{
    const rate=demo ? .8 : q?.rate,goal=demo ? .3 : q?.goal
@@ -388,7 +388,7 @@ const board=(()=>{
    }
    const pending=await pendingReport
    const loss=pending?.totals
-   if(!demo&&(!loss||pending.currency!=='USD'))return {note:'Chưa có số liệu Pending Loss ngày '+short(b)}
+   if(!demo&&(!loss||pending.currency!=='USD'))return {note:'Không tải được Pending Loss ngày '+short(b)+'. Bấm Cập nhật để thử lại.'}
    if(pending?.warning)warn('loss',pending.warning)
    const {labels:lossLabels,values,detailed}=lossSteps(
     demo?{opening:800,issued:400,saving:300,current:900}:loss,
@@ -409,7 +409,9 @@ const board=(()=>{
   root.querySelectorAll('article').forEach(el=>observer.observe(el))
  }
  function render(el,model){
-  const {type='bar',sets=[],values,center,labels,water,stacked,note}=model
+  const {type:requestedType='bar',sets=[],values,center,labels,water,stacked,note}=model
+  const single=labels?.length===1&&!water&&!stacked
+  const type=single&&requestedType==='line'?'bar':requestedType
   const pie=type==='doughnut',plot=el.querySelector('.plot')
   const btn=el.querySelector('button')
   if(!pie&&!water&&!sets.some(s=>s.name!=='Mục tiêu'&&s.values.some(finite))){
@@ -429,14 +431,14 @@ const board=(()=>{
    return new Chart(container.firstChild,{
     type,data:{labels,datasets},options:{
      animation:false,maintainAspectRatio:false,cutout:pie?'70%':undefined,
-     layout:{padding:{top:water||stacked?24:6}},
+     layout:{padding:{top:water||stacked||single?24:6}},
      scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,...(water?{callback:function(v){
       const label=this.getLabelForValue(v)
       return this.width/labels.length<50?({'Vendor Support':'Vendor','Unplan Samsung':'Unplan','Điều chỉnh':'Đ.chỉnh','Dùng tồn dương':['Tồn','dương']}[label]||label.split(' ')):label.split(' ')
      }}:{}),font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar'||!!model.oqc,ticks,grid:{color:'#edf1f4'},display:!water}},
      plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
     },plugins:[{id:'figures',afterDatasetsDraw(chart){
-     if(!pie&&!water&&!stacked)return
+     if(!pie&&!water&&!stacked&&!single)return
      const ctx=chart.ctx
      ctx.save();ctx.textAlign='center';ctx.fillStyle='#18364a'
      const bars=chart.getDatasetMeta(0).data
@@ -455,6 +457,9 @@ const board=(()=>{
        ctx.fillStyle='#18364a'
        ctx.fillText(number(visible),bar.x,chart.scales.y.getPixelForValue(visible)-6,chart.chartArea.width/bars.length-2)
       })
+     }else if(single&&!pie&&!water){
+      ctx.font='bold 12px Arial'
+      datasets.forEach((ds,k)=>{const point=chart.getDatasetMeta(k).data[0],v=ds.data[0];if(!finite(v)||!point||!chart.isDatasetVisible(k))return;ctx.fillStyle=ds.backgroundColor;ctx.fillText(number(v)+(model.oqc||requestedType==='line'?'%':''),point.x,Math.min(point.y,point.base??point.y)-8)})
      }else if(pie){
       const {x,y,innerRadius}=bars[0]
       ctx.font='bold 18px Arial';ctx.fillText(center,x,y+6,innerRadius*1.9)

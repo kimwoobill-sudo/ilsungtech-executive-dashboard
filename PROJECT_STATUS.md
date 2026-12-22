@@ -251,3 +251,11 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Owner reported deploy bundler parse error at index.ts:3:3 (`}`), before deployment. Repository source parses and passes backend tests; actual editor contents unavailable.
 - Prepared review/production-deploy/index.ts and identical index.txt as a self-contained esbuild ESM bundle with no local imports. Full-file replacement instructions in README. No frontend rebuild required for this recovery.
 - node --check and backend Line Confirm test passed against the exact bundled artifact via PRODUCTION_TEST_ENTRY; source production + endpoint12 tests pass as well. Live Supabase deployment remains user-operated.
+
+## Single-day overview and production-wide shift selection
+- Single-point margin/ST/OQC line charts now render as bars with visible numeric/% labels; missing values remain missing. Pending snapshot shares cached reads, retries once for same selected date on transient failure and reports source load failure accurately (not nonexistent data). No live ERP response verified in this workspace.
+- Replaced ST-only selector with production-wide All/Day/Night selection. Scoped current, comparison, daily/monthly output, model/line/cutoff and ST detail reads use the selected shift. Daily progress uses A or C plan, summed plan for All. Hour chart shift buttons also synchronize selector and all production panels.
+- Weekly planner values are explicitly two-shift only; per-shift views do not display two-shift plan bars/remaining totals as shift-specific. Actual weekly/monthly production still follows selected shift.
+- Plan labels positioned above planned and actual points with extra top clearance; SVG regression checks separation. Removed irrelevant other-shift alert/heatmap columns in selected-shift views. Stale async render responses guarded by shift revision.
+- Tests:21 production/Tower/LineConfirm units; new single-day overview test1440/390 verifies chart data and Pending retry; dashboard1440/390/320/430 verifies All/Day/Night outputs/ST/progress/model/line and SVG labels; Simulation/Loss1440/390 and TV1366/1920 passed.
+- Frontend-only release; existing deployed per-shift backend is sufficient. No new Supabase deployment required.
