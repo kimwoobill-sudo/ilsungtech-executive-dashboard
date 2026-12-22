@@ -78,3 +78,15 @@ test('confirmed schedule has 610 working minutes per shift and a flat meal hour'
  assert.deepEqual(hourlyGoals(38491,['19h'],'A',scheduledMinutes),[19246])
  assert.deepEqual(hourlyGoals(38491,['07h'],'C',scheduledMinutes),[19245])
 })
+
+test('separate Line Confirm plans use full shift minutes and join at shift boundary',()=>{
+ const plans={A:20000,C:15495}
+ assert.deepEqual(hourlyGoals(plans,['08h','11h','12h','18h','19h','20h','07h'],'All',scheduledMinutes),[1967,7541,7541,18033,20000,21524,35495])
+ assert.deepEqual(hourlyGoals(plans,['18h','19h'],'A',scheduledMinutes),[18033,20000])
+ assert.deepEqual(hourlyGoals(plans,['20h','23h','00h','07h'],'C',scheduledMinutes),[1524,5842,5842,15495])
+ assert.equal(hourlyGoals(plans,['19h'],'A',scheduledMinutes)[0]+hourlyGoals(plans,['07h'],'C',scheduledMinutes)[0],35495)
+ assert.deepEqual(hourlyGoals({A:20000,C:0},['19h','07h'],'All',scheduledMinutes),[20000,20000])
+ assert.deepEqual(hourlyGoals({A:0,C:15495},['19h','07h'],'All',scheduledMinutes),[0,15495])
+ assert.deepEqual(hourlyGoals({A:20000},['18h'],'All',scheduledMinutes),[])
+ assert.deepEqual(hourlyGoals({A:20000,C:-1},['18h'],'All',scheduledMinutes),[])
+})

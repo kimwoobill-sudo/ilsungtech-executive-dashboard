@@ -150,17 +150,19 @@ function render(data,old,read,valid){
  refreshST()
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
- let dailyGoal=0
+ let dailyPlan=null
  async function showProgress(){
  const loading=add(progress,'small','Đang tải Line Confirm từ NextERP…')
  let target=null
  try{
   const plan=await read(d,true,{report:'line-confirm'})
-  target=plan.lineConfirm
+  const shifts=plan.lineConfirmByShift
+  if(!shifts||![shifts.A,shifts.C].every(n=>Number.isFinite(n)&&n>=0)||Math.abs(shifts.A+shifts.C-plan.lineConfirm)>.001)throw Error('Missing shift plans')
+  dailyPlan=shifts;target=plan.lineConfirm
  }catch{}
  if(!valid())return
  loading.remove()
- dailyGoal=target>0?target:0
+ if(target==null)dailyPlan=null
  paintHours()
  const plan=productionProgress({output:k?.output,target})
  if(plan){
@@ -171,7 +173,7 @@ function render(data,old,read,valid){
   bar.max=target;bar.value=Math.min(target,k.output);bar.ariaLabel='Sản lượng so với Line Confirm'
   bar.style.cssText='width:100%;height:18px;accent-color:'+(plan.gap<=0?'#008561':'#164eaa')
   add(progress,'b',plan.gap===0?'Đạt kế hoạch':(plan.gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(plan.gap))+' EA')
- }else add(progress,'small',k?'Chưa có Line Confirm hợp lệ để tính tiến độ.':'Chưa có dữ liệu sản xuất ngày này.')
+ }else add(progress,'small',k?'Chưa có Line Confirm riêng từng ca để tính tiến độ.':'Chưa có dữ liệu sản xuất ngày này.')
  if(hours.length){
   const peak=hours.reduce((best,row)=>row.output>best.output?row:best)
   add(progress,'small',' · Cao nhất lúc '+peak.label+' · '+qty(peak.output)+' EA · '+hours.length+' mốc giờ có dữ liệu')
@@ -321,8 +323,9 @@ function render(data,old,read,valid){
   const byHour=new Map(actualLabels.map(l=>[rank(l),l]))
   const ls=actualLabels.length?Array.from({length:rank(actualLabels.at(-1))-start+1},(_,i)=>
    byHour.get(start+i)??String((start+i+8)%24).padStart(2,'0')+(actualLabels[0].includes(':')?':00':'h')):[]
-  const goals=dailyGoal?hourlyGoals(dailyGoal,ls,hourlyShift,scheduledMinutes):[]
-  if(goals.length)add(legend,'strong','┄ Line Confirm · phân bổ theo phút làm việc').style.color='#ac5500'
+  const goals=dailyPlan?hourlyGoals(dailyPlan,ls,hourlyShift,scheduledMinutes):[]
+  if(goals.length)add(legend,'strong','┄ Line Confirm · Ca A '+qty(dailyPlan.A)+' · Ca C '+qty(dailyPlan.C)+' EA · phân bổ theo phút làm việc').style.color='#ac5500'
+  else add(legend,'span','Chưa có Line Confirm riêng từng ca.')
   plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
   if(common){
    const delta=a.get(common)-b.get(common)

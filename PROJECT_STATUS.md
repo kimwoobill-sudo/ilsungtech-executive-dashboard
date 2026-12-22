@@ -239,3 +239,10 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Fixed Tower month bounds: first day of selected month through selected date (previously through month-end capped at today, ignoring selected day).
 - Clicking Month resets anchor to current production date; changing its date input then updates summary, source requests, costs and displayed range to that cutoff. Existing payroll/meal accounting cycles retained.
 - Passed Tower9 unit tests including Dec19, historical month, month-first-day, leap-year selection; dashboard1440/390/320/430 checks changed revenue request/value/description and Month reset to today using mocked revenue.
+
+## Line Confirm per-shift correction
+- Owner confirmed Dec21 plans: A20000, C15495, combined35495. Old endpoint returned one scalar (20000 observed) and hourly calculation spread it over1220min, wrongly treating it as both-shift total.
+- Backend index.ts now requests production_dashboard.get_dashboard separately with shift Day/Night; returns lineConfirmByShift A/C and their summed lineConfirm. Source dates/nonnegative finite amounts validated; either source failure rejects full response.
+- Hourly UI requires confirmed per-shift values; never derives a 50/50 split from scalar legacy response. Each shift independently uses610min excluding breaks; All joins A thenC. Legend shows both shift plans. Missing split hides curve with explicit message.
+- Tests: A18h18033, A19h20000, C07h15495, All07h35495; off-shift zero, invalid split, unavailable Night;12 unit tests and browser widths1440/390/320/430 passed.
+- Frontend may be deployed via Pages, but Supabase function index.ts must also be updated. Workspace has no Supabase deployment CLI/token connection. Actual ERP Day/Night-filtered returned figures not verified live; owner should verify legend A20000/C15495 after function update. No hardcoded production plans.

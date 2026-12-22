@@ -80,14 +80,23 @@ export function workingMinutes(periods) {
 }
 
 export function hourlyGoals(total,labels,shift,minutes) {
-  if (!(total>0) || !Number.isFinite(total) || minutes?.length!==24) return []
+  if (minutes?.length!==24) return []
   const elapsed=[0]
   for(const n of minutes){
     if(!Number.isInteger(n)||n<0||n>60)return []
     elapsed.push(elapsed.at(-1)+n)
   }
   if(!elapsed[24])return []
-  // Round cumulative targets once so A + C equals the full day, even for odd totals.
+  if(total&&typeof total==='object'){
+    const {A,C}=total,dayMinutes=elapsed[12],nightMinutes=elapsed[24]-dayMinutes
+    if(![A,C].every(n=>Number.isFinite(n)&&n>=0)||A>0&&!dayMinutes||C>0&&!nightMinutes)return []
+    const target=i=>Math.round(dayMinutes?A*Math.min(elapsed[i],dayMinutes)/dayMinutes:0)+
+      Math.round(nightMinutes?C*Math.max(0,elapsed[i]-dayMinutes)/nightMinutes:0)
+    const baseline=shift==='C'?A:0
+    return labels.map(label=>target(rank(label)+1)-baseline)
+  }
+  if (!(total>0) || !Number.isFinite(total)) return []
+  // Legacy callers with a day total retain their allocation. The hourly UI requires per-shift plans.
   const target=i=>Math.round(total*elapsed[i]/elapsed[24])
   const baseline=shift==='C'?target(12):0
   return labels.map(label=>target(rank(label)+1)-baseline)
