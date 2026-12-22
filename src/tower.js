@@ -109,6 +109,38 @@ const board=(()=>{
   if(!counts.every(pair=>pair.every(finite)))return null
   return ratio(sum(counts.map(r=>r[0])),sum(counts.map(r=>r[1])))
  }
+ // Only the Day tab follows the work date. Monthly buckets keep their accounting cycles.
+ function dailyCosts(d,bases=null){
+  const result=costsFor(d,d,bases)
+  const month=d.slice(0,7),previous=day(first(d),-1).slice(0,7)
+  const plan=monthlyCosts(month)
+  function allocation(amount,cutoff){
+   const end=month+'-'+cutoff
+   const days=dates(previous+'-'+(cutoff+1),end).filter(working)
+   if(!working(d)||!days.length)return 0
+   return distributed(amount,d>end?days.at(-1):d,days)
+  }
+  const base=data[d]??bases?.get(d)
+  const tv=(base?.[2]??0)+allocation(plan[9],25)
+  result.cost[0]+=tv-result.salary[2]
+  result.salary[2]=tv
+  if(Number.isFinite(plan[6]))result.cost[3]=allocation(plan[6],20)
+  else if(d>month+'-20'&&working(d)&&result.gaps.includes('Suất ăn '+short(d))){
+   // Older records store meals by date instead of a monthly budget.
+   const prior=dates(previous+'-21',month+'-20').filter(working).reverse()
+   for(const date of prior){
+    const meal=data['meal'+date]?.[0]??data['other'+date]?.[1]
+    if(!Number.isFinite(meal))continue
+    result.cost[3]=meal
+    result.estimatedMeal=date
+    result.gaps=result.gaps.filter(g=>g!=='Suất ăn '+short(d))
+    result.missing=result.gaps.length
+    break
+   }
+  }
+  if(result.total!=null||result.estimatedMeal)result.total=sum(result.cost)
+  return result
+ }
  function mount(toggle){
   data=readLocal('cost',data)
   const mobileNames=['Tổng quan','Tác vụ','Tài chính','Sản xuất','Chất lượng','Loss','Nhân lực','Quản trị']
@@ -132,7 +164,7 @@ const board=(()=>{
   <button id="installApp">Cài ứng dụng</button>
 </div></details></div>
   ${periodIndex===4?rangeForm():''}
-  <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':'GMES & dữ liệu đã nhập'} · VND</div>
+  <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':'GMES & dữ liệu đã nhập'} · VND${periodIndex===0&&!demo?' · Chi phí theo ngày làm việc':''}</div>
   <div class="tkpis">${each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],t=>'<div>'+t+'<strong>…</strong></div>')}</div>
   <div class="tgrid"><section id="twarn"><h2>Cảnh báo quản trị</h2><div aria-live="polite"></div></section>
   ${each(titles,(t,i)=>`<article data-index="${i}"><h2><span>0${i+1}</span>${t}</h2><button aria-label="Chi tiết ${t}" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><div class="plot">Đang tải…</div><div class="tnote"></div></article>`)}</div>`
@@ -156,6 +188,7 @@ const board=(()=>{
   }
   warn('loading','Đang kiểm tra dữ liệu…',blue)
   const goals=demo?[60,.3]:monthlyGoals(b.slice(0,7))
+  const viewCosts=periodIndex===0?(from,to,bases)=>dailyCosts(from,bases):accountingCosts
   const months=groups(days,d=>d.slice(0,7))
   const multiMonth=[3,5].includes(periodIndex)
   const byWeek=!multiMonth&&(days.length>9||periodIndex===2)
@@ -176,7 +209,7 @@ const board=(()=>{
    const missing=reports.some(r=>r.missing)
    const amounts=ds=>{
     const from=ds[0],to=ds.at(-1)
-    const costs=demo?calc(from,to):accountingCosts(from,to)
+    const costs=demo?calc(from,to):viewCosts(from,to)
     const base=ds===days?sum(reports.map(r=>r.amount)):months.includes(ds)?reports[months.indexOf(ds)]?.amount:sum(ds.map(d=>daily.get(d)||0))
     const v=demo?sum(ds.map(liveRev)):complete?revenueFor(from,to,base).total:null
     const c=demo?sum(costs.cost):costs.total
@@ -191,6 +224,7 @@ const board=(()=>{
    })
    if(missing)warn('price','Thiếu giá sản phẩm. Chưa tính lợi nhuận.',red)
    if(v>0&&!costs.missing&&c!=null&&(costs.cost[0]+costs.cost[2])/v>=.55)warn('pay','Lương và bảo hiểm chiếm từ 55% doanh thu.')
+   if(costs.estimatedMeal)warn('meal','Suất ăn tạm tính theo ngày '+short(costs.estimatedMeal)+'.')
    if(costs.missing||c==null){
     warn('cost',(c==null?'Chưa nhập chi phí. ':'Chi phí và lợi nhuận tạm tính. ')+(costs.gaps?.length?'Thiếu '+costs.gaps.join(' · '):''))
     root.querySelector('.tdate').append(' · Chi phí chưa đầy đủ')
@@ -295,7 +329,7 @@ const board=(()=>{
        const part=plan.filter(r=>ds.includes(r.d))
        if(part.some(r=>r.qty==null))return null
        const revenue=revenueFor(ds[0],ds.at(-1),part.every(r=>Number.isFinite(r.amount))?sum(part.map(r=>r.amount)):null).total
-       const cost=accountingCosts(ds[0],ds.at(-1),bases)
+       const cost=viewCosts(ds[0],ds.at(-1),bases)
        return cost.missing||cost.total==null?null:ratio(revenue-cost.total,revenue)
       })
      }
