@@ -123,3 +123,17 @@ body.tvTask main{display:block;margin:0;padding:12px 2vw}
 .tkpis>div strong,.tkpis>div:nth-child(2) strong,.tkpis>div:nth-child(n+3) strong{color:white}
 .tvBoard .tkpis>div{padding:10px 14px}
 .tvBoard .tkpis strong{font-size:clamp(26px,2vw,42px)}
+
+/* Keep even the smallest cost categories readable beside the ring. */
+.plot.costMix{container-type:inline-size;display:flex;justify-content:center;gap:12px}
+.costRing{position:relative;flex:1;min-width:0;height:100%;max-width:320px}
+.costLabels{display:grid;gap:12px;text-align:left;color:#18364a;font:13px/1.35 Arial,sans-serif}
+.costLabels>div{border-left:4px solid var(--marker);padding-left:8px}
+.costLabels strong{display:block;font-size:14px;white-space:nowrap}
+.costLabels small{font-size:12px;font-weight:400;color:#475f73}
+.costLabels .negative strong,.costLabels .negative small{color:#b33232}
+@container (max-width:350px){
+ .costLabels{font-size:12px;gap:6px}
+ .costLabels strong{font-size:13px}
+ .costLabels small{display:block}
+}

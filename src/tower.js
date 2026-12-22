@@ -309,8 +309,9 @@ const board=(()=>{
     if(i===7){
      if(!(v>0)||p==null||costs.cost.some(x=>x<0))return {note:'Chưa có doanh thu và chi phí hợp lệ để lập cơ cấu.'}
      const [pay,fixed,insurance,meal]=costs.cost
-     const values=[pay+insurance,meal,fixed,Math.max(0,p)].map(x=>100*x/v)
-     return {type:'doughnut',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,center:number(m)+'%',note:(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
+     const amounts=[pay+insurance,meal,fixed,p],shares=amounts.map(x=>ratio(x,v))
+     const values=shares.map(x=>Math.max(0,x))
+     return {type:'doughnut',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,amounts,shares,center:number(m)+'%',note:(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
 
     }
     if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
@@ -503,6 +504,15 @@ const board=(()=>{
    borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3
   }))
   function show(container){
+   container.classList.toggle('costMix',pie)
+   if(pie){
+    container.innerHTML='<div class="costRing"></div><div class="costLabels"></div>'
+    container.lastChild.innerHTML=labels.map((name,i)=>{
+     const amount=model.amounts[i],color=amount<0?red:datasets[0].backgroundColor[i]
+     return `<div style="--marker:${color}" class="${amount<0?'negative':''}">${name}<strong>${money(amount)} <small>${number(model.shares[i])}%</small></strong></div>`
+    }).join('')
+    container=container.firstChild
+   }
    container.innerHTML='<canvas role="img"></canvas>'
    container.firstChild.setAttribute('aria-label',el.querySelector('h2').textContent)
    const ticks={maxTicksLimit:6,callback:v=>model.oqc?number(v)+'%':Math.abs(v)>=1000?number(v/1000)+'k':number(v)}
@@ -514,7 +524,7 @@ const board=(()=>{
       const label=this.getLabelForValue(v)
       return this.width/labels.length<50?({'Vendor Support':'Vendor','Unplan Samsung':'Unplan','Điều chỉnh':'Đ.chỉnh','Dùng tồn dương':['Tồn','dương']}[label]||label.split(' ')):label.split(' ')
      }}:{}),font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar'||!!model.oqc,ticks,grid:{color:'#edf1f4'},display:!water}},
-     plugins:{legend:{display:!water,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
+     plugins:{legend:{display:!water&&!pie,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+money(model.amounts[ctx.dataIndex])+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
     },plugins:[{id:'figures',afterDatasetsDraw(chart){
      if(!pie&&!water&&!stacked&&!single)return
      const ctx=chart.ctx
@@ -540,6 +550,20 @@ const board=(()=>{
       datasets.forEach((ds,k)=>{const point=chart.getDatasetMeta(k).data[0],v=ds.data[0];if(!finite(v)||!point||!chart.isDatasetVisible(k))return;ctx.fillStyle=ds.backgroundColor;ctx.fillText(number(v)+(model.oqc||requestedType==='line'?'%':''),point.x,Math.min(point.y,point.base??point.y)-8)})
      }else if(pie){
       const {x,y,innerRadius}=bars[0]
+      // The adjacent labels remain visible when a slice is too small for a badge.
+      const placed=[]
+      ctx.font='bold 11px Arial'
+      bars.forEach((arc,i)=>{
+       if(arc.circumference*arc.outerRadius<17)return
+       const point=arc.getCenterPoint(),text=number(model.shares[i])+'%'
+       const w=ctx.measureText(text).width+10
+       const left=Math.max(1,Math.min(chart.width-w-1,point.x-w/2)),top=point.y-9
+       if(placed.some(r=>Math.abs(r.top-top)<21&&left<r.right+3&&left+w>r.left-3))return
+       placed.push({left,top,right:left+w})
+       ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(left,top,w,18,6);ctx.fill()
+       ctx.fillStyle='#18364a';ctx.fillText(text,left+w/2,top+13)
+      })
+      if(model.amounts[3]<0)ctx.fillStyle='#b33232'
       ctx.font='bold 18px Arial';ctx.fillText(center,x,y+6,innerRadius*1.9)
      }else{
       ctx.font='bold 11px Arial'
@@ -562,11 +586,11 @@ const board=(()=>{
   btn.disabled=false
   btn.onclick=()=>{
    const dialog=$('pop')
-   const rows=labels.map((name,j)=>[name,...(pie?[number(values[j])+'%']:sets.map(s=>{
+   const rows=labels.map((name,j)=>[name,...(pie?[fmt(model.amounts[j]),number(model.shares[j])+'%']:sets.map(s=>{
     const x=s.values[j];return water?lossNumber(x[1]-x[0]):number(x)
    }))])
    if(stacked)rows.forEach((row,j)=>row.push(number(model.totals[j]),number(model.shares[j]),model.asOf[j]))
-   dialog.innerHTML='<div class="row"><b>'+el.querySelector('h2').textContent+'</b><button onclick="this.closest(\'dialog\').close()">Đóng</button></div><p>'+note+'</p><div class="plot"></div>'+table(pie?'Khoản mục|Tỷ lệ':water?'Khoản mục|Giá trị':'Kỳ|'+sets.map(s=>s.name).join('|')+(stacked?'|Tổng|Ngắn hạn (%)|Ngày chốt':''),rows)
+   dialog.innerHTML='<div class="row"><b>'+el.querySelector('h2').textContent+'</b><button onclick="this.closest(\'dialog\').close()">Đóng</button></div><p>'+note+'</p><div class="plot"></div>'+table(pie?'Khoản mục|VND|% doanh thu':water?'Khoản mục|Giá trị':'Kỳ|'+sets.map(s=>s.name).join('|')+(stacked?'|Tổng|Ngắn hạn (%)|Ngày chốt':''),rows)
    dialog.showModal()
    const chart=show(dialog.querySelector('.plot'))
    dialog.addEventListener('close',()=>chart.destroy(),{once:true})
