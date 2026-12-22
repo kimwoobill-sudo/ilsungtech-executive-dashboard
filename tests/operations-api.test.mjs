@@ -181,8 +181,17 @@ test('ERP Daily loss line buckets and positive left use the report fields withou
  input.positive_rows=[{code:'REAR',name:'Rear',model:'S958',kind:'rear',file_date:'2025-12-31',left:2626,state:'Còn dương',amount:1243,qty:1502},{code:'OLD',left:400,state:'Theo file mới'},{code:'EMPTY',left:0,state:'Hết dương'}]
  const result=pendingPayload(input,start,date)
  assert.deepEqual(result.lineDaily,[{date:'2026-01-02',line:'Line 4A',amount:12.5},{date:'2026-01-02',line:'Line 5',amount:0}])
- assert.deepEqual(result.positiveCodes,[{code:'REAR',name:'Rear',models:'S958',kind:'rear',qty:2626,fileDate:'2025-12-31'}])
+ assert.deepEqual(result.positiveCodes,[{code:'REAR',name:'Rear',models:'S958',kind:'rear',qty:2626,fileDate:'2025-12-31',value:null}])
  assert.equal(pendingPayload(loss(),start,date).positiveCodes,null)
  input.daily.series[0].by_line['Line 4A']=NaN
  assert.throws(()=>pendingPayload(input,start,date))
 })
+
+ test('remaining surplus USD comes only from ERP left_amount, never used saving money',()=>{
+ const input=loss(); input.positive_rows=[{code:'R',name:'Rear',model:'M',kind:'rear',file_date:start,left:100,state:'Còn dương',amount:500,qty:10,left_amount:12.5}]
+ assert.equal(pendingPayload(input,start,date).positiveCodes[0].value,12.5)
+ delete input.positive_rows[0].left_amount
+ assert.equal(pendingPayload(input,start,date).positiveCodes[0].value,null)
+ input.positive_rows[0].left_amount=-1
+ assert.throws(()=>pendingPayload(input,start,date))
+ })

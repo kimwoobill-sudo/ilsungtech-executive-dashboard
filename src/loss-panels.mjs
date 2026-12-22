@@ -140,21 +140,22 @@ export async function renderLoss(root,data,day,read,valid,ui){
   {quantityValues:rearNames.map(m=>rearQty.get(m)),layout:{padding:{top:110}},minChartWidth:Math.max(600,rearNames.length*80),
    scales:{x:{ticks:{autoSkip:false,maxRotation:0}},y:{beginAtZero:true}}})
  function topCodes(title,positive){
-  const unit=positive?'SL':'USD'
-  const result=chart(title,'bar',[],[{label:positive?'Số lượng còn dương':'Giá trị (USD)',data:[]}],{unit,hideFigures:true,minChartWidth:770,scales:{x:{ticks:{autoSkip:false,maxRotation:0,font:{size:11}}},y:{beginAtZero:true}}})
+  const unit='USD'
+  const result=chart(title,'bar',[],[{label:positive?'Giá trị còn dương (USD)':'Giá trị (USD)',data:[]}],{unit,hideFigures:true,minChartWidth:770,scales:{x:{ticks:{autoSkip:false,maxRotation:0,font:{size:11}}},y:{beginAtZero:true}}})
   const label=add(result.el,'label','Loại vật tư'),select=add(label,'select')
   for(const [value,text] of [['rear','Rear'],['vl','Vật liệu nhỏ']])add(select,'option',text).value=value
   const empty=add(result.el,'small','')
   function update(){
    const kind=select.value||'rear'
-   const rows=(positive?(data.positiveCodes||[]).map(r=>({...r,remaining:r.qty})):data.codes).filter(r=>kindOf(r)===kind&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
+   const rows=(positive?(data.positiveCodes||[]).map(r=>({...r,remaining:r.value})):data.codes).filter(r=>kindOf(r)===kind&&Number.isFinite(r.remaining)&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
    result.instance.data.labels=rows.map(r=>[r.code,kindOf(r)==='rear'?mainModel(r):modelName(r),format(positive?r.remaining:Math.round(r.remaining))+' '+unit])
    result.instance.data.datasets[0].data=rows.map(r=>r.remaining)
    result.instance.options.plugins.tooltip={callbacks:{label:c=>{
     const r=rows[c.dataIndex];return [format(r.remaining,unit),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
    }}}
    result.instance.update()
-   empty.textContent=rows.length?'':positive?(Array.isArray(data.positiveCodes)?'Không có mã còn dương thuộc loại vật tư đang chọn.':'Cần cập nhật API dashboard để lấy cột Còn dương từ ERP.'):'Không có mã phù hợp.'
+   const missingValues=positive&&data.positiveCodes?.filter(r=>kindOf(r)===kind&&!Number.isFinite(r.value)).length
+   empty.textContent=rows.length?(missingValues?'Có '+missingValues+' mã chưa có giá trị USD từ ERP.':''):positive?(Array.isArray(data.positiveCodes)?(data.positiveCodes.some(r=>kindOf(r)===kind&&!Number.isFinite(r.value))?'ERP chưa trả giá trị còn dương. Cần cập nhật nguồn ERP và API dashboard.':'Không có mã còn dương thuộc loại vật tư đang chọn.'):'Cần cập nhật API dashboard để lấy cột Còn dương từ ERP.'):'Không có mã phù hợp.'
 
   }
   select.onchange=update;update()

@@ -1,0 +1,14 @@
+diff --git a/ilsungtech_erp/api/unplan_loss.py b/ilsungtech_erp/api/unplan_loss.py
+index e06a017..6d7ba4b 100644
+--- a/ilsungtech_erp/api/unplan_loss.py
++++ b/ilsungtech_erp/api/unplan_loss.py
+@@ -1279,6 +1279,9 @@ def _positive_used(pools, keep, start: str, end: str) -> list[dict]:
+ 				"qty": sum(u[1] for u in used),
+ 				"amount": sum(u[2] for u in used),
+ 				"left": left,
++				# Còn dương định giá cùng đơn giá USD hiện tại của sổ Kho.
++				"left_price": have["price"],
++				"left_amount": left * have["price"],
+ 				# Đã trừ trước kỳ đang xem (để Dương theo file = trước kỳ + trong kỳ + còn lại).
+ 				"before_qty": sum(u[1] for u in have["used"] if u[0] < start),
+ 				"state": state,
