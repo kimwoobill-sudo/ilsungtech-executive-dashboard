@@ -155,7 +155,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
    }}}
    result.instance.update()
    const missingValues=positive&&data.positiveCodes?.filter(r=>kindOf(r)===kind&&!Number.isFinite(r.value)).length
-   empty.textContent=rows.length?(missingValues?'Có '+missingValues+' mã chưa có giá trị USD từ ERP.':''):positive?(Array.isArray(data.positiveCodes)?(data.positiveCodes.some(r=>kindOf(r)===kind&&!Number.isFinite(r.value))?'ERP chưa trả giá trị còn dương. Cần cập nhật nguồn ERP và API dashboard.':'Không có mã còn dương thuộc loại vật tư đang chọn.'):'Cần cập nhật API dashboard để lấy cột Còn dương từ ERP.'):'Không có mã phù hợp.'
+   empty.textContent=rows.length?(missingValues?'Có '+missingValues+' mã chưa có đơn giá USD từ BOM Manager.':''):positive?(Array.isArray(data.positiveCodes)?(data.positiveCodes.some(r=>kindOf(r)===kind&&!Number.isFinite(r.value))?'Chưa có đơn giá USD từ BOM Manager. Cần cập nhật API dashboard hoặc kiểm tra giá và quyền đọc BOM Manager.':'Không có mã còn dương thuộc loại vật tư đang chọn.'):'Cần cập nhật API dashboard để lấy cột Còn dương từ ERP.'):'Không có mã phù hợp.'
 
   }
   select.onchange=update;update()

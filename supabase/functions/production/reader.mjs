@@ -17,7 +17,7 @@ export function operationsReader(env, request = fetch) {
  const available = /^ilsungtech_erp(?:\.[a-zA-Z_]\w*)+$/.test(method) ? reports : reports.slice(1)
  const key = env('ERP_KEY'), secret = env('ERP_SECRET')
  async function get(path, params) {
-  const post = path === 'ilsungtech_erp.api.workforce_report.get_department_standard_report' || path === 'ilsungtech_erp.api.workforce_report.get_attendance_report' || path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss'
+  const post = path === 'ilsungtech_erp.api.workforce_report.get_department_standard_report' || path === 'ilsungtech_erp.api.workforce_report.get_attendance_report' || path === oqcDashboard || path === 'ilsungtech_erp.api.unplan_loss.get_unplan_loss' || path === 'ilsungtech_erp.api.bom_manager.get_materials_info'
   const form = new URLSearchParams(params)
   const url = 'https://next.il-sungtech.com/api/method/' + path + (post ? '' : '?' + form)
   const response = await request(url, {
@@ -84,7 +84,27 @@ export function operationsReader(env, request = fetch) {
   if (report === 'pending') {
    const start = date.slice(0,8)+'01'
    const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'custom',date:start,to_date:date,line:'[]',model:'[]',refresh:'1'})
-   return pendingPayload(result,start,date)
+   const pending=pendingPayload(result,start,date)
+   const codes=[...new Set((pending.positiveCodes||[]).map(r=>r.code))]
+   const prices=new Map()
+   let priceFailed=false
+   // Same read-only batch endpoint used by BOM Manager's create/update form.
+   for(let i=0;i<codes.length;i+=100){
+    try{
+     const info=await get('ilsungtech_erp.api.bom_manager.get_materials_info',{item_codes:JSON.stringify(codes.slice(i,i+100))})
+     for(const code of codes.slice(i,i+100)){
+      const row=info?.[code],rate=row?.rate_usd
+      if(row?.name===code&&Number.isFinite(rate)&&rate>=0)prices.set(code,rate)
+     }
+    }catch{priceFailed=true}
+   }
+   for(const row of pending.positiveCodes||[]){
+    const rate=prices.get(row.code)
+    row.value=rate!=null&&Number.isFinite(row.qty*rate)?row.qty*rate:null
+    row.price=rate??null
+   }
+   if(priceFailed)pending.warning=[pending.warning,'Chưa tải được đơn giá từ BOM Manager; kiểm tra quyền đọc của tài khoản API.'].filter(Boolean).join(' ')
+   return pending
   }
   const [attendance,standard]=await Promise.all([
    get('ilsungtech_erp.api.workforce_report.get_attendance_report',{period:'day',date,to_date:'',department:'',shift:'',employment_type:''}),
