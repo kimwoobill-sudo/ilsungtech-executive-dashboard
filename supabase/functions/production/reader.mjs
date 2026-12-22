@@ -83,7 +83,7 @@ export function operationsReader(env, request = fetch) {
   if (report === 'quality') return qualityPayload(await get(method,{date}),date)
   if (report === 'pending') {
    const start = date.slice(0,8)+'01'
-   const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'closing',date,from_date:start,to_date:date,line:'[]',model:'[]',refresh:'1'})
+   const result = await get('ilsungtech_erp.api.unplan_loss.get_unplan_loss',{period:'custom',date:start,to_date:date,line:'[]',model:'[]',refresh:'1'})
    return pendingPayload(result,start,date)
   }
   const [attendance,standard]=await Promise.all([

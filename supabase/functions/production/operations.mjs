@@ -60,7 +60,7 @@ function reconcileSaving(m,total){
 export function pendingPayload(m, start, date) {
  if(m?.currency!=null&&m.currency!=="USD")throw Error("Unexpected loss currency")
  const periodError=message=>Object.assign(Error(message),{pendingPeriod:{from:m?.from_date,to:m?.to_date,period:m?.period}})
- if (m?.period != null && m.period !== 'closing') throw periodError('Invalid ERP closing period')
+ if (m?.period != null && !['closing','custom'].includes(m.period)) throw periodError('Invalid ERP closing period')
  if (m?.from_date !== start)throw periodError('Invalid ERP pending start')
  if (m?.to_date !== date)throw periodError('Invalid ERP pending end')
  if (!Array.isArray(m?.codes))throw Error('Invalid ERP pending codes')
@@ -70,7 +70,13 @@ export function pendingPayload(m, start, date) {
  const dailyIssued=today.length===1&&Number.isFinite(today[0].issued?.amount)?today[0].issued.amount:null
  const series=Array.isArray(m.series)?m.series.filter(r=>typeof r?.key==='string'&&/^20\d\d-\d\d-\d\d$/.test(r.key)&&r.key>=start&&r.key<=date).map(r=>({date:r.key,issued:Number.isFinite(r.issued?.amount)?r.issued.amount:null,current:Number.isFinite(r.current?.amount)?r.current.amount:null,...(Number.isFinite(r.current?.rear)&&Number.isFinite(r.current?.vl)?{rear:r.current.rear,vl:r.current.vl}:{}),...(Number.isFinite(r.saving?.amount)?{saving:r.saving.amount}:{})})):[]
  if(new Set(series.map(r=>r.date)).size!==series.length)series.length=0
- return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',currencyConfirmed:m.currency==='USD',totals,...reconcileSaving(m,totals.saving),dailyIssued,series,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
+ // ERP _daily() returns daily USD by line; _positive_used() exposes remaining quantity, not remaining USD.
+ const lineDaily=Array.isArray(m.daily?.series)?m.daily.series.flatMap(r=>{
+  if(typeof r?.key!=='string'||!/^20\d\d-\d\d-\d\d$/.test(r.key)||r.key<start||r.key>date||!r.by_line||typeof r.by_line!=='object')return []
+  return Object.entries(r.by_line).map(([line,amount])=>({date:r.key,line:text(line),amount:number(amount)}))
+ }):null
+ const positiveCodes=Array.isArray(m.positive_rows)?m.positive_rows.filter(r=>r?.state==='Còn dương'&&Number.isFinite(r.left)&&r.left>0).map(r=>({code:text(r.code),name:text(r.name),models:text(r.model),kind:text(r.kind),qty:number(r.left),fileDate:isoDate(r.file_date)})):null
+ return {...lossExtras(m.dashboard??{}),start,date,currency:'USD',lineDaily,positiveCodes,currencyConfirmed:m.currency==='USD',totals,...reconcileSaving(m,totals.saving),dailyIssued,series,countedFrom:text(m.counted_from),generatedAt:text(m.generated_at),warning:m.saving_error?'Nguồn saving chưa đầy đủ; cần đối chiếu trên NextERP.':null,
   codes:m.codes.map(r=>({code:text(r.code),name:text(r.name),kind:text(r.kind),models:text(r.models),opening:number(r.opening),issued:number(r.issued),saving:number(r.saving),adjust:number(r.adjust),remaining:number(r.remaining),qty:number(r.remaining_qty),openingQty:optional(r.opening_qty,number),issuedQty:optional(r.issued_qty,number),savingQty:optional(r.saving_qty,number),adjustQty:optional(r.adjust_qty,number),price:optional(r.price,number),unit:optional(r.unit,text),line:typeof r.line==='string'?text(r.line):null,plans:optional(r.plans,a=>a.map(isoDate)),idle:optional(r.idle_days)})),
   trend:(m.trend||[]).map(r=>({from:text(r.from),to:text(r.to),current:r.current==null?null:number(r.current),issued:number(r.issued)}))}
 }

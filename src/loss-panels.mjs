@@ -8,7 +8,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const kindOf=r=>{const k=String(r.kind).toLowerCase().replace(/[^a-z]/g,'');return k==='rear'?'rear':['vl','material','materials','small','smallmaterial'].includes(k)?'vl':null}
  const colors=['#164eaa','#008561','#df7928','#8055c7']
  function chart(title,type,labels,sets,options={}){
-  const el=panel(title,'USD',grid),wrap=add(el,'div');wrap.className='lossPlot'
+  const el=panel(title,options.unit||'USD',grid),wrap=add(el,'div');wrap.className='lossPlot'
   const content=add(wrap,'div');content.style.height='100%'
   if(options.minChartWidth)content.style.minWidth=options.minChartWidth+'px'
   const canvas=add(content,'canvas')
@@ -53,7 +53,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  let level=0
  const ranges=steps.map(([,v])=>[level,level+=v])
  chart('Biến động Pending Loss','bar',[...steps.map(([l])=>l),'Cuối kỳ'],[{label:'Pending Loss',data:[...ranges,[0,t.current]],backgroundColor:[...ranges.map(([a,b],i)=>i===0?'#347ea4':b>a?'#d95551':'#19846e'),'#347ea4']}],{water:true,layout:{padding:{top:24}},plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,font:{size:11}}},y:{beginAtZero:true,display:false}}})
- const dates=[...new Set([...(data.series||[]).map(r=>r.date),day])].sort()
+ const dates=[...new Set([...(data.series||[]).map(r=>r.date),...(data.lineDaily||[]).map(r=>r.date),day])].sort()
  const history=dates.map(date=>({date,snapshot:date===day?data:null}))
  const series=new Map((data.series||[]).map(r=>[r.date,r]))
  const labels=history.map(r=>r.date.slice(8)+'/'+r.date.slice(5,7))
@@ -102,7 +102,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
  function dailyLines(i){
   const h=history[i]
-  const rows=h.snapshot?.lineDaily?.filter(r=>r.date===h.date)
+  const rows=(data.lineDaily??h.snapshot?.lineDaily)?.filter(r=>r.date===h.date)
   if(!rows?.length)return null
   const values=new Map()
   for(const r of rows)if(typeof r.line==='string'&&Number.isFinite(r.amount))values.set(r.line,(values.get(r.line)||0)+r.amount)
@@ -111,7 +111,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  function drawHeat(){
   heatWrap.replaceChildren()
   const maps=history.map((_,i)=>dailyLines(i)),names=[...new Set(maps.flatMap(m=>m?[...m.keys()]:[]))].sort()
-  if(!names.length){add(heatWrap,'p','Chưa kết nối dữ liệu Daily loss theo line và ngày vào dashboard.');return}
+  if(!names.length){add(heatWrap,'p',Array.isArray(data.lineDaily)?'Không có Loss phát sinh theo line trong khoảng ngày này.':'Cần cập nhật API dashboard để lấy Daily loss theo line/ngày từ ERP.');return}
   const table=add(heatWrap,'table'),head=add(table,'tr');add(head,'th','Line')
   labels.forEach(label=>add(head,'th',label))
   const max=Math.max(1,...maps.flatMap(m=>m?[...m.values()].map(Math.abs):[]))
@@ -140,20 +140,21 @@ export async function renderLoss(root,data,day,read,valid,ui){
   {quantityValues:rearNames.map(m=>rearQty.get(m)),layout:{padding:{top:110}},minChartWidth:Math.max(600,rearNames.length*80),
    scales:{x:{ticks:{autoSkip:false,maxRotation:0}},y:{beginAtZero:true}}})
  function topCodes(title,positive){
-  const result=chart(title,'bar',[],[{label:'Giá trị (USD)',data:[]}],{hideFigures:true,minChartWidth:770,scales:{x:{ticks:{autoSkip:false,maxRotation:0,font:{size:11}}},y:{beginAtZero:true}}})
+  const unit=positive?'SL':'USD'
+  const result=chart(title,'bar',[],[{label:positive?'Số lượng còn dương':'Giá trị (USD)',data:[]}],{unit,hideFigures:true,minChartWidth:770,scales:{x:{ticks:{autoSkip:false,maxRotation:0,font:{size:11}}},y:{beginAtZero:true}}})
   const label=add(result.el,'label','Loại vật tư'),select=add(label,'select')
   for(const [value,text] of [['rear','Rear'],['vl','Vật liệu nhỏ']])add(select,'option',text).value=value
   const empty=add(result.el,'small','')
   function update(){
    const kind=select.value||'rear'
-   const rows=(positive?[]:data.codes).filter(r=>kindOf(r)===kind&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
-   result.instance.data.labels=rows.map(r=>[r.code,kindOf(r)==='rear'?mainModel(r):modelName(r),format(Math.round(r.remaining))+' USD'])
+   const rows=(positive?(data.positiveCodes||[]).map(r=>({...r,remaining:r.qty})):data.codes).filter(r=>kindOf(r)===kind&&r.remaining>0).sort((a,b)=>b.remaining-a.remaining).slice(0,7)
+   result.instance.data.labels=rows.map(r=>[r.code,kindOf(r)==='rear'?mainModel(r):modelName(r),format(positive?r.remaining:Math.round(r.remaining))+' '+unit])
    result.instance.data.datasets[0].data=rows.map(r=>r.remaining)
    result.instance.options.plugins.tooltip={callbacks:{label:c=>{
-    const r=rows[c.dataIndex];return [format(r.remaining,'USD'),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
+    const r=rows[c.dataIndex];return [format(r.remaining,unit),'Model '+(r.models||'—'),'SL '+format(r.qty)+(r.unit?' '+r.unit:''),'Line '+(r.line||'—')]
    }}}
    result.instance.update()
-   empty.textContent=rows.length?'':positive?'Chưa kết nối cột Còn dương tại Pending_loss → Kho dương trừ vào loss.':'Không có mã phù hợp.'
+   empty.textContent=rows.length?'':positive?(Array.isArray(data.positiveCodes)?'Không có mã còn dương thuộc loại vật tư đang chọn.':'Cần cập nhật API dashboard để lấy cột Còn dương từ ERP.'):'Không có mã phù hợp.'
 
   }
   select.onchange=update;update()
@@ -161,7 +162,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  topCodes('Top 7 mã Pending Loss cao nhất',false)
  topCodes('Top 7 mã còn dương',true)
  const historyStatus=add(area.el,'small','Đang tải chi tiết cơ cấu theo ngày…')
- const heatStatus=add(heat,'small','Dashboard chưa kết nối chi tiết Daily loss theo line/ngày từ Material Request Report.')
+ const heatStatus=add(heat,'small',Array.isArray(data.lineDaily)?'Nguồn: Daily loss · USD phát sinh theo line và ngày.':'Cần cập nhật API dashboard để lấy Daily loss theo line/ngày từ ERP.')
  let successes=1,failures=0
  // History already returned by ERP renders immediately. Enrich only the missing detail in background.
  const queue=[...history.keys()].reverse()
@@ -189,7 +190,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
   const available=history.filter(h=>h.snapshot).length
   historyStatus.textContent='Đã tải '+available+'/'+history.length+' ngày'+(failures?' · '+failures+' ngày nguồn chưa trả dữ liệu hợp lệ.':'')
   const cells=history.map((_,i)=>dailyLines(i))
-  heatStatus.textContent=cells.some(Boolean)?'Đã có dữ liệu '+cells.filter(Boolean).length+'/'+history.length+' ngày':'Dashboard chưa kết nối chi tiết Daily loss theo line/ngày từ ERP.'
+  heatStatus.textContent=cells.some(Boolean)?'Đã có dữ liệu '+cells.filter(Boolean).length+'/'+history.length+' ngày':Array.isArray(data.lineDaily)?'Không có Loss phát sinh theo line trong khoảng ngày này.':'Cần cập nhật API dashboard để lấy Daily loss theo line/ngày từ ERP.'
  }).catch(()=>{if(valid())historyStatus.textContent='Chưa tải đủ lịch sử. Nhấn Cập nhật để thử lại.'})
  }
  const observer=new IntersectionObserver(entries=>{

@@ -13,6 +13,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  if(filter?.report==='pending')window.pendingCalls.push({date,force})
  if(filter?.report==='pending'&&date.slice(0,7)!==new Date(Date.now()-3600000).toISOString().slice(0,7))await new Promise(resolve=>setTimeout(resolve,5000))
  return filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100.25,issued:50,saving:30,offset:0,adjust:0,current:120.25},dailyIssued:50,
+ lineDaily:[{date,line:'Line 4A',amount:12.5}],positiveCodes:[{code:'POS-R',kind:'rear',models:'S958',qty:2626},{code:'POS-V',kind:'vl',models:'S741',qty:876}],
  codes:Array.from({length:10},(_,i)=>({code:'C'+i,name:'',kind:'rear',models:i===0?'S958, S958 Block 3':'M'+i,opening:10,issued:5,saving:3,adjust:0,remaining:12,qty:2,unit:'EA'})),
  series:Array.from({length:3},(_,i)=>({date:new Date(Date.parse(date)-(2-i)*86400000).toISOString().slice(0,10),issued:50,current:120})),trend:[]}})}
  window.openDashboard('loss-test',read,{rows:[],operationsReports:['pending']},()=>{},()=>65,()=>null,false)
@@ -52,8 +53,12 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.equal(await p.evaluate(()=>Chart.getChart(document.querySelectorAll('.lossGrid canvas')[1]).config.type),'line')
  assert.equal(await p.getByRole('heading',{name:'Heatmap Loss phát sinh theo line và ngày',exact:true}).count(),1)
  assert.equal(await p.getByRole('heading',{name:'Pending Rear theo model chính',exact:true}).count(),1)
- assert.equal(await p.evaluate(()=>Chart.getChart([...document.querySelectorAll('.lossGrid canvas')].at(-1)).data.labels.length),0)
- assert.match(await p.locator('.lossGrid').textContent(),/Chưa kết nối cột Còn dương/)
+ assert.equal(await p.evaluate(()=>Chart.getChart([...document.querySelectorAll('.lossGrid canvas')].at(-1)).data.datasets[0].data[0]),2626)
+ const positive=p.locator('article').filter({has:p.getByRole('heading',{name:'Top 7 mã còn dương',exact:true})})
+ await positive.locator('select').selectOption('vl')
+ assert.equal(await positive.locator('canvas').evaluate(el=>Chart.getChart(el).data.datasets[0].data[0]),876)
+ assert.match(await p.locator('.lossHeat').textContent(),/Line 4A/)
+ assert.match(await p.locator('.lossHeat').textContent(),/13/)
  assert.equal(result.overflow,false)
  assert.deepEqual(errors,[])
  console.log('PASS Loss',width)

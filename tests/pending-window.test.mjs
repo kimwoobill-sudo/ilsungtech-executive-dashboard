@@ -8,11 +8,11 @@ test('pending requests explicit month-to-selected-date bounds rather than relyin
   const start=date.slice(0,8)+'01'
   const reader=operationsReader(env,async(url,options)=>{
    const p=Object.fromEntries(options.body)
-   assert.equal(p.period,'closing')
-   assert.equal(p.date,date)
-   assert.equal(p.from_date,start)
+   assert.equal(p.period,'custom')
+   assert.equal(p.date,start)
+   assert.equal(p.from_date,undefined)
    assert.equal(p.to_date,date)
-   return Response.json({message:{from_date:p.from_date,to_date:p.to_date||'2026-12-22',opening:{amount:100},issued:{amount:20},saving:{amount:5},current:{amount:115},counted_from:start,generated_at:'2026-12-22',codes:[]}})
+   return Response.json({message:{period:p.period,from_date:p.date,to_date:p.to_date||'2026-12-22',opening:{amount:100},issued:{amount:20},saving:{amount:5},current:{amount:115},counted_from:start,generated_at:'2026-12-22',codes:[]}})
   })
   const result=await reader.read('pending',date)
   assert.equal(result.date,date)

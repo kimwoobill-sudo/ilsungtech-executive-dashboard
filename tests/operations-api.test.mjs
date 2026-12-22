@@ -173,3 +173,16 @@ test('pending forwards available daily material structure and code line without 
  const missing=pendingPayload(loss(),start,date)
  assert.equal(missing.codes[0].line,null)
 })
+
+test('ERP Daily loss line buckets and positive left use the report fields without revaluing quantities',()=>{
+ const input=loss()
+ input.period='custom'
+ input.daily={series:[{key:'2026-01-02',by_line:{'Line 4A':12.5,'Line 5':0}},{key:'2026-02-01',by_line:{'Line 4A':99}}]}
+ input.positive_rows=[{code:'REAR',name:'Rear',model:'S958',kind:'rear',file_date:'2025-12-31',left:2626,state:'Còn dương',amount:1243,qty:1502},{code:'OLD',left:400,state:'Theo file mới'},{code:'EMPTY',left:0,state:'Hết dương'}]
+ const result=pendingPayload(input,start,date)
+ assert.deepEqual(result.lineDaily,[{date:'2026-01-02',line:'Line 4A',amount:12.5},{date:'2026-01-02',line:'Line 5',amount:0}])
+ assert.deepEqual(result.positiveCodes,[{code:'REAR',name:'Rear',models:'S958',kind:'rear',qty:2626,fileDate:'2025-12-31'}])
+ assert.equal(pendingPayload(loss(),start,date).positiveCodes,null)
+ input.daily.series[0].by_line['Line 4A']=NaN
+ assert.throws(()=>pendingPayload(input,start,date))
+})
