@@ -504,15 +504,6 @@ const board=(()=>{
    borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3
   }))
   function show(container){
-   container.classList.toggle('costMix',pie)
-   if(pie){
-    container.innerHTML='<div class="costRing"></div><div class="costLabels"></div>'
-    container.lastChild.innerHTML=labels.map((name,i)=>{
-     const amount=model.amounts[i],color=amount<0?red:datasets[0].backgroundColor[i]
-     return `<div style="--marker:${color}" class="${amount<0?'negative':''}">${name}<strong>${money(amount)} <small>${number(model.shares[i])}%</small></strong></div>`
-    }).join('')
-    container=container.firstChild
-   }
    container.innerHTML='<canvas role="img"></canvas>'
    container.firstChild.setAttribute('aria-label',el.querySelector('h2').textContent)
    const ticks={maxTicksLimit:6,callback:v=>model.oqc?number(v)+'%':Math.abs(v)>=1000?number(v/1000)+'k':number(v)}
@@ -550,7 +541,7 @@ const board=(()=>{
       datasets.forEach((ds,k)=>{const point=chart.getDatasetMeta(k).data[0],v=ds.data[0];if(!finite(v)||!point||!chart.isDatasetVisible(k))return;ctx.fillStyle=ds.backgroundColor;ctx.fillText(number(v)+(model.oqc||requestedType==='line'?'%':''),point.x,Math.min(point.y,point.base??point.y)-8)})
      }else if(pie){
       const {x,y,innerRadius}=bars[0]
-      // The adjacent labels remain visible when a slice is too small for a badge.
+      // The detail table provides all values when a slice is too small for a badge.
       const placed=[]
       ctx.font='bold 11px Arial'
       bars.forEach((arc,i)=>{
