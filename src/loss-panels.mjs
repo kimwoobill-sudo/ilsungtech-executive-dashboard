@@ -58,17 +58,6 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const series=new Map((data.series||[]).map(r=>[r.date,r]))
  const labels=history.map(r=>r.date.slice(8)+'/'+r.date.slice(5,7))
  const issued=history.map(h=>h.snapshot?.dailyIssued??series.get(h.date)?.issued??null)
- const savings=()=>history.map((h,i)=>{
-  const previous=i?history[i-1]:null
-  if(h.date.endsWith('-01'))return h.snapshot?.totals.saving??null
-  if(!h.snapshot||!previous?.snapshot||Date.parse(h.date)-Date.parse(previous.date)!==86400000)return null
-  return Number.isFinite(h.snapshot.totals.saving)&&Number.isFinite(previous.snapshot.totals.saving)?h.snapshot.totals.saving-previous.snapshot.totals.saving:null
- })
- const saving=savings()
- const dual=chart('Loss phát sinh và xử lý giảm','bar',labels,[{label:'Loss phát sinh',data:issued},{label:'Xử lý giảm',data:saving},
-  {label:'Tỷ lệ giảm / phát sinh (%)',type:'line',yAxisID:'rate',data:issued.map((v,i)=>v>0&&saving[i]!=null?100*saving[i]/v:null)}],
-  {scales:{y:{beginAtZero:true,title:{display:true,text:'USD'}},rate:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false},title:{display:true,text:'%'}}}})
- add(dual.el,'small','Xử lý giảm tính theo chênh lệch Saving lũy kế giữa hai ngày liên tiếp. Dấu — khi thiếu ngày đối chiếu.')
  chart('Loss phát sinh theo ngày','line',labels,[{label:'Loss phát sinh (USD)',data:issued}])
  function pareto(title,rows){
   const sorted=rows.filter(r=>Number.isFinite(r.value)&&r.value>0).sort((a,b)=>b.value-a.value)
@@ -185,10 +174,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
    if(h.snapshot)successes++;else failures++
    if(!valid())return
    drawHeat()
-   const next=savings(),mix=structures()
-   dual.instance.data.datasets[1].data=next
-   dual.instance.data.datasets[2].data=issued.map((v,j)=>v>0&&Number.isFinite(next[j])?100*next[j]/v:null)
-   dual.instance.update()
+   const mix=structures()
    area.instance.data.datasets[0].data=mix.map(r=>r?.rear??null)
    area.instance.data.datasets[1].data=mix.map(r=>r?.vl??null)
    area.instance.update()
@@ -209,7 +195,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const observer=new IntersectionObserver(entries=>{
   if(entries.some(e=>e.isIntersecting)){observer.disconnect();startHistory()}
  },{rootMargin:'100px'})
- observer.observe(dual.el);observer.observe(area.el);observer.observe(heat)
+ observer.observe(area.el);observer.observe(heat)
 
 
 }
