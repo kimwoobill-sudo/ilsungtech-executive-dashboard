@@ -884,6 +884,7 @@ function decorate(){
  document.querySelectorAll('#nav button').forEach((b,i)=>{b.title=b.querySelector('.wideName')?.textContent||b.textContent;b.setAttribute('aria-label',b.title)})
  document.querySelectorAll('#app article').forEach((el,i)=>{
  if(el.closest('#tower'))return
+ if(el.classList.contains('qualityTrend')){el.querySelector(':scope > .zoomBtn')?.remove();return}
  let b=el.querySelector(':scope > .zoomBtn')||document.createElement('button'),big=focusPanel===i
  el.classList.toggle('enlarged',big)
  b.className='zoomBtn';b.type='button';b.title=big?'Thu nhỏ (Esc)':'Toàn màn hình';b.setAttribute('aria-label',b.title)

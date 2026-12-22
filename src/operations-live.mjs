@@ -129,14 +129,15 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
   lastRequest=Date.now()
   freshness.textContent=''
   options.onDate?.(day)
-  if(report!=='pending')output.replaceChildren()
+  if(!['pending','quality'].includes(report))output.replaceChildren()
   status.textContent='Đang tải NextERP…';root.setAttribute('data-state','loading');output.setAttribute('aria-busy','true');refresh.disabled=true
   try{
    const started=performance.now()
-   const result=await read(day,report==='pending'?force:true,{report})
+   const result=await read(day,['pending','quality'].includes(report)?force:true,{report})
    const sourceMs=performance.now()-started
    if(id!==revision||!root.isConnected)return
-   if(report==='pending')output.replaceChildren()
+   if(['pending','quality'].includes(report))output.replaceChildren()
+   let qualityHistory=null
    let data=result?.[report]
    if(result?.date!==day||data?.date!==day)throw Error('Invalid report date')
    if(report==='quality'&&data.basis==='ng/output'){
@@ -147,32 +148,40 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     }
     if(data.rate!==(data.output?100*data.ng/data.output:null))throw Error('Invalid OQC rate')
     data={...data,goal:window.oqcTarget?.(day)||3}
-    const history=[]
-    let cursor=day,previous=null
-    const historyDates=[]
-    while(cursor.slice(0,7)===day.slice(0,7)){
-     historyDates.push(cursor)
-     cursor=new Date(Date.parse(cursor)-86400000).toISOString().slice(0,10)
+    const snapshots=new Map([[day,data]]),history=new Map((data.daily||[]).filter(r=>r.date>=day.slice(0,8)+'01'&&r.date<=day).map(r=>[r.date,{...r,total:r.rate,A:null,C:null}]))
+    const addSnapshot=q=>{
+     for(const row of q.daily||[])if(row.date>=day.slice(0,8)+'01'&&row.date<=day&&!snapshots.has(row.date))history.set(row.date,{...row,total:row.rate,A:null,C:null})
+     if(q.date<=day)history.set(q.date,{date:q.date,total:q.rate,scrap:q.scrap,A:q.teams?.find(r=>r.label==='A')?.rate??null,C:q.teams?.find(r=>r.label==='C')?.rate??null})
     }
-    let historyCursor=0
-    async function historyWorker(){
-     while(historyCursor<historyDates.length){
-      const date=historyDates[historyCursor++]
-      const q=date===day?data:(await read(date,false,{report}).catch(()=>null))?.quality
-      if(id!==revision||!root.isConnected)return
-      if(q?.output>0)history.push({date,total:q.rate,A:q.teams?.find(r=>r.label==='A')?.rate??null,C:q.teams?.find(r=>r.label==='C')?.rate??null})
+    addSnapshot(data)
+    const updated=()=>({...data,shiftHistory:[...history.values()].sort((a,b)=>a.date.localeCompare(b.date)),daily:[...history.values()].map(r=>({...r,rate:r.total})).sort((a,b)=>a.date.localeCompare(b.date)),modelHistory:[...snapshots.values()].map(q=>({date:q.date,models:q.models||[]}))})
+    data=updated()
+    status.textContent='Tất cả ca · Đang bổ sung lịch sử tháng…'
+    qualityHistory=async view=>{
+     const valid=()=>id===revision&&root.isConnected
+     const start=day.slice(0,8)+'01',monthEnd=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).toISOString().slice(0,10),end=[monthEnd,currentDay()||day].sort()[0],queue=[];let d=end,cursor=0,failures=0
+     while(d>=start){if(d!==day)queue.push(d);d=new Date(Date.parse(d)-86400000).toISOString().slice(0,10)}
+     const requests=new Map([[day,Promise.resolve(data)]])
+     function get(date){
+      if(!requests.has(date))requests.set(date,read(date,false,{report}).then(r=>r?.date===date&&r.quality?.date===date?r.quality:null).catch(()=>null))
+      return requests.get(date)
      }
+     async function worker(){
+      while(cursor<queue.length&&valid()){
+       const date=queue[cursor++],q=await get(date)
+       if(!valid())return
+       if(q){snapshots.set(date,q);addSnapshot(q)}else failures++
+       view?.updateQuality?.(updated())
+      }
+     }
+     const comparison=previousPlannedDay(day,read).then(async previous=>{
+      const q=previous?await get(previous):null
+      if(!valid())return
+      if(q){data={...data,previousRate:q.rate};const card=output.querySelectorAll?.('.cards')?.[1]?.querySelectorAll?.('article')?.[2]?.querySelector?.('strong');if(card)card.textContent=format(q.rate,'%');status.textContent='So sánh ngày '+q.date;view?.updateQuality?.(updated())}
+     }).catch(()=>{})
+     await Promise.all([worker(),worker(),comparison])
+     if(valid()){view?.updateQuality?.({...updated(),historyComplete:true});status.textContent='Tất cả ca · Đã tải '+snapshots.size+'/'+(queue.length+1)+' ngày'+(failures?' · '+failures+' ngày chưa tải được':'')}
     }
-    await Promise.all(Array.from({length:Math.min(4,historyDates.length)},historyWorker))
-    const plannedDay=await previousPlannedDay(day,read)
-    if(id!==revision||!root.isConnected)return
-    previous=plannedDay?history.find(r=>r.date===plannedDay):null
-    if(plannedDay&&!previous){
-     const q=(await read(plannedDay,false,{report}).catch(()=>null))?.quality
-     if(q?.output>0)previous={date:plannedDay,rate:q.rate}
-    }
-    data={...data,previousRate:previous?.rate??null,shiftHistory:history.sort((a,b)=>a.date.localeCompare(b.date))}
-    status.textContent=previous?'So sánh ngày '+previous.date:'Tất cả ca'
     if(!data.items.length)empty(output,'Chưa có số liệu ngày chọn','Chọn ngày khác hoặc cập nhật sau.')
     else{
      cards([['Output',data.output,'EA'],['Lượt lỗi OQC',data.ng],['Tỷ lệ lỗi OQC',data.rate,'%'],['Scrap',data.scrapCount,'EA']])
@@ -269,7 +278,10 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     await renderHR(output,data,day,read,()=>id===revision&&root.isConnected,{add,panel,format})
 
    }
-   if(report!=='manpower'&&report!=='pending')renderPanels(report,data,day,{add,panel,bars,table,format,output})
+   if(report!=='manpower'&&report!=='pending'){
+    const view=renderPanels(report,data,day,{add,panel,bars,table,format,output})
+    if(qualityHistory)qualityHistory(view).catch(()=>{if(id===revision&&root.isConnected)status.textContent='Đã có dữ liệu ngày chọn; chưa tải đủ lịch sử tháng.'})
+   }
    const detail=output.querySelector?.('.opsDetails')
    if(detail)output.append(detail)
    root.setAttribute('data-state','ready')

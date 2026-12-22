@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  const p=await browser.newPage({viewport:{width,height:950}}),errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  await p.route('https://**/*',r=>r.request().url().endsWith('/auth/v1/settings')?r.fulfill({json:{external:{google:false}}}):r.abort())
- await p.goto('http://localhost:8141/')
+ await p.goto(process.env.DASHBOARD_TEST_URL||'http://localhost:8141/')
  await p.waitForFunction(()=>typeof window.mountOperationsLive==='function')
  await p.evaluate(()=>{
  window.pendingCalls=[]

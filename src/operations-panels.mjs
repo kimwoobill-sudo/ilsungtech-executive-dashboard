@@ -50,7 +50,7 @@ export function renderPanels(report,data,day,ui){
   }))
  }
  if(report==='quality'){
-  const daily=(data.daily||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
+  let daily=(data.daily||[]).slice().sort((a,b)=>a.date.localeCompare(b.date))
   const native=data.basis==='ng/output'
   function pareto(title,rows,field){
    const el=block(title,'Cột giảm dần · '+(field==='scrapCount'?'Số Scrap (EA) và tỷ trọng tích lũy':'Lượt lỗi và tỷ trọng tích lũy')+' · Mốc 80%')
@@ -90,9 +90,11 @@ export function renderPanels(report,data,day,ui){
    buttons.push([key,button])
   }
   function paintTrend(){
+  const old=body.querySelector('.scroll'),left=old?.scrollLeft||0,follow=!old||old.scrollWidth-old.clientWidth-left<24
   body.replaceChildren()
   for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(enabled.has(key)))
   const ns='http://www.w3.org/2000/svg',svg=output.ownerDocument.createElementNS(ns,'svg'),wrap=add(body,'div')
+  requestAnimationFrame(()=>{wrap.scrollLeft=follow?wrap.scrollWidth:left})
   wrap.className='scroll';wrap.append(svg)
   const history=data.shiftHistory||[],w=Math.max(600,history.length*65)
   svg.setAttribute('viewBox','0 0 '+w+' 280');svg.style.minWidth=w+'px'
@@ -114,12 +116,44 @@ export function renderPanels(report,data,day,ui){
   trend.className+=' qualityTrend'
   scrap.className+=' qualityTrend'
   const models=[...new Set(daily.map(r=>r.model).filter(Boolean))]
-  if(native)dailyColumns(scrap,daily,'scrap','%')
+  const scrapBody=add(scrap,'div')
+  if(native){dailyColumns(scrapBody,daily,'scrap','%');requestAnimationFrame(()=>{const chart=scrapBody.querySelector('.oqcColumns');if(chart)chart.scrollLeft=chart.scrollWidth})}
   else chooser(scrap,'Model Scrap',['Toàn nhà máy',...models],(body,i)=>{
    const rows=daily.filter(r=>(r.model||null)===(models[i-1]||null)&&r.scrap!=null)
    if(rows.length)bars(body,rows.map(r=>[r.date,r.scrap]),'%')
    else missing(body,'lịch sử Scrap')
   })
+  const heat=block('Heatmap tỷ lệ lỗi OQC theo model và ngày','Tháng '+day.slice(5,7)+'/'+day.slice(0,4)+' · Lỗi / sản lượng (%) · — khi chưa có sản lượng hoặc chưa tải được')
+  heat.className+=' qualityModelHeat'
+  const heatWrap=add(heat,'div');heatWrap.className='scroll oqcModelHeat'
+  let firstHeat=true
+  function paintHeat(){
+   const left=heatWrap.scrollLeft,top=heatWrap.scrollTop
+   heatWrap.replaceChildren()
+   const start=day.slice(0,8)+'01',end=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).getUTCDate()
+   const days=Array.from({length:end},(_,i)=>day.slice(0,8)+String(i+1).padStart(2,'0'))
+   const snapshots=new Map((data.modelHistory||[]).filter(r=>r.date>=start&&r.date.slice(0,7)===day.slice(0,7)).map(r=>[r.date,r.models]))
+   const names=[...new Set([...snapshots.values()].flatMap(rows=>rows.map(r=>r.label)))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}))
+   const t=add(heatWrap,'table'),head=add(t,'tr');add(head,'th','Model')
+   days.forEach(d=>{const th=add(head,'th',d.slice(8)+'/'+d.slice(5,7));th.dataset.date=d})
+   for(const name of names){
+    const tr=add(t,'tr');add(tr,'th',name)
+    for(const date of days){
+     const row=snapshots.get(date)?.find(r=>r.label===name),value=Number.isFinite(row?.ng)&&row.output>0?100*row.ng/row.output:null
+     const td=add(tr,'td',value==null?'—':format(value,'%'))
+     if(value!=null){td.style.background=value>data.goal?'#f0b9b4':value>data.goal*.75?'#f4dfaa':'#c5e4db';td.title=name+' · '+date+' · '+format(row.ng)+' / '+format(row.output)}
+    }
+   }
+   if(!names.length)add(heatWrap,'p',native&&!data.historyComplete?'Đang tải dữ liệu model trong tháng…':'Chưa có dữ liệu OQC theo model/ngày trong tháng.')
+   const follow=firstHeat;if(names.length)firstHeat=false
+   requestAnimationFrame(()=>{const target=head.querySelector('[data-date="'+day+'"]');heatWrap.scrollLeft=follow&&target?Math.max(0,target.getBoundingClientRect().right-heatWrap.getBoundingClientRect().left+heatWrap.scrollLeft-heatWrap.clientWidth+8):left;heatWrap.scrollTop=top})
+  }
+  paintHeat()
+  return {updateQuality(next){
+   data=next;daily=(data.daily||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));paintTrend();paintHeat()
+   if(native){const old=scrapBody.querySelector('.oqcColumns'),left=old?.scrollLeft||0,follow=!old||old.scrollWidth-old.clientWidth-left<24;scrapBody.replaceChildren();dailyColumns(scrapBody,daily,'scrap','%');requestAnimationFrame(()=>{const chart=scrapBody.querySelector('.oqcColumns');if(chart)chart.scrollLeft=follow?chart.scrollWidth:left})}
+  }}
+
  }
  if(report==='pending'){
   const ea=data.codes.filter(r=>Number.isFinite(r.qty)&&r.qty>0)
