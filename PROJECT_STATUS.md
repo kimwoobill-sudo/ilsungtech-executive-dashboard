@@ -268,3 +268,9 @@ trường API, không dùng codes.remaining_qty của Pending làm số kho còn
 - Frontend propagates safe codes and shows human-readable reason + source date window in the failing loss panel. Existing generic502 masked the root before this change.
 - review/pending-diagnostic/index.txt is a single-file bundle to copy into Supabase production index.ts. Deployment requires owner; workspace has no Supabase deployment connection.
 - Backend19 tests pass, exact bundle diagnostic tests pass, browser day overview1440/390 tests check visible error reason and Pending retry, dashboard1440/390/320/430 passes. Live Pending Loss remains unresolved until deployed diagnostic code is observed.
+
+## Confirmed Pending END_DATE mismatch / bounded-request candidate
+- Owner's deployed diagnostic shows requested2026-12-21 vs returned2026-12-01→2026-12-22, PENDING_END_DATE. This confirms a date-window mismatch, not why ERP chose22 (default/latest vs ignored args vs boundary semantics unverified).
+- Added explicit from_date=month01 and to_date=selected date to existing closing request, retaining date, refresh1 and all strict response date/balance checks. ERP custom signature/source remains unavailable; this is a bounded-request candidate requiring live validation, not a verified recovery.
+- review/pending-date-fix/index.txt is a new single-file backend bundle for owner deployment. If same mismatch persists, inspect actual ERP request contract; do not loosen validation or re-label22 as21.
+-21 backend/API/window tests pass; bundled pending diagnostic and Line Confirm tests pass. No frontend change or data hardcoding.
