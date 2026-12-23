@@ -119,6 +119,7 @@ window.saveMonthST=(m,n)=>putPlan('goals'+m,[n,...monthlyGoals(m).slice(1)])
 function saveSetup(f){
  const values=Array.from(f.querySelectorAll('input'),x=>x.type==='date'?+x.value.slice(-2):x.type==='number'?x.valueAsNumber:amountValue(x))
  const out=f.querySelector('output')
+ if(f.dataset.key.startsWith('processing')&&!(values[0]>0)){out.textContent='Đơn giá phải lớn hơn 0';return}
  if(f.dataset.key.startsWith('fx')&&!(values[0]>0)){out.textContent='Tỷ giá phải lớn hơn 0';return}
  if(values.some(n=>!Number.isFinite(n)||n<0||n>Number.MAX_SAFE_INTEGER)){out.textContent='Kiểm tra lại giá trị nhập.';return}
  if(f.dataset.key.startsWith('goals')){
@@ -126,15 +127,15 @@ function saveSetup(f){
   [values[0],values[1]]=[values[1],values[0]]
   values.splice(2,0,...monthlyGoals(f.dataset.key.slice(5)).slice(2,6))
  }
- try{putPlan(f.dataset.key,values);out.textContent='Đã lưu trên trình duyệt này.'}
+ try{putPlan(f.dataset.key,values);resetOverview();out.textContent='Đã lưu trên trình duyệt này.'}
  catch{out.textContent='Không lưu được. Kiểm tra quyền lưu dữ liệu.'}
 }
 function setupPanel(m){
- const fields=(key,body)=>'<form data-key="'+key+m+'" onsubmit="event.preventDefault();saveSetup(this)" oninput="this.querySelector(\'output\').textContent=\'Chưa lưu thay đổi\'">'+body+'<button class=primary>Lưu thay đổi</button> <output role=status></output></form>'
+ const fields=(key,body)=>'<form data-key="'+key+(key==='processing'?m.slice(0,4):m)+'" onsubmit="event.preventDefault();saveSetup(this)" oninput="this.querySelector(\'output\').textContent=\'Chưa lưu thay đổi\'">'+body+'<button class=primary>Lưu thay đổi</button> <output role=status></output></form>'
  const goals=monthlyGoals(m),adj=data['income'+m]??[0,1,0,1]
  const targets='<label>Tỷ lệ lỗi OQC (%)<input type=number min=0 max=100 step=0.1 required value="'+goals[1]+'"></label><label>Hiệu suất ST (%)<input type=number min="0.1" max=100 step="0.1" required value="'+goals[0]+'"></label><label>Sản lượng (EA)'+moneyInput(goals[6])+'</label>'
  const changes=each(['+ Doanh thu tháng trước chuyển qua','− Phế Samsung khấu trừ'],(n,i)=>'<label>'+n+' (VND)'+moneyInput(adj[2*i])+'</label><label>Ngày ghi nhận<input type=date required min="'+m+'-01" max="'+last(m+'-01')+'" value="'+m+'-'+String(adj[2*i+1]).padStart(2,'0')+'"></label>')
- return '<div class=grid id=monthlySetup>'+box('Tỷ giá USD · '+m,fields('fx','<label>VND cho 1 USD'+moneyInput(data['fx'+m]?.[0]??26200)+'</label>'))+box('Kế hoạch vận hành · '+m,fields('goals',targets))+box('Điều chỉnh doanh thu · '+m,'<p class=sub>Nhập số dương. Mỗi khoản tính một lần vào ngày ghi nhận trong báo cáo thực tế và Forecast. Mục tiêu doanh thu giữ nguyên.</p>'+fields('income',changes))+'</div>'
+ return '<div class=grid id=monthlySetup>'+box('Đơn giá gia công · '+m.slice(0,4),fields('processing','<label>VND/phút<input type=number min=0.01 step=0.01 required value="'+(data['processing'+m.slice(0,4)]?.[0]??'')+'"></label><p>Giá model (VND/EA) = ST (phút/EA) × đơn giá năm sản xuất.</p>'))+box('Tỷ giá USD · '+m,fields('fx','<label>VND cho 1 USD'+moneyInput(data['fx'+m]?.[0]??26200)+'</label>'))+box('Kế hoạch vận hành · '+m,fields('goals',targets))+box('Điều chỉnh doanh thu · '+m,'<p class=sub>Nhập số dương. Mỗi khoản tính một lần vào ngày ghi nhận trong báo cáo thực tế và Forecast. Mục tiêu doanh thu giữ nguyên.</p>'+fields('income',changes))+'</div>'
 }
 function revenueFor(a,b,base){
  let carry=0,scrap=0
@@ -300,7 +301,7 @@ async function actualRevenueRows(a,b,valid,report=null){
  if(!(Math.abs(sum(rows.map(x=>x.amount))-r.amount)<=1))throw Error('Chi tiết GMES chưa khớp tổng tháng. Vui lòng cập nhật lại.')
  return {rows,missing:r.missing}
 }
-function forecastRows(days,fc){
+function legacyRows(days,fc){
  let projectedQty=0
  return days.map(row=>{
   const actual=fc.actual?.get(row.d)
@@ -311,6 +312,20 @@ function forecastRows(days,fc){
   return {...row,amount:Math.round(projectedQty*fc.price)-previous,actual:false}
  })
 }
+function forecastRows(days,fc){
+ if(fc.legacy)return legacyRows(days,fc)
+ return days.map(row=>{
+  const actual=fc.actual?.get(row.d),plan=row.source
+  const planned=plan?.qty??(row.offDay?0:null)
+  const current=row.d===fc.productionDay
+  if(actual&&(!fc.productionDay||row.d<fc.productionDay||current&&(planned==null||actual.qty>planned))){
+   return {...row,...actual,actual:true}
+  }
+  if(current&&actual&&!Number.isFinite(actual.qty))return {...row,qty:null,amount:null}
+  const amount=planned===0?0:Number.isFinite(plan?.amount)?plan.amount:null
+  return {...row,qty:planned??null,amount,actual:false}
+ })
+}
 async function loadLedger(){
  const {a,b,forecast,key}=ledgerRange()
  if(ledger?.key===key)return
@@ -319,10 +334,15 @@ async function loadLedger(){
  if(forecast){
  const fc=await fetchForecast(a,b,()=>ledger===state)
  if(state!==ledger)return
- if(fc?.price==null)throw Error('Thiếu đơn giá GMES.')
  const days=projectDays(a,b,fc.weeks,fc.outputs,fc.actual)
+ state.legacy=fc.legacy
+ if(fc.legacy&&fc.price==null)throw Error("Thiếu đơn giá GMES.")
  state.rows=forecastRows(days,fc)
- if(state.rows.some(r=>!Number.isFinite(r.qty)||!Number.isFinite(r.amount)))throw Error('Chưa có tuần dự báo hoặc doanh thu thực tế trên NextERP.')
+ const unpriced=state.rows.filter(r=>!r.actual&&r.qty>0&&!Number.isFinite(r.amount))
+ if(unpriced.length){
+  state.error=priceWarning(state.rows)||'Thiếu giá model. Kiểm tra Quản trị.'
+ }
+ else if(state.rows.some(r=>!Number.isFinite(r.qty)||!Number.isFinite(r.amount)))throw Error('Chưa có tuần dự báo hoặc doanh thu thực tế trên NextERP.')
  state.missing=fc.missing
  state.bases=new Map(state.rows.map(r=>[r.d,r.base]))
  }else{
@@ -465,11 +485,26 @@ window.updateBreakEven=()=>{
  const bep=f/(1-v),max=Math.max(10,bep*1.6),ymax=Math.max(max,f+v*max),x=n=>45+640*n/max,y=n=>235-200*n/ymax
  plot.innerHTML='<svg viewBox="0 0 740 285" style="width:100%"><path d="M45 '+y(0)+' L685 '+y(max)+'" fill="none" stroke="#19846e" stroke-width="3"/><path d="M45 '+y(f)+' L685 '+y(f+v*max)+'" fill="none" stroke="#d95551" stroke-width="3"/><path d="M'+x(bep)+' 235 V'+y(bep)+'" stroke="#18364b" stroke-dasharray="5 4"/><circle cx="'+x(bep)+'" cy="'+y(bep)+'" r="5"/><text x="'+x(bep)+'" y="'+(y(bep)-12)+'" text-anchor="middle">BEP '+dec(bep)+' tỷ</text><text x="45" y="255">0</text><text x="650" y="255">'+dec(max)+'</text><text x="280" y="278">Doanh thu (tỷ VND/tháng)</text><text x="50" y="22" fill="#19846e">Doanh thu</text><text x="180" y="22" fill="#d95551">Tổng chi phí</text></svg><strong>Doanh thu hòa vốn '+dec(bep)+' tỷ VND/tháng</strong>'
 }
+const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
+const forecastRule='Ngày đã kết thúc dùng GMES. Ngày đang sản xuất dùng kế hoạch cả ngày, chuyển sang GMES khi sản lượng vượt kế hoạch. Doanh thu kế hoạch tính theo giá từng model. BCD trừ kế hoạch GMES cả tuần. Tuần chưa tải BCD dùng tuần đã tải gần nhất.'
+function forecastAudit(rows){
+ const lines=rows.map(r=>{
+  const p=r.source
+  const source=r.actual?'GMES':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
+  const prices=!p?.qty?'—':p.missingQty?'Thiếu giá '+fmt(p.missingQty)+' EA':p.planPriceQty===p.qty?'Production Plan':p.planPriceQty?'GMES + ST':'ST × đơn giá'
+  return [short(r.d),source,prices,p?fmt(p.qty):'—',p&&Number.isFinite(p.amount)?fmt(p.amount):'—',Number.isFinite(r.qty)?fmt(r.qty):'—',Number.isFinite(r.amount)?fmt(r.amount):'—']
+ })
+ return '<details><summary>Đối chiếu dự báo theo ngày</summary><p class=sub>'+forecastRule+'</p><div class=scroll>'+table('Ngày|Nguồn|Giá kế hoạch|Kế hoạch EA|Kế hoạch VND|EA sử dụng|Doanh thu sản xuất VND',lines)+'</div></details>'
+}
 function report(){
 data=readLocal('cost',data)
 const controls='<div class=row>'+picker('month','month',month)+'<div id=tabs>'+each(['Lũy kế thực tế','Forecast tháng'],(t,i)=>'<button class="'+((simMode==='forecast')===!!i?'primary':'')+'" onclick="simMode=this.value;draw()" value="'+(i?'forecast':'actual')+'">'+t+'</button>')+'</div><button onclick="ledger=null;draw()">Cập nhật</button><button onclick="unit=unit===1?1000000:1;draw()">Đơn vị · '+(unit===1?'VND':'Triệu VND')+' ⇄</button></div>'
 if(month+'-01'>today&&simMode==='actual')return controls+'<p>Chưa đến kỳ.</p>'
 loadLedger()
+if(ledger.error&&ledger.bases){
+ const cost=accountingCosts(month+'-01',ledgerRange().b,ledger.bases)
+ return controls+'<p class=sub>'+ledger.error+'</p>'+box('Tổng chi phí'+(cost.missing?' · Tạm tính':''),cost.total==null?'—':money(cost.total))+forecastAudit(ledger.rows)
+}
 if(ledger.loading||ledger.error)return controls+'<p class=sub>'+(ledger.error||'Đang tổng hợp NextERP…')+'</p>'
 let {weeks,all,b,partial}=weekly(),labels=['Ngày làm việc','','Sản lượng (EA)','Doanh thu sản xuất','Trừ tiền phế','','Chuyển từ tháng trước','Doanh thu điều chỉnh','Lương CT','Lương SV','Lương TV','Viettech','Lương người nước ngoài','Chi phí lương','Tiền ăn','Bảo hiểm','Chi phí cố định','','Tổng chi phí','Lãi chưa tính chuyển kỳ','Lợi nhuận gồm chuyển kỳ','Biên lợi nhuận','Doanh thu / EA','Chi phí / EA','Lãi / EA','Chi phí / Doanh thu']
 function cell(x,i){if(x===0)return '-';if(x==null)return '—';let v=[21,25].includes(i)?dec(Math.abs(x))+'%':i<3||i>21||unit===1?fmt(Math.abs(x)):dec(Math.abs(x)/unit);if(v==='0'||v==='0%')return '-';return x<0?'<span style="color:#bc343d">('+v+')</span>':v}
@@ -479,7 +514,7 @@ let rows=order.flatMap(i=>{
  return [7,18,20].includes(i)?[row,['↳ Δ so với tuần trước',...weeks.map((r,j)=>j&&r.v[i]!=null&&weeks[j-1].v[i]!=null?cell(r.v[i]-weeks[j-1].v[i],i):'—'),'—']]:[row]
 })
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
-return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(partial?' · Tạm tính':'')+'</p><div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
+return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(partial?' · Tạm tính':'')+'</p><div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':forecastAudit(ledger.rows)):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
 function showBoardTV(n){
  slide=(slide+n+3)%3
@@ -683,7 +718,7 @@ return historyST.filter(x=>x.m===m&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).
 function commitST(rows,d){
 if(!admin)return
 let edits=rows.map(([m,v])=>({m,v,d,old:lookup(m,d),at:new Date().toISOString()})).filter(x=>x.old!==x.v||!historyST.some(y=>y.m===x.m&&y.d<=d))
-const updated=historyST.concat(edits);saveLocal('st',updated);historyST=updated;draw();$('stmsg').textContent='Đã lưu '+edits.length+' thay đổi từ '+short(d)}
+const updated=historyST.concat(edits);saveLocal('st',updated);historyST=updated;resetOverview();draw();$('stmsg').textContent='Đã lưu '+edits.length+' thay đổi từ '+short(d)}
 async function book(input,pwd){
 await excelReady()
 if(!input.files[0])throw Error()
@@ -1122,15 +1157,85 @@ function projectDays(a,b,weeks,outputs,actual=new Map()){
  const refs=Object.keys(data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&working(d)&&Array.isArray(data[d])&&data[d].slice(0,3).length===3&&data[d].slice(0,3).every(Number.isFinite)).sort()
  return dates(a,b).map(d=>{
  const distance=x=>Math.abs(index(d)-index(x.day))
- const source=cells.filter(x=>distance(x)%7===0).sort((x,y)=>distance(x)-distance(y)||x.day.localeCompare(y.day))[0]
- const qty=actual.get(d)?.qty??(source?(source.qty??0):null)
+ const source=cells.find(x=>x.day===d)??cells.filter(x=>Number.isFinite(x.qty)&&distance(x)%7===0).sort((x,y)=>distance(x)-distance(y)||x.day.localeCompare(y.day))[0]
+ const qty=actual.get(d)?.qty??source?.qty??null
  const weekStart=index(d)-(new Date(d).getUTCDay()+6)%7
  const ref=refs.filter(x=>index(x)<weekStart).at(-1)
  const base=data[d]??(!working(d)?[0,0,0]:ref?data[ref].slice(0,3):null)
- return {d,source,qty,base,ref:data[d]?d:working(d)?ref:null}
+ return {d,source,qty,offDay:!working(d),base,ref:data[d]?d:working(d)?ref:null}
  })
 }
-async function fetchForecast(a,b,valid){ const ds=dates(a,b)
+// Cumulative rounding preserves the exact weekly EA total.
+function splitEA(total,weights){
+ const sum=weights.reduce((a,b)=>a+b,0)
+ let cumulative=0,used=0
+ return weights.map(w=>{
+  cumulative+=w
+  const next=sum?Math.round(total*cumulative/sum):0
+  const qty=next-used
+  used=next
+  return qty
+ })
+}
+function bcdWeek({days,source,bcd,orders},working,standard,rate){
+ const models=new Map(),fixed=new Set(orders.map(r=>r.day))
+ const rows=days.map(day=>({day,source,planned:fixed.has(day),qty:0,amount:0,missingQty:0,issues:[],planPriceQty:0}))
+ const open=days.map(d=>!fixed.has(d)&&working(d))
+ for(const r of bcd){
+  const entry=models.get(r.model)??{model:r.model,qty:0,minutes:0,complete:true,weights:days.map(()=>0)}
+  entry.qty+=r.qty
+  if(r.st>0)entry.minutes+=r.qty*r.st
+  else entry.complete=false
+  entry.weights=entry.weights.map((v,i)=>v+r.weights[i])
+  models.set(r.model,entry)
+ }
+ function add(row,model,qty,price){
+  if(!qty)return
+  row.qty+=qty
+  if(Number.isFinite(price)&&price>0)row.planPriceQty+=qty
+  else{
+   const m=models.get(model)
+   const st=m?.complete?m.minutes/m.qty:standard(model,row.day)
+   const year=row.day.slice(0,4),unit=rate(year)
+   if(!(st>0))row.issues.push('ST '+(model||'(chưa rõ model)'))
+   if(!(unit>0))row.issues.push('đơn giá gia công '+year)
+   price=st*unit
+  }
+  if(Number.isFinite(price)&&price>0)row.amount+=qty*price
+  else row.missingQty+=qty
+ }
+ const booked=new Map()
+ for(const order of orders){
+  add(rows[days.indexOf(order.day)],order.model,order.qty,order.price)
+  booked.set(order.model,(booked.get(order.model)||0)+order.qty)
+ }
+ const list=[...models.values()]
+ const remain=Math.max(0,list.reduce((n,m)=>n+m.qty,0)-orders.reduce((n,r)=>n+r.qty,0))
+ // Unmatched or overbooked models still consume the factory's weekly quota.
+ const remaining=splitEA(remain,list.map(m=>Math.max(0,m.qty-(booked.get(m.model)||0))))
+ list.forEach((m,j)=>{
+  const weights=m.weights.map((w,i)=>open[i]?w:0)
+  const parts=splitEA(remaining[j],weights.some(Boolean)?weights:open.map(Number))
+  parts.forEach((qty,i)=>add(rows[i],m.model,qty))
+ })
+ for(const r of rows){
+  if(!source&&!r.planned&&working(r.day))r.qty=null
+  r.amount=r.missingQty||r.qty==null?null:Math.round(r.amount)
+ }
+ return {days:rows,source}
+}
+function priceWarning(rows){
+ const issues=[...new Set(rows.flatMap(r=>r.actual?[]:r.source?.issues??[]))]
+ return issues.length?'Thiếu '+issues.map(esc).join(', ')+'. Cập nhật trong Quản trị.':''
+}
+function dashboardWeek(raw){
+ if(!raw?.bcd)return raw
+ const week=bcdWeek(raw,working,(model,d)=>historyST.filter(x=>x.m.trim().toUpperCase()===model&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).at(-1)?.v,y=>data['processing'+y]?.[0])
+ week.total=week.days.every(r=>r.qty!=null)?week.days.reduce((n,r)=>n+r.qty,0):null
+ return week
+}
+if(typeof window!=="undefined")window.dashboardWeek=dashboardWeek
+async function legacyForecast(a,b,valid){ const ds=dates(a,b)
  // Seven-day strides plus the final day cover both partial weeks regardless of ERP week boundaries.
  const probes=[...new Set([...ds.filter((_,i)=>i%7===0),b])]
  const actualThrough=[b,today].sort()[0]
@@ -1150,7 +1255,28 @@ async function fetchForecast(a,b,valid){ const ds=dates(a,b)
  const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
  if(!valid())return
  const r=report?.revenue
- return {weeks,outputs,actual,actualThrough,missing:actualResult.missing,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
+ return {legacy:true,weeks,outputs,actual,actualThrough,missing:actualResult.missing,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
+}
+async function fetchForecast(a,b,valid){
+ const initial=(await api(a,true,{report:'forecast'})).forecast
+ if(!valid())return
+ if(!initial?.bcd)return legacyForecast(a,b,valid)
+
+ const probes=[...new Set(dates(a,b).map(d=>day(d,-((new Date(d).getUTCDay()+6)%7))))]
+ const actualThrough=[b,today].sort()[0]
+ const getWeek=async d=>{
+  const raw=d===probes[0]?initial:(await api(d,true,{report:'forecast'})).forecast
+  if(!raw?.bcd)throw Error('BCD')
+  return dashboardWeek(raw)
+ }
+ const [weeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),a<=actualThrough?api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null):null])
+ if(!valid())return
+ const actualResult=a<=actualThrough?await actualRevenueRows(actualThrough.slice(0,8)+'01',actualThrough,valid,report?.revenue):{rows:[],missing:0}
+ if(!valid())return
+ const actual=new Map(actualResult.rows.filter(r=>r.d<today||r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
+ const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
+ if(!valid())return
+ return {weeks,outputs,actual,actualThrough,missing:actualResult.missing,productionDay:today}
 }
 async function loadForecast(a,b){
  const id=++revision
@@ -1181,13 +1307,13 @@ function forecastOverview(){
  const profit=cost!=null&&rev!=null&&!costs.missing&&!fc?.missing?rev-cost:null
  const notes=[qty==null?'Chờ sản lượng':fmt(qty)+' EA · NextERP',costs.missing?'Chưa đủ chi phí':'Gồm lương dự báo','Sau chi phí','Trên doanh thu']
  const amounts=[rev,cost,profit,profit!=null&&rev?profit/rev*100:null]
- let html=periodTabs()+'<p class=sub>'+range(a,b)+'　·　Sales Forecast · VND</p>'
+ let html=periodTabs()+'<p class=sub>'+range(a,b)+'　·　'+(fc?.legacy?'Sales Forecast':'BCD')+' · VND</p>'
  html+='<div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><b>'+t+'</b><strong>'+(amounts[i]==null?'—':i===3?rate(amounts[i]):money(amounts[i]))+'</strong><small>'+notes[i]+'</small></article>')+'</div>'
- const status=snapshot.loading?'Đang tải dự báo NextERP…':snapshot.error?'Không tải được dữ liệu NextERP. Bấm Cập nhật để thử lại.':qty==null?'Không tìm thấy tuần dự báo trong tháng và 4 tuần trước.':null
- if(status)return html+'<div class="grid ops">'+box('Sales Forecast',status)+'</div>'
- const info='Ưu tiên doanh thu từng ngày có trên ERP. Phần còn lại dùng sản lượng planner; tuần chưa có dùng quy tắc tuần gần nhất cùng thứ. '+(fc.price==null?'Chưa đủ đơn giá GMES.':'Đơn giá dự báo '+fmt(fc.price)+' VND/EA.')
+ const status=snapshot.loading?'Đang tải dự báo NextERP…':snapshot.error?'Không tải được dữ liệu NextERP. Bấm Cập nhật để thử lại.':qty==null?'Thiếu BCD và kế hoạch GMES.':null
+ if(status)return html+'<div class="grid ops">'+box('BCD',status)+'</div>'
+ const info=fc?.legacy?pendingBCD:forecastRule+(forecastRevenue==null?(' '+(priceWarning(revenueRows)||'Chưa đủ đơn giá theo model hoặc sản lượng.')):'')
  const costsInfo=costs.missing?'<p>Chưa đủ dữ liệu · '+costs.gaps.map(esc).join(' · ')+'</p>':''
- html+='<div class=grid>'+box('Doanh thu dự báo',info+'<p>Tuần thiếu dùng cùng thứ của tuần gần nhất. Ô trống trong tuần có dữ liệu tính 0 EA.</p>')+box('Chi phí dự báo','<p>Lương CT/SV/TV chưa upload lấy mức mỗi ngày từ ngày lương thực tế gần nhất của tuần trước; chưa điều chỉnh theo sản lượng.</p>'+costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
+ html+='<div class=grid>'+box('Doanh thu dự báo',info)+box('Chi phí dự báo','<p>Lương CT/SV/TV chưa upload lấy mức mỗi ngày từ ngày lương thực tế gần nhất của tuần trước; chưa điều chỉnh theo sản lượng.</p>'+costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
  return html
 }
 function costsFor(a,b,bases=null){

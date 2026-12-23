@@ -1,3 +1,4 @@
+import {nearestBCD,factoryWeek} from './forecast.mjs'
 import {operationsReader,reports,validDay} from './reader.mjs'
 const env=(key:string)=>Deno.env.get(key) || ''
 const headers={'Access-Control-Allow-Origin':env('DASHBOARD_ORIGIN'),'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'GET,OPTIONS','Cache-Control':'no-store','Content-Type':'application/json'}
@@ -60,30 +61,20 @@ Deno.serve(async req=>{
    daily:m.trend.filter((x:any)=>x.from===x.to&&x.from>=start&&x.to<=date&&x.qty).map((x:any)=>({date:x.from,amount:x.revenue}))}})
  }
  if(query.get('report')==='forecast'){
-  const get=async(path:string)=>{
-   const response=await fetch('https://next.il-sungtech.com/api/method/ilsungtech_erp.api.sales_forecast_board.'+path,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(14000)})
+  const get=async(path:string,api="vendor_demand_share")=>{
+   const response=await fetch('https://next.il-sungtech.com/api/method/ilsungtech_erp.api.'+api+'.'+path,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(14000)})
    if(!response.ok)throw Error()
    return (await response.json()).message
   }
-  const {weeks}=await get('get_weeks')
-  const matches=weeks.filter((w:any)=>/^\d{4}-\d\d-\d\d$/.test(w.week_start)&&w.week_start<=date&&Date.parse(date)-Date.parse(w.week_start)<7*86400000)
-  if(!matches.length)return reply(200,{date,forecast:null})
-  if(matches.length!==1)return reply(409,{})
-  const week=await get('get_week_data?week_start='+matches[0].week_start)
-  if(!week.exists||week.name!==matches[0].name||week.dates.length!==7||!week.dates.includes(date)||![0,1].includes(week.docstatus))return reply(502,{})
-  const days=week.dates.map((day:string)=>{
-   let qty=0,seen=false
-   for(const row of week.rows){
-    const cell=row.days[day]
-    if(!cell)continue
-    if(!Number.isFinite(cell.qty))throw Error()
-    qty+=cell.qty;seen=true
-   }
-   return {day,qty:seen?qty:null}
-  })
-  const total=days.reduce((a:number,r:any)=>a+(r.qty??0),0)
-  if(!Number.isFinite(week.total_demand)||Math.abs(total-week.total_demand)>.01)return reply(502,{})
-  return reply(200,{date,forecast:{days,total,draft:week.docstatus===0}})
+  const start=new Date(Date.parse(date)-((new Date(date).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10)
+  const end=new Date(Date.parse(start)+6*86400000).toISOString().slice(0,10)
+  const bcd=(w:string)=>get('get_report?mode=week&week_start='+w)
+  const [report,plans]=await Promise.all([bcd(start),get('list_production_plan_rows?date_from='+start+'&date_to='+end+'&page_size=0','production_plan_gmes')])
+  if(!Array.isArray(plans?.rows)||plans.rows.length!==Number(plans.total))return reply(502,{})
+  const source=nearestBCD(report,start)
+  const selected=!source?null:source===start?report:await bcd(source)
+  if(source&&(selected?.selected!==source||!Array.isArray(selected.detail?.rows)))return reply(502,{})
+  return reply(200,{date,forecast:factoryWeek(start,selected,plans)})
  }
  const start=query.get('period')==='month'?date.slice(0,8)+'01':date
  const shift=query.get('shift')??'All'

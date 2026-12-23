@@ -292,12 +292,12 @@ const board=(()=>{
     if(!demo&&!monthlyPoints&&months.length===1&&Object.keys(data).some(k=>/^20\d\d-\d\d-\d\d$/.test(k))){
      const fc=await fetchForecast(a,future.at(-1).at(-1),valid).catch(()=>null)
      if(!valid())return
-     if(fc?.price!=null){
+     if(fc){
       const plan=forecastRows(projectDays(a,future.at(-1).at(-1),fc.weeks,fc.outputs,fc.actual),fc)
       const bases=new Map(plan.map(r=>[r.d,r.base]))
       forecast=future.map(ds=>{
        const part=plan.filter(r=>ds.includes(r.d))
-       if(part.some(r=>r.qty==null))return null
+       if(fc.missing||part.some(r=>r.qty==null||r.amount==null))return null
        const revenue=revenueFor(ds[0],ds.at(-1),part.every(r=>Number.isFinite(r.amount))?sum(part.map(r=>r.amount)):null).total
        const cost=viewCosts(ds[0],ds.at(-1),bases)
        return cost.missing||cost.total==null?null:ratio(revenue-cost.total,revenue)

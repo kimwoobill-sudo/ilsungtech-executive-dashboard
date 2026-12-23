@@ -6,7 +6,7 @@ const src=readFileSync(new URL('../src/executive.js',import.meta.url),'utf8')
 const project=new Function('data','dates','index','working',src.slice(src.indexOf('function projectDays('),src.indexOf('async function loadForecast('))+';return projectDays')(
  {'2026-12-01':[100,60,20],'2026-12-02':[110,70,30]},
  (a,b)=>[a],d=>Date.parse(d)/86400000,()=>true)
-const week=(day,qty)=>({days:[{day,qty}]})
+const week=(day,qty)=>({days:[{day,qty,amount:qty*10}]})
 const run=(d,weeks,outputs={'2026-12-01':100,'2026-12-02':0})=>project(d,d,weeks,outputs)[0]
 
 test('keep uploaded wages; missing wages repeat previous week without production scaling',()=>{
@@ -35,14 +35,14 @@ test('ERP daily actuals override plans; uploaded W52 wins and missing W53 keeps 
  assert.deepEqual(rows[0].base,[100,60,20])
  assert.equal(rows.find(r=>r.d==='2026-12-22').qty,50)
  assert.equal(rows.find(r=>r.d==='2026-12-29').qty,50)
- const result=blend(rows,{actual,price:10})
+ const result=blend(rows,{actual})
  assert.equal(result[0].amount,123)
  assert.equal(result[0].actual,true)
  assert.equal(result.find(r=>r.d==='2026-12-22').amount,500)
  assert.equal(result.find(r=>r.d==='2026-12-29').amount,500)
  // A known zero is actual; absence of actuals leaves the uploaded plan in use.
  actual.set('2026-12-22',{d:'2026-12-22',qty:0,amount:0})
- const zero=blend(project('2026-12-22','2026-12-22',weeks,{},actual),{actual,price:10})[0]
+ const zero=blend(project('2026-12-22','2026-12-22',weeks,{},actual),{actual})[0]
  assert.equal(zero.qty,0);assert.equal(zero.amount,0)
 })
 
@@ -78,4 +78,82 @@ test('W52 repeats Dec19 wages; partial current-week wages and output changes can
  assert.deepEqual(project('2026-12-23','2026-12-23',weeks,{})[0].base,[0,0,0])
  const empty=new Function('data','dates','index','working',src.slice(src.indexOf('function projectDays('),src.indexOf('async function loadForecast('))+';return projectDays')({},range,d=>Date.parse(d)/86400000,()=>true)
  assert.equal(empty('2026-12-22','2026-12-22',weeks,{})[0].base,null)
+})
+
+const forecast=new Function(src.slice(src.indexOf('function forecastRows('),src.indexOf('async function loadLedger('))+';return forecastRows')()
+test('production day uses full plan until strictly exceeded, other days do not double count',()=>{
+ const d='2026-12-23',plan={day:d,qty:35000,amount:510000000}
+ function run(qty,productionDay=d){
+  const actual=new Map([[d,{qty,amount:qty*14000}]])
+  return forecast([{d,source:plan,qty}],{productionDay,actual})[0]
+ }
+ for(const qty of [0,7000,35000]){
+  assert.equal(run(qty).qty,35000)
+  assert.equal(run(qty).amount,510000000)
+ }
+ assert.equal(run(35001).amount,35001*14000)
+ assert.equal(run(7000,'2026-12-24').amount,98000000)
+ assert.equal(run(null).amount,null)
+})
+test('missing day uses nearest matching weekday including its revenue, explicit zero stays zero',()=>{
+ const d='2026-12-30'
+ const w=[week('2026-12-23',100),week(d,null)]
+ assert.equal(forecast([run(d,w)],{})[0].amount,1000)
+ assert.equal(forecast([run(d,[w[0],week(d,0)])],{})[0].amount,0)
+})
+
+import {nearestBCD,factoryWeek} from '../supabase/functions/production/forecast.mjs'
+const allocate=new Function(src.slice(src.indexOf('function splitEA('),src.indexOf('function priceWarning('))+';return bcdWeek')()
+const start='2026-12-21'
+const vendor='IL SUNG TECH'
+const model='A'
+function input(orders=[],qty=207249,st_unit=4,selected=start){
+ const detail={rows:[{vendor,model,qty,st_unit,days:{[selected]:[100,0]}},{vendor:'OTHER',model,qty:200000}]}
+ return factoryWeek(start,{selected,detail},{rows:orders})
+}
+const order=(planned_qty,custom_gmes_price,plan_date=start)=>({model,planned_qty,custom_gmes_price,plan_date})
+const work=d=>new Date(d).getUTCDay()!==0
+const projectWeek=raw=>allocate(raw,work,()=>null,()=>3400).days
+test('uploaded BCD only, nearest week wins with earlier tie, target dates keep GMES',()=>{
+ const weeks=['2026-12-28','2026-12-14',start].map(week_start=>({week_start,source:week_start===start?'forecast':'confirm'}))
+ const selected=nearestBCD({weeks},start)
+ assert.equal(selected,'2026-12-14')
+ const rows=projectWeek(input([],100,4,selected))
+ assert.equal(rows[0].day,start)
+ assert.equal(rows[0].qty,100)
+})
+test('W52 synthetic BCD minus full GMES plans, direct order prices, exact remaining EA',()=>{
+ const rows=projectWeek(input([order(10000,12000),order(21000,16000),order(32000,15500,'2026-12-22')]))
+ assert.deepEqual(rows.map(r=>r.qty),[31000,32000,36062,36063,36062,36062,0])
+ assert.equal(rows[0].amount,456000000)
+ assert.equal(rows[2].amount,36062*4*3400)
+ assert.equal(rows.reduce((n,r)=>n+r.qty,0),207249)
+ assert.equal(projectWeek(input([order(100,10000)],80))[1].qty,0)
+})
+test('missing order price uses BCD ST then admin ST, missing inputs identify model and year',()=>{
+ const raw=input([order(10,0)],10,null)
+ const missing=allocate(raw,work,()=>null,()=>null).days[0]
+ assert.equal(missing.amount,null)
+ assert.deepEqual(missing.issues,['ST A','đơn giá gia công 2026'])
+ assert.equal(allocate(raw,work,()=>2.5,()=>3500).days[0].amount,87500)
+ assert.equal(projectWeek(input([order(10,0)],10))[0].amount,136000)
+})
+test('processing rate follows production year across one week',()=>{
+ const raw=factoryWeek('2026-12-28',{selected:start,detail:{rows:[{vendor,model,qty:60,st_unit:2}]}},{rows:[]})
+ const rows=allocate(raw,work,()=>null,y=>y==='2026'?3000:4000).days
+ assert.deepEqual(rows.map(r=>r.amount),[60000,60000,60000,60000,80000,80000,0])
+})
+test('overbooking one model consumes the remaining factory quota and preserves daily ratios',()=>{
+ const raw=input([order(120,10000)],100)
+ raw.bcd.push({model:'B',qty:100,st:2,weights:[0,1,3,0,0,0,0]})
+ const rows=projectWeek(raw)
+ assert.deepEqual(rows.map(r=>r.qty),[120,20,60,0,0,0,0])
+ assert.equal(rows[2].amount,60*2*3400)
+})
+test('no uploaded BCD leaves unplanned working days unknown',()=>{
+ const rows=projectWeek(factoryWeek(start,null,{rows:[order(15,13000)]}))
+ assert.equal(rows[0].amount,195000)
+ assert.equal(rows[1].qty,null)
+ assert.equal(rows[1].amount,null)
+ assert.equal(rows[6].qty,0)
 })

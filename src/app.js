@@ -375,7 +375,7 @@ function render(data,old,read,valid,onShift){
  async function loadWeek(){
  const res=await read(d,true,{report:'forecast'}).catch(()=>null)
  if(!valid())return
- const f=res?.forecast
+ const f=window.dashboardWeek(res?.forecast)
  const calendar=f?.days??weekDates.map(day=>({day,qty:null}))
  const actual=await Promise.all(calendar.map(async x=>{
  const r=x.day===d?data:x.day===prev&&old?old:await read(x.day,true).catch(()=>null)
@@ -385,7 +385,7 @@ function render(data,old,read,valid,onShift){
  const complete=actual.every((v,i)=>calendar[i].day>d||v!==undefined)&&actual.some((v,i)=>calendar[i].day<=d&&Number.isFinite(v))
  const done=actual.reduce((n,v,i)=>n+(calendar[i].day<=d?v??0:0),0)
  const target=scope==='All'?f?.total:null
- if(f)info.title=f.draft?'NextERP · Kế hoạch chưa chốt':'NextERP · Đã xác nhận'
+ if(f)info.title=f.source?'BCD · '+vn(f.source):'Kế hoạch GMES'
  const remaining=target!=null&&complete?target-done:null
  weekCard.querySelector('strong').textContent=complete?qty(done):'—'
  weekCard.querySelector('small').textContent=remaining==null?'Còn lại —':(remaining<0?'Vượt ':'Còn lại ')+qty(Math.abs(remaining))
