@@ -76,20 +76,20 @@ test('waterfall omits unreported categories and preserves the closing balance',(
  assert.deepEqual(result.values.slice(-2),[[9.75,8],[0,8]])
 })
 
-test('Day includes meals after 20 and actual TV after 25 without carrying prior days',()=>{
+test('Day and Week include meals after 20 and actual TV after 25 without carrying prior days',()=>{
  const exec=readFileSync(new URL('../src/executive.js',import.meta.url),'utf8')
  const block=(a,b)=>exec.slice(exec.indexOf('function '+a+'('),exec.indexOf('function '+b+'('))
  const dates=(a,b)=>Array.from({length:(Date.parse(b)-Date.parse(a))/86400000+1},(_,i)=>day(a,i))
- const data={'2026-12':[27,0,0,0,0,0,2500,0,0,250],week:[0]}
+ const data={'2026-12':[27,0,0,0,0,0,2500,0,0,260],week:[0]}
  for(const d of dates('2026-11-21','2026-12-31'))data[d]=[10,20,30]
  data['2026-12-26'][2]=70
- const daily=new Function('day','dates','first','last','data',`
+ const {daily,week}=new Function('day','dates','first','last','data',`
  const snapshot=null,wk=()=>'week',short=d=>d,sum=xs=>xs.reduce((a,b)=>a+b,0)
  ${block('extraPay','manualPay')}
  ${block('monthlyCosts','calendarForm')}
  ${block('costsFor','unitLabor')}
- ${source.slice(source.indexOf('function dailyCosts('),source.indexOf('function mount('))}
- return dailyCosts`)(day,dates,first,last,data)
+ ${block('combineCosts','weekly')}
+ return {daily:dailyCosts,week:workDateCosts}`)(day,dates,first,last,data)
  for(const n of ['01','19','21','25','26','31']){
   const r=daily('2026-12-'+n)
   assert.equal(r.cost[3],100)
@@ -98,6 +98,11 @@ test('Day includes meals after 20 and actual TV after 25 without carrying prior 
   assert.equal(r.missing,0)
  }
  assert.equal(daily('2026-12-20').cost[3],0) // Sunday
+ const full=week('2026-12-21','2026-12-27')
+ assert.equal(full.total,6*170+40+60)
+ assert.equal(full.cost[3],600)
+ assert.equal(full.salary[2],6*40+40+30)
+ assert.equal(week('2026-11-30','2026-12-02').total,400)
  data['2026-12'][6]=''
  data['meal2026-12-19']=[119]
  assert.equal(daily('2026-12-21').cost[3],119)
@@ -105,4 +110,12 @@ test('Day includes meals after 20 and actual TV after 25 without carrying prior 
  assert.equal(daily('2026-12-21').missing,0)
  data['meal2026-12-21']=[123]
  assert.equal(daily('2026-12-21').cost[3],123)
+ assert.deepEqual(week('2026-12-21','2026-12-22').mealSources,['2026-12-19'])
+ data['2026-12'][6]=29220000*25
+ data['2026-12'][9]=0
+ data['2026-12-21']=[483120000,0,0]
+ const row=week('2026-12-21','2026-12-21')
+ assert.equal(row.total,512340000)
+ assert.equal(493650000-row.total,-18690000)
+ assert.equal(week('2026-12-21','2026-12-22').total,row.total+daily('2026-12-22').total)
 })

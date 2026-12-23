@@ -180,7 +180,7 @@ let actual=metrics(a,b),mtd=metrics(first(b),b)
 return '<div id=tabs>'+each(tabs,(t,i)=>'<button class="'+(i===mode?'primary':'')+'" onclick="mode='+i+';if(mode===1||mode===2)sample=false;draw()">'+t+'</button>')+'</div>'+(mode===5?'<form class=row onsubmit="event.preventDefault();if(x.value<=y.value){start=x.value;end=y.value;draw()}else alert(\'Kiểm tra ngày kết thúc\')"><label>Từ ngày<input id=x type=date min=2020-01-01 max=2035-12-31 required value='+a+'></label><label>Đến ngày<input id=y type=date min=2020-01-01 max=2035-12-31 required value='+b+'></label><button>Áp dụng</button></form>':'')+'<p class=sub>'+range(a,b)+'　·　Theo ngày phát sinh　·　VND</p><div class=cards>'+each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],(t,i)=>'<article><div class=row><b>'+t+'</b>'+icon([1,5,1,0][i])+'</div><strong>'+(i===3?v?dec(p/v*100)+'%':'—':money([v,total,p][i]))+'</strong><small>'+['Theo sản lượng','Tổng 3 nhóm','Sau chi phí','Trên doanh thu'][i]+'</small></article>')+'</div>'+'<p class=sub>MH dùng sản lượng mô phỏng. Ngày chưa nhập lương dùng giờ và chi phí mẫu. </p><div class="grid labor">'+alertPanel(a,b,c,r.salary)+mhCharts(a,b)+'</div>'+gauges(a,b,actual,mtd)+'<div class=grid>'+box('Doanh thu theo model',legend+bars(models,split(a,b,v),split(u,w,old.rev)))+box('Cơ cấu chi phí',legend+costChart(c,old.cost,v)+'<p class=sub>Chọn nhóm để xem chi tiết</p>')+'</div>'+daily()}
 function detail(i){
  const {a,b}=selected()
- const r=isSample()?{salary:window.sal,cost:window.parts}:mode===1?snapshot.projected:accountingCosts(a,b)
+ const r=isSample()?{salary:window.sal,cost:window.parts}:mode===1?snapshot.projected:selectedCosts(a,b)
  const amount=costGroups(r.cost)[i]
  const rows=i===0?[...wages,'Viettech','Lương người nước ngoài','Bảo hiểm'].map((k,j)=>[k,fmt(j===5?r.cost[2]:r.salary[j])]):[[groups[i],fmt(amount)]]
  if(i===0)rows.push(['<b>Tổng chi phí lương</b>',fmt(amount)])
@@ -388,6 +388,9 @@ function accountingCosts(a,b,bases=null){
   parts.push(accountingPeriodCosts(monthStart,to,start,to,bases))
   from=day(to,1)
  }
+ return combineCosts(parts)
+}
+function combineCosts(parts){
  const cost=[0,0,0,0],salary=[0,0,0,0,0],gaps=new Set()
  for(const p of parts){p.cost.forEach((v,i)=>cost[i]+=v);p.salary.forEach((v,i)=>salary[i]+=v);p.gaps.forEach(g=>gaps.add(g))}
  return {cost,salary,gaps:[...gaps],missing:gaps.size,total:parts.some(p=>p.total!=null)?sum(cost):null}
@@ -1219,9 +1222,50 @@ function costsFor(a,b,bases=null){
  cost[0]=sum(salary)
  return {cost,salary,gaps:[...gaps],missing:gaps.size,total:recorded?sum(cost):null}
 }
+// Day and Week use actual work dates, including dates after the monthly cutoffs.
+function dailyCosts(d,bases=null){
+ const result=costsFor(d,d,bases)
+ const month=d.slice(0,7),previous=day(first(d),-1).slice(0,7)
+ const plan=monthlyCosts(month)
+ function allocation(amount,cutoff){
+  const end=month+'-'+cutoff
+  const days=dates(previous+'-'+(cutoff+1),end).filter(working)
+  if(!working(d)||!days.length)return 0
+  return distributed(amount,d>end?days.at(-1):d,days)
+ }
+ const base=data[d]??bases?.get(d)
+ const tv=(base?.[2]??0)+allocation(plan[9],25)
+ result.cost[0]+=tv-result.salary[2]
+ result.salary[2]=tv
+ if(Number.isFinite(plan[6]))result.cost[3]=allocation(plan[6],20)
+ else if(d>month+'-20'&&working(d)&&result.gaps.includes('Suất ăn '+short(d))){
+  // Older records store meals by date instead of a monthly budget.
+  const prior=dates(previous+'-21',month+'-20').filter(working).reverse()
+  for(const date of prior){
+   const meal=data['meal'+date]?.[0]??data['other'+date]?.[1]
+   if(!Number.isFinite(meal))continue
+   result.cost[3]=meal
+   result.estimatedMeal=date
+   result.gaps=result.gaps.filter(g=>g!=='Suất ăn '+short(d))
+   result.missing=result.gaps.length
+   break
+  }
+ }
+ if(result.total!=null||result.estimatedMeal)result.total=sum(result.cost)
+ return result
+}
+function workDateCosts(a,b,bases=null){
+ const parts=dates(a,b).map(d=>dailyCosts(d,bases))
+ const result=combineCosts(parts)
+ result.mealSources=[...new Set(parts.map(p=>p.estimatedMeal).filter(Boolean))]
+ return result
+}
+function selectedCosts(a,b){
+ return mode===3||mode===4?workDateCosts(a,b):accountingCosts(a,b)
+}
 function unitLabor(d,n){
  if(!n||!data[d])return null
- const {cost,gaps}=costsFor(d,d)
+ const {cost,gaps}=dailyCosts(d)
  if(gaps.some(x=>/^(Viettech|Lương|Bảo hiểm)/.test(x)))return null
  return (cost[0]+cost[2])/n
 }
@@ -1263,7 +1307,7 @@ function liveDaily(cur,adj){
  if(cur)for(const [d,n] of adj.entries)daily.set(d,(daily.get(d)||0)+n)
  const list=[...daily.keys()].sort().map(date=>({date,amount:daily.get(date)}))
  if(!list.length)return box('Kết quả kinh doanh theo ngày','Chưa có dữ liệu theo ngày.')
- const reports=list.map(r=>costsFor(r.date,r.date)),costs=reports.map(r=>r.total),full=costs.every(x=>x!=null)
+ const reports=list.map(r=>dailyCosts(r.date)),costs=reports.map(r=>r.total),full=costs.every(x=>x!=null)
  datesView=list.map(r=>r.date)
  daysView=list.map((r,i)=>(full?[r.amount,r.amount-costs[i],costs[i]]:[r.amount]).map(v=>v/1e6))
  return box('Kết quả kinh doanh theo ngày · Triệu VND'+(full&&reports.some(r=>r.missing)?' · Tạm tính':''),'<div class=legend id=dayInfo>'+dayLabel(list.length-1)+'</div>'+curves(datesView.map(d=>short(d).slice(0,5)),seq(full?3:1).map(j=>daysView.map(row=>row[j]))))
@@ -1272,7 +1316,7 @@ function liveOverview(){
  data=readLocal('cost',data)
  ensureOverview()
  const {a,b,u,w}=selected(),{cur,old,period:actual,month:acc,ready}=snapshot
- const current=accountingCosts(a,b),past=accountingCosts(u,w)
+ const current=selectedCosts(a,b),past=selectedCosts(u,w)
  const adj=revenueFor(a,b,cur?.amount),v=adj.total,c=current.total,p=c!=null&&v!=null&&!cur.missing?v-c:null
  const amounts=[v,c,p,p!=null&&v?p/v*100:null]
  const notes=[!ready?'Đang đọc NextERP…':cur?cur.missing?fmt(cur.missing)+' EA thiếu giá':adj.html?'Sau điều chỉnh':'Theo sản lượng · GMES':'Chưa đọc được GMES',c==null?'Chưa có chi phí đã lưu':current.missing?'Tạm tính · Đã ghi nhận':'Tổng 3 nhóm',p==null?'Chờ đủ dữ liệu':current.missing?'Tạm tính':'Sau chi phí',p!=null&&current.missing?'Tạm tính':'Trên doanh thu']
