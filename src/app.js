@@ -333,6 +333,7 @@ function render(data,old,read,valid,onShift){
   button.value=id
   button.onclick=()=>{if(onShift){onShift(id==='A'?'Day':id==='C'?'Night':'All');return}hourlyShift=id;paintHours()}
  }
+ let chartHours=hours
  function paintHours(){
   for(const button of switches.children){
    const selected=button.value===hourlyShift
@@ -343,7 +344,7 @@ function render(data,old,read,valid,onShift){
   const legend=key(chart)
   add(legend,'span',hourlyShift==='A'?'08h → 19h':hourlyShift==='C'?'20h → 07h':'08h → 07h')
   const selected=r=>hourlyShift==='All'||(rank(r.label)<12?'A':'C')===hourlyShift
-  const a=cum(hours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
+  const a=cum(chartHours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
   const actualLabels=[...a.keys()],common=actualLabels.filter(l=>b.has(l)).at(-1)
   // Retain meal slots even when ERP omits hours without output.
   const start=hourlyShift==='C'?12:0
@@ -354,9 +355,11 @@ function render(data,old,read,valid,onShift){
   if(goals.length)add(legend,'strong','┄ Line Confirm · Ca A '+qty(dailyPlan.A)+' · Ca C '+qty(dailyPlan.C)+' EA · phân bổ theo phút làm việc').style.color='#ac5500'
   else add(legend,'span','Chưa có Line Confirm riêng từng ca.')
   plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
+  const latest=actualLabels.at(-1)
+  if(latest)add(chart,'div','Lũy kế đến '+latest+' · '+qty(a.get(latest))+' EA').style.fontWeight='bold'
   if(common){
    const delta=a.get(common)-b.get(common)
-   add(chart,'b','Đến '+common+' · '+qty(a.get(common))+' / '+qty(b.get(common))+' EA · '+(delta>0?'+':'')+qty(delta)+' EA so với hôm trước')
+   add(chart,'div','So sánh đến '+common+' · '+qty(a.get(common))+' / '+qty(b.get(common))+' EA · '+(delta>0?'+':'')+qty(delta)+' EA so với '+vn(prev))
   }
   if(goals.length){
    const end=ls.at(-1),gap=goals.at(-1)-a.get(end)
@@ -627,6 +630,7 @@ function render(data,old,read,valid,onShift){
  btn.onclick()
  }
  collect()
+ return latest=>{chartHours=latest;paintHours()}
 }
 async function main(){
  let {url,publishableKey}=await (await fetch('./config.json',{cache:'no-store'})).json()
@@ -648,6 +652,7 @@ async function main(){
  }catch{notice='Không kết nối được Supabase khi xác nhận đăng nhập.'}
  }
  }
+ let refreshProduction=()=>{}
  let seq=0,cache=new Map(),controller,followDay=true
  async function load(){
  let id=++seq
@@ -656,7 +661,7 @@ async function main(){
  controller=new AbortController()
  const signal=controller.signal
  date.max=iso(Date.parse(today())+31*86400000)
- activate=showPage=()=>{};el('links').hidden=true
+ refreshProduction=activate=showPage=()=>{};el('links').hidden=true
  out.replaceChildren();status.textContent='Đang đọc ERPNext…'
  try{
  const {data:{session}}=await client.auth.getSession()
@@ -715,27 +720,58 @@ async function main(){
  }
  const data=await read(d,true)
  if(!valid())return
- let started=false,shiftRevision=0
- async function renderShift(shift){
+ let started=false,shiftRevision=0,displayed=null,updateHours
+ const readShift=shift=>read(d,true,shift==='All'?null:{shift})
+ async function renderShift(shift,fresh){
   stMode=shift
   const ticket=++shiftRevision,stillValid=()=>valid()&&ticket===shiftRevision
+  displayed=null;updateHours=null
   out.replaceChildren();status.textContent='Đang tải '+({All:'tổng hai ca',Day:'ca ngày',Night:'ca đêm'})[shift]+'…'
   el('links').querySelector('.stSettings')?.remove()
   const scopedRead=(day,force=false,filter=null)=>read(day,force,filter?.report?filter:{...filter,shift})
   try{
-   const [current,compareDay]=await Promise.all([shift==='All'?Promise.resolve(data):scopedRead(d,true),previousPlannedDay(d,read)])
+   const [current,compareDay]=await Promise.all([fresh??readShift(shift),previousPlannedDay(d,read)])
    const old=compareDay?await scopedRead(compareDay,false).catch(()=>null):null
    if(!stillValid())return
    if(shift!=='All'&&current.shift!==shift)throw Error('Wrong shift')
    out.replaceChildren();el('links').hidden=false
-   render({...current,shift},old,scopedRead,stillValid,renderShift)
+   updateHours=render({...current,shift},old,scopedRead,stillValid,renderShift)
+   displayed=current
   }catch{if(stillValid())status.textContent='Không tải được dữ liệu ca đã chọn. Bấm Cập nhật để thử lại.'}
+ }
+ refreshProduction=async()=>{
+  if(!valid()||host.hidden||host.dataset.view!=='production')return
+  if(followDay&&d!==productionDay()){date.value=productionDay();return load()}
+  const ticket=shiftRevision
+  const active=()=>valid()&&ticket===shiftRevision&&!host.hidden&&host.dataset.view==='production'
+  try{
+   const current=await readShift(stMode)
+   if(!active())return
+   const expanded=root.fullscreenElement||root.querySelector('.focus')
+   if(expanded){
+    if(expanded.id==='hour')updateHours?.(current.hours)
+    return
+   }
+   if(JSON.stringify(displayed)===JSON.stringify(current)){
+    status.textContent=current.kpi?'':'Chưa có dữ liệu'
+    return
+   }
+   await renderShift(stMode,current)
+  }catch{
+   if(active())status.textContent='Chưa cập nhật được sản lượng. Đang giữ số liệu lần trước.'
+  }
  }
  activate=async section=>{
   host.dataset.view=section
-  if(started){syncGoal();showPage(section);return}
+  if(section==='production'&&followDay&&d!==productionDay()){date.value=productionDay();return load()}
+  if(started){
+   syncGoal();showPage(section)
+   if(section==='production')await refreshProduction()
+   return
+  }
   started=true
-  await renderShift(stMode==='Auto'?'All':stMode)
+  const shift=stMode==='Auto'?'All':stMode
+  await renderShift(shift,section==='action'&&shift==='All'?data:null)
  }
  el("filters").hidden=false
  status.textContent=data.kpi?"":"Chưa có dữ liệu"
@@ -778,9 +814,16 @@ async function main(){
  date.onchange=()=>{followDay=date.value===productionDay();load()}
  el('refresh').onclick=()=>{cache.clear();load()}
  await load()
+ function pollProduction(){
+  if(document.hidden||host.hidden||host.dataset.view!=='production'||root.activeElement===date)return
+  if(followDay||date.value===productionDay())refreshProduction()
+ }
+ setInterval(pollProduction,5*60*1000)
+ document.addEventListener('visibilitychange',pollProduction)
+ root.addEventListener('fullscreenchange',()=>{if(!root.fullscreenElement)pollProduction()})
  setInterval(()=>{
  date.max=iso(Date.parse(today())+31*86400000)
- if(document.hidden||host.hidden||root.activeElement?.closest('.stSettings,#date')||document.fullscreenElement||root.querySelector('.focus,details[open],#st button:disabled'))return
+ if(host.dataset.view==='production'||document.hidden||host.hidden||root.activeElement?.closest('.stSettings,#date')||document.fullscreenElement||root.querySelector('.focus,details[open],#st button:disabled'))return
  if(followDay)date.value=productionDay()
  if(date.value>=productionDay())load()
  },3600000)
