@@ -133,8 +133,8 @@ test('W52 synthetic BCD minus full GMES plans, direct order prices, exact remain
 test('missing order price uses BCD ST then admin ST, missing inputs identify model and year',()=>{
  const raw=input([order(10,0)],10,null)
  const missing=allocate(raw,work,()=>null,()=>null).days[0]
- assert.equal(missing.amount,null)
- assert.deepEqual(missing.issues,['ST A','đơn giá gia công 2026'])
+ assert.equal(missing.amount,0)
+ assert.deepEqual(missing.issues,[{model:'A',year:'2026',qty:10,stMissing:true,rateMissing:true}])
  assert.equal(allocate(raw,work,()=>2.5,()=>3500).days[0].amount,87500)
  assert.equal(projectWeek(input([order(10,0)],10))[0].amount,136000)
 })
@@ -156,4 +156,16 @@ test('no uploaded BCD leaves unplanned working days unknown',()=>{
  assert.equal(rows[1].qty,null)
  assert.equal(rows[1].amount,null)
  assert.equal(rows[6].qty,0)
+})
+test('partial prices preserve GMES revenue and list only unresolved forecast EA per model',()=>{
+ const gaps=new Function(src.slice(src.indexOf('function missingModels('),src.indexOf('function priceWarning('))+';return missingModels')()
+ const raw=input([order(12,14000),order(5,0),order(3,0),{...order(4,0),model:'B'}],24)
+ const source=allocate(raw,work,()=>null,()=>null).days[0]
+ assert.equal(source.qty,24)
+ assert.equal(source.amount,168000)
+ assert.equal(source.missingQty,12)
+ assert.deepEqual(gaps([{source},{source,actual:true}]),[
+  {model:'A',year:'2026',qty:8,stMissing:false,rateMissing:true},
+  {model:'B',year:'2026',qty:4,stMissing:true,rateMissing:true}
+ ])
 })
