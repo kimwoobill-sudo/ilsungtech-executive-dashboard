@@ -1,6 +1,6 @@
 import {lossAlerts,oqcAlerts,recentLosses} from './action-alerts.mjs'
 import {previousPlannedDay} from './comparison.mjs'
-import {scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
+import {hourEnd,scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
 window.previousPlannedDay=previousPlannedDay
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
@@ -116,7 +116,7 @@ function render(data,old,read,valid,onShift){
  const last=labels.at(-1),live=d===productionDay()
  const deltaLabel=v=>v==null?'—':(v>0?'▲ ':v<0?'▼ ':'＝ ')+qty(Math.abs(v))
  const output=card(live?'Hôm nay · EA':'Sản lượng · EA',qty(k?.output),deltaLabel(slot?A.get(slot)-B.get(slot):null))
- output.title=slot?vn(prev)+' · '+slot+' · '+qty(B.get(slot))+' EA':'Chưa có mốc chung'
+ output.title=slot?vn(prev)+' · '+hourEnd(slot)+' · '+qty(B.get(slot))+' EA':'Chưa có mốc chung'
  const st=card('Hiệu suất ST','–','')
  el('links').querySelector('.stSettings')?.remove()
  const settings=add(el('links'),'div','','stSettings')
@@ -161,7 +161,7 @@ function render(data,old,read,valid,onShift){
  }else add(progress,'small',k?'Chưa có Line Confirm riêng từng ca để tính tiến độ.':'Chưa có dữ liệu sản xuất ngày này.')
  if(hours.length){
   const peak=hours.reduce((best,row)=>row.output>best.output?row:best)
-  add(progress,'small',' · Cao nhất lúc '+peak.label+' · '+qty(peak.output)+' EA · '+hours.length+' mốc giờ có dữ liệu')
+  add(progress,'small',' · Cao nhất khung '+peak.label+'–'+hourEnd(peak.label)+' · '+qty(peak.output)+' EA · '+hours.length+' mốc giờ có dữ liệu')
  }
  }
  showProgress()
@@ -204,7 +204,7 @@ function render(data,old,read,valid,onShift){
  const lowModel=alertGroup('Hiệu suất model','Kỹ thuật')
  const pricing=alertGroup('Đơn giá GMES','Kinh doanh')
  const hourlyDiff=labels.filter(h=>diff(A.get(h),B.get(h))<=-9.999).sort((i,j)=>(B.get(j)-A.get(j))-(B.get(i)-A.get(i)))
- hourly(hourlyDiff.map(h=>[h+' · Lũy kế','−'+num(B.get(h)-A.get(h))+' EA · '+change(diff(A.get(h),B.get(h)))]),slot?'':'Thiếu mốc so sánh')
+ hourly(hourlyDiff.map(h=>[hourEnd(h)+' · Lũy kế','−'+num(B.get(h)-A.get(h))+' EA · '+change(diff(A.get(h),B.get(h)))]),slot?'':'Thiếu mốc so sánh')
  const pending=data.version!==2?'Cần cập nhật API':slot?'Đang đối chiếu…':'Thiếu mốc so sánh'
  modelAlert([],pending);lineAlert([],pending)
  const risks=panel(action,'Cảnh báo Loss, OQC và lợi nhuận','riskAlerts')
@@ -314,7 +314,7 @@ function render(data,old,read,valid,onShift){
  const maxGap=Math.max(1,...common.map(i=>Math.abs(A.get(i)-B.get(i))))
  for(const h of common){
  const v=A.get(h)-B.get(h),r=add(pulse,'div','','variance')
- add(r,'b',h);const t=add(r,'div',''),bar=add(t,'i','')
+ add(r,'b',hourEnd(h));const t=add(r,'div',''),bar=add(t,'i','')
  bar.style.width=50*Math.abs(v)/maxGap+'%'
  bar.style[v<0?'right':'left']='50%'
  bar.style.background=v<0?'#d34550':'#05966b'
@@ -342,7 +342,7 @@ function render(data,old,read,valid,onShift){
   }
   chart.replaceChildren()
   const legend=key(chart)
-  add(legend,'span',hourlyShift==='A'?'08h → 19h':hourlyShift==='C'?'20h → 07h':'08h → 07h')
+  add(legend,'span',hourlyShift==='A'?'08h → 20h':hourlyShift==='C'?'20h → 08h':'08h → 08h hôm sau')
   const selected=r=>hourlyShift==='All'||(rank(r.label)<12?'A':'C')===hourlyShift
   const a=cum(chartHours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
   const actualLabels=[...a.keys()],common=actualLabels.filter(l=>b.has(l)).at(-1)
@@ -354,16 +354,16 @@ function render(data,old,read,valid,onShift){
   const goals=dailyPlan?hourlyGoals(dailyPlan,ls,hourlyShift,scheduledMinutes):[]
   if(goals.length)add(legend,'strong','┄ Line Confirm · Ca A '+qty(dailyPlan.A)+' · Ca C '+qty(dailyPlan.C)+' EA · phân bổ theo phút làm việc').style.color='#ac5500'
   else add(legend,'span','Chưa có Line Confirm riêng từng ca.')
-  plot(chart,ls,[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
+  plot(chart,ls.map(hourEnd),[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
   const latest=actualLabels.at(-1)
-  if(latest)add(chart,'div','Lũy kế đến '+latest+' · '+qty(a.get(latest))+' EA').style.fontWeight='bold'
+  if(latest)add(chart,'div','Lũy kế đến '+hourEnd(latest)+' · '+qty(a.get(latest))+' EA').style.fontWeight='bold'
   if(common){
    const delta=a.get(common)-b.get(common)
-   add(chart,'div','So sánh đến '+common+' · '+qty(a.get(common))+' / '+qty(b.get(common))+' EA · '+(delta>0?'+':'')+qty(delta)+' EA so với '+vn(prev))
+   add(chart,'div','So sánh đến '+hourEnd(common)+' · '+qty(a.get(common))+' / '+qty(b.get(common))+' EA · '+(delta>0?'+':'')+qty(delta)+' EA so với '+vn(prev))
   }
   if(goals.length){
    const end=ls.at(-1),gap=goals.at(-1)-a.get(end)
-   add(chart,'div','Line Confirm đến '+end+' · '+qty(goals.at(-1))+' EA · '+(gap===0?'Đạt Line Confirm':(gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(gap))+' EA')).style.color=gap>0?'#ac5500':'#008561'
+   add(chart,'div','Line Confirm đến '+hourEnd(end)+' · '+qty(goals.at(-1))+' EA · '+(gap===0?'Đạt Line Confirm':(gap>0?'Còn thiếu ':'Vượt ')+qty(Math.abs(gap))+' EA')).style.color=gap>0?'#ac5500':'#008561'
   }
  }
  paintHours()
@@ -447,7 +447,7 @@ function render(data,old,read,valid,onShift){
  for(const {body,note,legend} of panels){
  legend.querySelector('b+b').hidden=false
  body.replaceChildren()
- note.textContent='Đang đối chiếu đến '+h+'…'
+ note.textContent='Đang đối chiếu đến '+hourEnd(h)+'…'
  }
  modelAlert([],pending);lineAlert([],pending)
  try{
@@ -467,7 +467,7 @@ function render(data,old,read,valid,onShift){
  }
  else{
  const key=JSON.stringify([day.date,field,name])
- summary.textContent='Đang đối chiếu '+name+' · '+h
+ summary.textContent='Đang đối chiếu '+name+' · '+hourEnd(h)
  if(!memo.has(key)){
  const filtered=await read(day.date,true,{[field]:name})
  if(filtered.rows.some(r=>r[field]!==name)||sum(filtered.hours)!==sum(day.rows.filter(r=>r[field]===name)))throw Error()
@@ -489,11 +489,11 @@ function render(data,old,read,valid,onShift){
  panels.forEach(({field,note,body},i)=>{
  const [a,b]=values[i]
  body.closest('article').querySelector('h2').textContent='Sản lượng theo '+field+' · '+a.length
- note.textContent=h
+ note.textContent='Đến '+hourEnd(h)
  body.replaceChildren()
  bars(body,a,b,field,true,true)
  const losses=b.map(x=>[x[field],x.output-(a.find(y=>y[field]===x[field])?.output||0),x.output]).filter(x=>x[1]>=x[2]*.1).sort((x,y)=>y[1]-x[1])
- ;(field==='model'?modelAlert:lineAlert)(losses.map(([name,lost,base])=>[name,h+' · −'+num(lost)+' EA · '+pct(lost*100/base)]))
+ ;(field==='model'?modelAlert:lineAlert)(losses.map(([name,lost,base])=>[name,hourEnd(h)+' · −'+num(lost)+' EA · '+pct(lost*100/base)]))
  if(field==='line'){
   const names=new Set([...a,...b].map(x=>x.line))
   for(const shift of ['A','C']){
@@ -550,7 +550,7 @@ function render(data,old,read,valid,onShift){
  priorResult.then(value=>{
  if(!valid())return
  prior.textContent=deltaLabel(value!=null&&active.length?acc-value:null)
- total.title=vn(before)+(cutoff?' · '+cutoff:'')+' · '+qty(value)+' EA'
+ total.title=vn(before)+(cutoff?' · '+hourEnd(cutoff):'')+' · '+qty(value)+' EA'
  })
  msg.remove()
  let dates=active.map(r=>vn(r.date).slice(0,5))

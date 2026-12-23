@@ -90,3 +90,11 @@ test('separate Line Confirm plans use full shift minutes and join at shift bound
  assert.deepEqual(hourlyGoals({A:20000},['18h'],'All',scheduledMinutes),[])
  assert.deepEqual(hourlyGoals({A:20000,C:-1},['18h'],'All',scheduledMinutes),[])
 })
+
+import {hourEnd} from '../src/production.mjs'
+test('cumulative points show closing hour without moving ERP slots',()=>{
+ const totals=cumulative([{label:'08h',output:1330},{label:'09h',output:2030}])
+ assert.deepEqual([...totals].map(([h,v])=>[hourEnd(h),v]),[['09h',1330],['10h',3360]])
+ assert.deepEqual(['19h','20h','23:00','00h','07h'].map(hourEnd),['20h','21h','00h','01h','08h'])
+ assert.equal(totals.get('09h'),3360)
+})

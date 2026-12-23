@@ -1,5 +1,7 @@
 // A production day runs from 08h to 07h the following calendar day.
 export const rank = label => (parseInt(label, 10) + 16) % 24
+// ERP keys are interval starts. Only cumulative display labels use interval ends.
+export const hourEnd=label=>String((parseInt(label,10)+1)%24).padStart(2,'0')+'h'
 export function cumulative(hours) {
   const result = new Map()
   let total = 0
