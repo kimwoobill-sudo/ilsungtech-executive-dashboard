@@ -1,3 +1,4 @@
+import {lossAlerts,oqcAlerts,recentLosses} from './action-alerts.mjs'
 import {previousPlannedDay} from './comparison.mjs'
 import {scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
 window.previousPlannedDay=previousPlannedDay
@@ -181,17 +182,19 @@ function render(data,old,read,valid,onShift){
  function showRules(){rules.textContent='ST dưới '+pct(stTarget)+' · Sản lượng giảm từ 10% · Tối đa 3 mục mỗi nhóm'}
  showRules();updateTarget.push(showRules)
  const alertsGrid=add(alerts,'div','','alertGrid')
- function alertGroup(title,pic){
- const c=add(alertsGrid,'section','')
+ function alertGroup(title,pic,grid=alertsGrid){
+ const c=add(grid,'section','')
  add(c,'h3',title);add(c,'small','PIC · '+pic)
  const body=add(c,'div','')
- return (items,msg)=>{
+ return (items,msg,period,note)=>{
  body.replaceChildren()
- if(!items.length)add(body,'p',msg||'Không vượt ngưỡng')
+ if(period)add(body,'small',period)
+ if(!items.length&&!note)add(body,'p',msg||'Không vượt ngưỡng')
  for(let [name,info] of items.slice(0,3)){
  const item=add(body,'div','','issue')
  add(item,'b',name);add(item,'div',info,'down')
  }
+ if(note)add(body,'p',note)
  }
  }
  const hourly=alertGroup('Sản lượng theo giờ','Sản xuất')
@@ -204,7 +207,47 @@ function render(data,old,read,valid,onShift){
  hourly(hourlyDiff.map(h=>[h+' · Lũy kế','−'+num(B.get(h)-A.get(h))+' EA · '+change(diff(A.get(h),B.get(h)))]),slot?'':'Thiếu mốc so sánh')
  const pending=data.version!==2?'Cần cập nhật API':slot?'Đang đối chiếu…':'Thiếu mốc so sánh'
  modelAlert([],pending);lineAlert([],pending)
- add(alerts,'p','Xem Chất lượng, Nhân lực và Pending Loss trong từng mục. Kiểm tra nhãn nguồn dữ liệu trước khi đối chiếu.','key')
+ const risks=panel(action,'Cảnh báo Loss, OQC và lợi nhuận','riskAlerts')
+ add(risks,'small','Tối đa 3 mục mỗi nhóm · Loss theo giá trị phát sinh · OQC theo số lỗi · Tổng hai ca')
+ const riskGrid=add(risks,'div','','alertGrid')
+ const lineLoss=alertGroup('Line có Loss cao','Sản xuất',riskGrid)
+ const modelLoss=alertGroup('Model có Loss cao','Vật tư / Sản xuất',riskGrid)
+ const lineNG=alertGroup('Line nhiều lỗi OQC','Chất lượng',riskGrid)
+ const modelNG=alertGroup('Model nhiều lỗi OQC','Chất lượng',riskGrid)
+ const negativeProfit=alertGroup('Lợi nhuận âm · 3 ngày','Tài chính',riskGrid)
+ const dayLabel=vn(d)
+ const profitPeriod=vn(previous(previous(d)))+' – '+dayLabel
+ let riskRequest=0
+ function checkRisks(){
+  const ticket=++riskRequest
+  const current=()=>valid()&&ticket===riskRequest
+  for(const group of [lineLoss,modelLoss,lineNG,modelNG,negativeProfit])group([],'Đang kiểm tra…')
+  function display(group,items,period){
+   group(items||[],items?'Không phát sinh':'Chưa có dữ liệu',period)
+  }
+  read(d,true,{report:'pending'}).then(({pending:p})=>{
+   if(!current())return
+   if(p.currency!=='USD')throw Error()
+   display(lineLoss,lossAlerts(p.lineDaily?.filter(row=>row.date===d)),dayLabel)
+   display(modelLoss,lossAlerts(p.codes,true),p.start?vn(p.start)+' – '+dayLabel:'Lũy kế đến '+dayLabel)
+  }).catch(()=>{
+   if(current())for(const group of [lineLoss,modelLoss])group([],'Không tải được Pending Loss')
+  })
+  read(d,true,{report:'quality'}).then(({quality:q})=>{
+   if(!current())return
+   display(lineNG,oqcAlerts(q.rows),dayLabel)
+   display(modelNG,oqcAlerts(q.models),dayLabel)
+  }).catch(()=>{
+   if(current())for(const group of [lineNG,modelNG])group([],'Không tải được OQC')
+  })
+  recentLosses(d,date=>date===d?dayRevenue():read(date,false,{report:'revenue',period:'day'}).then(r=>r.revenue),
+   (date,amount)=>current()?window.actionDayProfit(date,amount):null
+  ).then(({items,unknown})=>{
+   if(!current())return
+   const note=unknown.length?'Chưa đủ dữ liệu ngày '+unknown.join(', '):''
+   negativeProfit(items,note?'':'Không có ngày lỗ',profitPeriod,note)
+  })
+ }
  let checked=false
  async function checkST(){
  if(checked)return
@@ -481,7 +524,7 @@ function render(data,old,read,valid,onShift){
  showPage=tab=>{
  if(!valid())return
  if(tab!=='production'&&!loaded){loaded=true;revenue()}
- if(tab==='action')checkST()
+ if(tab==='action'){checkST();checkRisks()}
  }
  if(slot&&data.version===2)sync()
  else unpaired(summary.textContent)

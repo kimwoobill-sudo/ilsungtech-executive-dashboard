@@ -1,3 +1,14 @@
+const kindOf=r=>{const k=String(r.kind).toLowerCase().replace(/[^a-z]/g,'');return k==='rear'?'rear':['vl','material','materials','small','smallmaterial'].includes(k)?'vl':null}
+export const modelName=code=>{
+  const name=code.models?.trim()
+  if(!name)return 'Chưa có model'
+  if(kindOf(code)==='rear'){
+   const names=name.split(/[;,|\n]+/).map(s=>s.trim()).filter(Boolean)
+   return names.find(s=>/block\s*3|\bb3\b/i.test(s))||names[0]||'Chưa có model'
+  }
+  return /[,;\n|]/.test(name)?'Dùng chung nhiều model':name
+ }
+
 export async function renderLoss(root,data,day,read,valid,ui){
  const {add,panel,format}=ui
  if(!window.Chart)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='./chart.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})
@@ -5,7 +16,6 @@ export async function renderLoss(root,data,day,read,valid,ui){
  Chart.defaults.font.family=getComputedStyle(root).fontFamily
  Chart.defaults.color='#546c88'
  const grid=add(root,'div');grid.className='lossGrid'
- const kindOf=r=>{const k=String(r.kind).toLowerCase().replace(/[^a-z]/g,'');return k==='rear'?'rear':['vl','material','materials','small','smallmaterial'].includes(k)?'vl':null}
  const colors=['#164eaa','#008561','#df7928','#8055c7']
  function chart(title,type,labels,sets,options={}){
   const el=panel(title,options.unit||'USD',grid),wrap=add(el,'div');wrap.className='lossPlot'
@@ -69,15 +79,6 @@ export async function renderLoss(root,data,day,read,valid,ui){
    {label:'Mốc 80%',type:'line',yAxisID:'rate',data:top.map(()=>80),borderDash:[6,4],pointRadius:0,borderColor:'#d95551'}],
    {scales:{y:{beginAtZero:true},rate:{min:0,max:100,position:'right',grid:{drawOnChartArea:false},ticks:{callback:v=>v+'%'}}}})
   if(!top.length)add(p.el,'p','Chưa có giá trị dương phù hợp.')
- }
- const modelName=code=>{
-  const name=code.models?.trim()
-  if(!name)return 'Chưa có model'
-  if(kindOf(code)==='rear'){
-   const names=name.split(/[;,|\n]+/).map(s=>s.trim()).filter(Boolean)
-   return names.find(s=>/block\s*3|\bb3\b/i.test(s))||names[0]||'Chưa có model'
-  }
-  return /[,;\n|]/.test(name)?'Dùng chung nhiều model':name
  }
  const aggregate=(codes,field)=>{
   const result=new Map()

@@ -1260,6 +1260,13 @@ function workDateCosts(a,b,bases=null){
  result.mealSources=[...new Set(parts.map(p=>p.estimatedMeal).filter(Boolean))]
  return result
 }
+function actionDayProfit(d,amount){
+ data=readLocal('cost',data)
+ const revenue=revenueFor(d,d,amount).total
+ const costs=dailyCosts(d)
+ if(revenue==null||costs.total==null)return null
+ return {profit:revenue-costs.total,partial:Boolean(costs.missing||costs.estimatedMeal)}
+}
 function selectedCosts(a,b){
  return mode===3||mode===4?workDateCosts(a,b):accountingCosts(a,b)
 }
