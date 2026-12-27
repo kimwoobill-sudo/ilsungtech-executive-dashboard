@@ -1,9 +1,12 @@
 const key=s=>String(s??'').trim().toUpperCase()
-export function nearestBCD(report,start){
+export function nearestBCD(report,start,productionDay=new Date(Date.now()-3600000).toISOString().slice(0,10)){
+ const current=new Date(Date.parse(productionDay)-((new Date(productionDay).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10)
  const distance=w=>Math.abs(Date.parse(w)-Date.parse(start))
- return (report.weeks??[]).filter(w=>w.source==='confirm').map(w=>w.week_start)
+ const confirmed=(report.weeks??[]).filter(w=>w.source==='confirm').map(w=>w.week_start)
   .filter(w=>/^20\d\d-\d\d-\d\d$/.test(w))
-  .sort((a,b)=>distance(a)-distance(b)||a.localeCompare(b))[0]
+ if(confirmed.includes(start))return start
+ if(confirmed.includes(current))return current
+ return confirmed.sort((a,b)=>distance(a)-distance(b)||a.localeCompare(b))[0]
 }
 export function factoryWeek(start,report,plans){
  const source=report?.selected
@@ -25,5 +28,6 @@ export function factoryWeek(start,report,plans){
   if(!Number.isSafeInteger(r.planned_qty)||r.planned_qty<0)throw Error('Invalid plan')
   orders.push({day:r.plan_date,model:key(r.model)||key(r.item_code),qty:r.planned_qty,price:r.custom_gmes_price})
  }
- return {days,source,bcd,orders}
+ const price=report?.current?.price
+ return {days,source,bcd,orders,bcdRate:Number.isFinite(price)&&price>0?price:null}
 }

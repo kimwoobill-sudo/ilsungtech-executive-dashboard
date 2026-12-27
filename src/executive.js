@@ -489,15 +489,16 @@ window.updateBreakEven=()=>{
  plot.innerHTML='<svg viewBox="0 0 740 285" style="width:100%"><path d="M45 '+y(0)+' L685 '+y(max)+'" fill="none" stroke="#19846e" stroke-width="3"/><path d="M45 '+y(f)+' L685 '+y(f+v*max)+'" fill="none" stroke="#d95551" stroke-width="3"/><path d="M'+x(bep)+' 235 V'+y(bep)+'" stroke="#18364b" stroke-dasharray="5 4"/><circle cx="'+x(bep)+'" cy="'+y(bep)+'" r="5"/><text x="'+x(bep)+'" y="'+(y(bep)-12)+'" text-anchor="middle">BEP '+dec(bep)+' tỷ</text><text x="45" y="255">0</text><text x="650" y="255">'+dec(max)+'</text><text x="280" y="278">Doanh thu (tỷ VND/tháng)</text><text x="50" y="22" fill="#19846e">Doanh thu</text><text x="180" y="22" fill="#d95551">Tổng chi phí</text></svg><strong>Doanh thu hòa vốn '+dec(bep)+' tỷ VND/tháng</strong>'
 }
 const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
-const forecastRule='Ngày đã kết thúc dùng GMES. Ngày đang sản xuất dùng kế hoạch cả ngày, chuyển sang GMES khi sản lượng vượt kế hoạch. Doanh thu kế hoạch tính theo giá từng model. BCD trừ kế hoạch GMES cả tuần. Tuần chưa tải BCD dùng tuần đã tải gần nhất.'
+const forecastRule='Ngày đã kết thúc dùng GMES. Ngày đang sản xuất dùng kế hoạch cả ngày, chuyển sang GMES khi sản lượng vượt kế hoạch. Doanh thu kế hoạch tính theo giá từng model. BCD trừ kế hoạch GMES cả tuần. Thiếu BCD dùng tuần hiện tại nếu đã chốt. Remain dùng ST × đơn giá tuần BCD, chia theo số ngày làm việc còn lại từng tháng.'
 function forecastAudit(rows){
+ const fallback=rows.some(r=>!r.actual&&r.source?.qty>0&&!r.source.planned&&!r.source.bcdRate)
  const lines=rows.map(r=>{
   const p=r.source
   const source=r.actual?'GMES':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
-  const prices=!p?.qty?'—':p.missingQty?'Thiếu giá '+fmt(p.missingQty)+' EA':p.planPriceQty===p.qty?'Production Plan':p.planPriceQty?'GMES + ST':'ST × đơn giá'
+  const prices=!p?.qty?'—':p.missingQty?'Thiếu giá '+fmt(p.missingQty)+' EA':p.bcdRate?'ST × '+fmt(p.bcdRate)+' đ/phút (BCD)':p.planPriceQty===p.qty?'Production Plan':p.planPriceQty?'GMES + ST':'ST × đơn giá Quản trị'
   return [short(r.d),source,prices+(p?.referenceQty?" · Giá cùng model "+fmt(p.referenceQty)+" EA":""),p?fmt(p.qty):'—',p&&Number.isFinite(p.amount)?fmt(p.amount):'—',Number.isFinite(r.qty)?fmt(r.qty):'—',Number.isFinite(r.amount)?fmt(r.amount):'—']
  })
- return '<details><summary>Đối chiếu dự báo theo ngày</summary><p class=sub>'+forecastRule+'</p><div class=scroll>'+table('Ngày|Nguồn|Giá kế hoạch|Kế hoạch EA|Kế hoạch VND|EA sử dụng|Doanh thu sản xuất VND',lines)+'</div></details>'
+ return (fallback?'<p class=sub>Chưa nhận được đơn giá tuần BCD. Phần còn lại dùng đơn giá năm trong Quản trị nếu có.</p>':'')+'<details><summary>Đối chiếu dự báo theo ngày</summary><p class=sub>'+forecastRule+'</p><div class=scroll>'+table('Ngày|Nguồn|Giá kế hoạch|Kế hoạch EA|Kế hoạch VND|EA sử dụng|Doanh thu sản xuất VND',lines)+'</div></details>'
 }
 function report(){
 data=readLocal('cost',data)
@@ -1204,7 +1205,7 @@ function planPrices(orders){
   return entry?entry.value/entry.qty:null
  }
 }
-function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPrices(orders)){
+function bcdWeek({days,source,bcd,orders,bcdRate},working,standard,rate,reference=planPrices(orders)){
  const models=new Map(),fixed=new Set(orders.map(r=>r.day))
  const rows=days.map(day=>({day,source,planned:fixed.has(day),qty:0,amount:0,missingQty:0,issues:[],planPriceQty:0}))
  const open=days.map(d=>!fixed.has(d)&&working(d))
@@ -1220,7 +1221,7 @@ function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPr
  function add(row,model,qty,price){
   if(!qty)return
   row.qty+=qty
-  if(!(Number.isFinite(price)&&price>0)){
+  if(row.planned&&!(Number.isFinite(price)&&price>0)){
    price=reference(model,row.day)
    if(price>0)row.referenceQty=(row.referenceQty||0)+qty
   }
@@ -1228,7 +1229,10 @@ function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPr
   else{
    const m=models.get(model)
    const st=m?.complete?m.minutes/m.qty:standard(model,row.day)
-   const year=row.day.slice(0,4),unit=rate(year)
+   const year=row.day.slice(0,4)
+   const useBCD=!row.planned&&Number.isFinite(bcdRate)&&bcdRate>0
+   const unit=useBCD?bcdRate:rate(year)
+   if(useBCD)row.bcdRate=bcdRate
    if(!(st>0&&unit>0))row.issues.push({model:model||'(chưa rõ model)',qty,year,stMissing:!(st>0),rateMissing:!(unit>0)})
    price=st*unit
   }
@@ -1245,10 +1249,21 @@ function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPr
  const remain=Math.max(0,list.reduce((n,m)=>n+m.qty,0)-orders.reduce((n,r)=>n+r.qty,0))
  // Unmatched or overbooked models still consume the factory's weekly quota.
  const remaining=splitEA(remain,list.map(m=>Math.max(0,m.qty-(booked.get(m.model)||0))))
+ // Split the remaining EA by open workdays across calendar months first.
+ // Cumulative rounding keeps both the factory total and every model intact.
+ const months=[...new Set(days.map(d=>d.slice(0,7)))]
+ const masks=months.map(month=>days.map((d,i)=>open[i]&&d.startsWith(month)))
+ const counts=masks.map(mask=>mask.filter(Boolean).length)
+ let allocated=0,previous=months.map(()=>0)
  list.forEach((m,j)=>{
-  const weights=m.weights.map((w,i)=>open[i]?w:0)
-  const parts=splitEA(remaining[j],weights.some(Boolean)?weights:open.map(Number))
-  parts.forEach((qty,i)=>add(rows[i],m.model,qty))
+  allocated+=remaining[j]
+  const totals=splitEA(allocated,counts)
+  masks.forEach((mask,k)=>{
+   const weights=m.weights.map((w,i)=>mask[i]?w:0)
+   const parts=splitEA(totals[k]-previous[k],weights.some(Boolean)?weights:mask.map(Number))
+   parts.forEach((qty,i)=>add(rows[i],m.model,qty))
+  })
+  previous=totals
  })
  for(const r of rows){
   if(!source&&!r.planned&&working(r.day))r.qty=null
@@ -1321,6 +1336,15 @@ async function fetchForecast(a,b,valid){
  }
  const [rawWeeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),a<=actualThrough?api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null):null])
  if(!valid())return
+ // Older production functions expose BCD rows but omit the weekly processing rate.
+ const currentMonday=day(today,-((new Date(today).getUTCDay()+6)%7))
+ if(rawWeeks.some(w=>!('bcdRate' in w)&&w.source!==w.days[0])){
+  const current=rawWeeks.find(w=>w.days[0]===currentMonday)??await getWeek(currentMonday)
+  if(!valid())return
+  if(current.source===currentMonday)for(const w of rawWeeks){
+   if(w.source!==w.days[0])Object.assign(w,{source:currentMonday,bcd:current.bcd,bcdRate:current.bcdRate})
+  }
+ }
  const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
  const weeks=rawWeeks.map(raw=>dashboardWeek(raw,reference))
  const actualResult=a<=actualThrough?await actualRevenueRows(actualThrough.slice(0,8)+'01',actualThrough,valid,report?.revenue):{rows:[],missing:0}

@@ -14,11 +14,11 @@
 
 ## Dự báo BCD
 
-- Lấy BCD xác nhận của IL SUNG TECH trên Vendor Demand Share. Nếu tuần chưa tải, dùng tuần đã tải gần nhất, ưu tiên tuần trước khi cách đều.
-- Phần còn lại bằng BCD cả tuần trừ kế hoạch GMES đã có, thấp nhất bằng 0. Phân bổ theo model và tỷ trọng ngày BCD cho những ngày làm việc chưa có kế hoạch. Chia đều nếu thiếu tỷ trọng. Trừ theo kế hoạch trước khi thay bằng thực tế.
+- Lấy BCD xác nhận của IL SUNG TECH trên Vendor Demand Share. Ưu tiên tuyệt đối Confirm Plan của chính tuần đang tính. Chỉ khi chưa có BCD mới tham chiếu BCD tuần sản xuất hiện tại (giờ Việt Nam, chốt ngày lúc 08h). Nếu cả hai chưa có, dùng tuần đã chốt gần nhất, ưu tiên tuần trước khi cách đều. Giữ kế hoạch GMES của tuần đích.
+- Phần còn lại bằng BCD cả tuần trừ kế hoạch GMES đã có, thấp nhất bằng 0. Chia Remain theo tỷ lệ số ngày làm việc chưa có kế hoạch của mỗi tháng trên cả tuần. Trong từng tháng phân bổ theo trọng số ngày BCD của model, chia đều nếu thiếu trọng số. Làm tròn lũy kế để bảo toàn EA. W53 từ 28/12/2026 đến 03/01/2027 chỉ tính 28–31/12 vào tháng 12. Nếu có 6 ngày làm việc và chưa có GMES, tỷ lệ tháng 12 là 4/6, tháng 1 là 2/6. Tính lại theo lịch thực tế khi có ngày nghỉ hoặc ngày đã lập kế hoạch. Trừ theo kế hoạch trước khi thay bằng thực tế.
 - Ngày sản xuất đã kết thúc dùng GMES. Ngày đang sản xuất dùng kế hoạch cả ngày đến khi sản lượng thực tế vượt kế hoạch. Ngày tương lai dùng kế hoạch hoặc phần BCD còn lại.
-- Giá ưu tiên theo dòng Production Plan, sau đó tra cùng model tại ngày gần nhất không sau ngày dự báo trong các tuần đã tải cùng năm. Nếu nhiều giá cùng ngày, tính bình quân theo EA có giá. Bỏ khoảng trắng và không phân biệt hoa thường, giữ riêng MAIN và SUB.
-- Khi chưa có giá, dùng ST từ BCD hoặc Quản trị (phút/EA) nhân đơn giá gia công theo năm sản xuất (VND/phút). Thiếu dữ liệu thì giữ đủ EA và chi phí, cộng doanh thu phần đã có giá, chỉ rõ model, EA và thông tin cần bổ sung.
+- Chỉ với ngày đã lập kế hoạch GMES, giá ưu tiên theo dòng Production Plan, sau đó tra cùng model tại ngày gần nhất không sau ngày dự báo trong các tuần đã tải cùng năm. Nếu nhiều giá cùng ngày, tính bình quân theo EA có giá. Bỏ khoảng trắng và không phân biệt hoa thường, giữ riêng MAIN và SUB.
+- Riêng Remain BCD dùng ST từng model × đơn giá gia công của tuần nguồn trên Vendor Demand Share, kể cả khi tuần giao năm. Không lấy giá Production Plan hoặc giá bình quân tuần cho phần này. Nếu thiếu ST hoặc đơn giá tuần, bổ sung trường thiếu từ Quản trị theo ngày hiệu lực ST và năm sản xuất. Với dòng GMES thiếu cả giá trực tiếp và tham chiếu, dùng ST × đơn giá Quản trị. Thiếu dữ liệu thì giữ đủ EA và chi phí, cộng doanh thu phần đã có giá, chỉ rõ model, EA và thông tin cần bổ sung.
 - Khi máy chủ có phiên bản mới hơn bản nháp, dùng dữ liệu máy chủ, giữ riêng bản nháp cũ. Kiểm tra lại khi quay về ứng dụng hoặc kết nối lại.
 
 ## Kiểm tra khi thay đổi

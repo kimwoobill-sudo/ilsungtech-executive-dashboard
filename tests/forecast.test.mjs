@@ -116,7 +116,7 @@ const work=d=>new Date(d).getUTCDay()!==0
 const projectWeek=raw=>allocate(raw,work,()=>null,()=>3400).days
 test('uploaded BCD only, nearest week wins with earlier tie, target dates keep GMES',()=>{
  const weeks=['2026-12-28','2026-12-14',start].map(week_start=>({week_start,source:week_start===start?'forecast':'confirm'}))
- const selected=nearestBCD({weeks},start)
+ const selected=nearestBCD({weeks},start,'2026-12-21')
  assert.equal(selected,'2026-12-14')
  const rows=projectWeek(input([],100,4,selected))
  assert.equal(rows[0].day,start)
@@ -126,7 +126,7 @@ test('W52 synthetic BCD minus full GMES plans, direct order prices, exact remain
  const rows=projectWeek(input([order(10000,12000),order(21000,16000),order(32000,15500,'2026-12-22')]))
  assert.deepEqual(rows.map(r=>r.qty),[31000,32000,36062,36063,36062,36062,0])
  assert.equal(rows[0].amount,456000000)
- assert.equal(rows[2].amount,36062*15500)
+ assert.equal(rows[2].amount,36062*4*3400)
  assert.equal(rows.reduce((n,r)=>n+r.qty,0),207249)
  assert.equal(projectWeek(input([order(100,10000)],80))[1].qty,0)
 })
@@ -169,10 +169,13 @@ test('partial prices preserve GMES revenue and list only unresolved forecast EA 
   {model:'B',year:'2026',qty:4,stMissing:true,rateMissing:true}
  ])
 })
-test('remaining BCD uses latest same-model weighted order price across weeks before ST',()=>{
+test('GMES price reference applies only to planned orders, never to BCD remainder',()=>{
  const prices=new Function(src.slice(src.indexOf('function forecastModel('),src.indexOf('function bcdWeek('))+';return planPrices')()
  const ref=prices([['2026-12-14',10000,1],['2026-12-18',12000,1],['2026-12-18',16000,3],['2026-12-22',18000,1]].map(([day,price,qty])=>({model,day,price,qty})))
- const row=allocate(input([],100),work,()=>null,()=>null,ref).days[0]
+ const row=allocate(input([order(100,0)],100),work,()=>null,()=>null,ref).days[0]
+ const remain=allocate({...input([],100),bcdRate:3445},work,()=>null,()=>5000,ref).days[0]
+ assert.equal(remain.amount,100*4*3445)
+ assert.equal(allocate(input([],100),work,()=>null,()=>null,ref).days[0].missingQty,100)
  assert.equal(row.amount,1500000)
  assert.equal(row.missingQty,0)
  assert.equal(ref('B',start),null)
@@ -181,10 +184,41 @@ test('remaining BCD uses latest same-model weighted order price across weeks bef
 })
 test('match NextERP spacing without mixing MAIN and SUB prices or remaining quantities',()=>{
  const raw=input([],0)
- raw.bcd=['F731SUB','F731MAIN','F776MAIN','F776SUB','S947'].map(model=>({model,qty:100,weights:raw.days.map(()=>1)}))
+ raw.bcd=['F731SUB','F731MAIN','F776MAIN','F776SUB','S947'].map(model=>({model,qty:100,st:3,weights:raw.days.map(()=>1)}))
  raw.orders=['F731 Sub','f731 main','F776  MAIN','F776\u00a0Sub','S 947'].map((model,i)=>({model,day:start,qty:10*(i+1),price:10000+i*1000}))
- const rows=allocate(raw,work,()=>null,()=>null).days
- assert.equal(rows.reduce((n,r)=>n+r.amount,0),6000000)
+ const rows=allocate({...raw,bcdRate:3445},work,()=>null,()=>null).days
+ assert.equal(rows.reduce((n,r)=>n+r.amount,0),1900000+350*3*3445)
  assert.equal(rows.reduce((n,r)=>n+r.missingQty,0),0)
- assert.equal(rows[1].amount,4100000/5)
+ assert.equal(rows[1].amount,70*3*3445)
+})
+
+test('W53 Confirm overrides W52 and December receives only Dec 28–31 from the cross-year week',()=>{
+ const monday='2026-12-28'
+ const weeks=[start,monday].map(week_start=>({week_start,source:'confirm'}))
+ const selected=nearestBCD({weeks},monday)
+ assert.equal(selected,monday)
+ const dates=['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02']
+ const days=Object.fromEntries(dates.map((d,i)=>[d,[10*(i+1),0]]))
+ const report={selected,detail:{rows:[{vendor,model,qty:210,days,st_unit:4}]}}
+ const raw=factoryWeek(monday,report,{rows:[order(10,13600,monday)]})
+ const rows=projectWeek(raw)
+ assert.deepEqual(rows.map(r=>r.qty),[10,27,40,53,36,44,0])
+ const dec=rows.filter(r=>r.day.startsWith('2026-12'))
+ assert.equal(dec.reduce((n,r)=>n+r.amount,0),130*13600)
+ assert.equal(rows.reduce((n,r)=>n+r.qty,0),210)
+})
+
+test('target Confirm wins, then current production week even when another week is closer',()=>{
+ const weeks=['2026-12-14','2026-12-21'].map(week_start=>({week_start,source:'confirm'}))
+ assert.equal(nearestBCD({weeks},'2026-12-28','2026-12-16'),'2026-12-14')
+ assert.equal(nearestBCD({weeks},'2026-12-21','2026-12-16'),'2026-12-21')
+})
+test('W53 without orders assigns four of six workdays to December using the same weekly rate across years',()=>{
+ const selected='2026-12-28'
+ const raw=factoryWeek(selected,{selected,current:{price:3445},detail:{rows:[{vendor,model,qty:178100,st_unit:4,days:{[selected]:[178100,0]}}]}},{rows:[]})
+ const rows=allocate(raw,work,()=>null,()=>9999).days
+ const total=ds=>ds.reduce((n,r)=>n+r.amount,0)
+ assert.equal(total(rows.slice(0,4)),118733*4*3445)
+ assert.equal(total(rows.slice(4)),59367*4*3445)
+ assert.equal(total(rows),178100*4*3445)
 })
