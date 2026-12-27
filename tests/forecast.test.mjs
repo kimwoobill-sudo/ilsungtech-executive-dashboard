@@ -126,7 +126,7 @@ test('W52 synthetic BCD minus full GMES plans, direct order prices, exact remain
  const rows=projectWeek(input([order(10000,12000),order(21000,16000),order(32000,15500,'2026-12-22')]))
  assert.deepEqual(rows.map(r=>r.qty),[31000,32000,36062,36063,36062,36062,0])
  assert.equal(rows[0].amount,456000000)
- assert.equal(rows[2].amount,36062*4*3400)
+ assert.equal(rows[2].amount,36062*15500)
  assert.equal(rows.reduce((n,r)=>n+r.qty,0),207249)
  assert.equal(projectWeek(input([order(100,10000)],80))[1].qty,0)
 })
@@ -159,7 +159,7 @@ test('no uploaded BCD leaves unplanned working days unknown',()=>{
 })
 test('partial prices preserve GMES revenue and list only unresolved forecast EA per model',()=>{
  const gaps=new Function(src.slice(src.indexOf('function missingModels('),src.indexOf('function priceWarning('))+';return missingModels')()
- const raw=input([order(12,14000),order(5,0),order(3,0),{...order(4,0),model:'B'}],24)
+ const raw=input([{...order(12,14000),model:'C'},order(5,0),order(3,0),{...order(4,0),model:'B'}],24)
  const source=allocate(raw,work,()=>null,()=>null).days[0]
  assert.equal(source.qty,24)
  assert.equal(source.amount,168000)
@@ -168,4 +168,14 @@ test('partial prices preserve GMES revenue and list only unresolved forecast EA 
   {model:'A',year:'2026',qty:8,stMissing:false,rateMissing:true},
   {model:'B',year:'2026',qty:4,stMissing:true,rateMissing:true}
  ])
+})
+test('remaining BCD uses latest same-model weighted order price across weeks before ST',()=>{
+ const prices=new Function(src.slice(src.indexOf('function planPrices('),src.indexOf('function bcdWeek('))+';return planPrices')()
+ const ref=prices([['2026-12-14',10000,1],['2026-12-18',12000,1],['2026-12-18',16000,3],['2026-12-22',18000,1]].map(([day,price,qty])=>({model,day,price,qty})))
+ const row=allocate(input([],100),work,()=>null,()=>null,ref).days[0]
+ assert.equal(row.amount,1500000)
+ assert.equal(row.missingQty,0)
+ assert.equal(ref('B',start),null)
+ assert.equal(ref(model,'2027-01-01'),null)
+ assert.equal(allocate(input([order(100,17000)],100),work,()=>null,()=>null,ref).days[0].amount,1700000)
 })

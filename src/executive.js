@@ -493,7 +493,7 @@ function forecastAudit(rows){
   const p=r.source
   const source=r.actual?'GMES':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
   const prices=!p?.qty?'—':p.missingQty?'Thiếu giá '+fmt(p.missingQty)+' EA':p.planPriceQty===p.qty?'Production Plan':p.planPriceQty?'GMES + ST':'ST × đơn giá'
-  return [short(r.d),source,prices,p?fmt(p.qty):'—',p&&Number.isFinite(p.amount)?fmt(p.amount):'—',Number.isFinite(r.qty)?fmt(r.qty):'—',Number.isFinite(r.amount)?fmt(r.amount):'—']
+  return [short(r.d),source,prices+(p?.referenceQty?" · Giá cùng model "+fmt(p.referenceQty)+" EA":""),p?fmt(p.qty):'—',p&&Number.isFinite(p.amount)?fmt(p.amount):'—',Number.isFinite(r.qty)?fmt(r.qty):'—',Number.isFinite(r.amount)?fmt(r.amount):'—']
  })
  return '<details><summary>Đối chiếu dự báo theo ngày</summary><p class=sub>'+forecastRule+'</p><div class=scroll>'+table('Ngày|Nguồn|Giá kế hoạch|Kế hoạch EA|Kế hoạch VND|EA sử dụng|Doanh thu sản xuất VND',lines)+'</div></details>'
 }
@@ -1178,7 +1178,25 @@ function splitEA(total,weights){
   return qty
  })
 }
-function bcdWeek({days,source,bcd,orders},working,standard,rate){
+function planPrices(orders){
+ const models=new Map()
+ for(const {model,day,price,qty} of orders){
+  if(!model||!Number.isFinite(price)||price<=0||!(qty>0))continue
+  if(!models.has(model))models.set(model,new Map())
+  const byDay=models.get(model),entry=byDay.get(day)??{qty:0,value:0}
+  entry.qty+=qty
+  entry.value+=qty*price
+  byDay.set(day,entry)
+ }
+ return (model,d)=>{
+  const byDay=models.get(model)
+  if(!byDay)return null
+  const date=[...byDay.keys()].filter(x=>x<=d&&x.slice(0,4)===d.slice(0,4)).sort().at(-1)
+  const entry=byDay.get(date)
+  return entry?entry.value/entry.qty:null
+ }
+}
+function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPrices(orders)){
  const models=new Map(),fixed=new Set(orders.map(r=>r.day))
  const rows=days.map(day=>({day,source,planned:fixed.has(day),qty:0,amount:0,missingQty:0,issues:[],planPriceQty:0}))
  const open=days.map(d=>!fixed.has(d)&&working(d))
@@ -1193,6 +1211,10 @@ function bcdWeek({days,source,bcd,orders},working,standard,rate){
  function add(row,model,qty,price){
   if(!qty)return
   row.qty+=qty
+  if(!(Number.isFinite(price)&&price>0)){
+   price=reference(model,row.day)
+   if(price>0)row.referenceQty=(row.referenceQty||0)+qty
+  }
   if(Number.isFinite(price)&&price>0)row.planPriceQty+=qty
   else{
    const m=models.get(model)
@@ -1246,9 +1268,9 @@ function priceWarning(rows){
  const links=admin?'<button onclick="adminTab=1;go(6)">Đơn giá gia công</button> <button onclick="go(7)">ST model</button>':''
  return '<article><b>Model thiếu giá · '+fmt(sum(items.map(x=>x.qty)))+' EA</b><p>Doanh thu và lợi nhuận tạm tính. Sản lượng vẫn gồm các EA bên dưới, doanh thu chưa tính phần này. Chi phí giữ nguyên.</p><div class=scroll>'+table('Model|EA chưa tính giá|Cần bổ sung trong Quản trị',lines)+'</div>'+links+'</article>'
 }
-function dashboardWeek(raw){
+function dashboardWeek(raw,reference){
  if(!raw?.bcd)return raw
- const week=bcdWeek(raw,working,(model,d)=>historyST.filter(x=>x.m.trim().toUpperCase()===model&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).at(-1)?.v,y=>data['processing'+y]?.[0])
+ const week=bcdWeek(raw,working,(model,d)=>historyST.filter(x=>x.m.trim().toUpperCase()===model&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).at(-1)?.v,y=>data['processing'+y]?.[0],reference)
  week.total=week.days.every(r=>r.qty!=null)?week.days.reduce((n,r)=>n+r.qty,0):null
  return week
 }
@@ -1285,10 +1307,12 @@ async function fetchForecast(a,b,valid){
  const getWeek=async d=>{
   const raw=d===probes[0]?initial:(await api(d,true,{report:'forecast'})).forecast
   if(!raw?.bcd)throw Error('BCD')
-  return dashboardWeek(raw)
+  return raw
  }
- const [weeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),a<=actualThrough?api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null):null])
+ const [rawWeeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),a<=actualThrough?api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null):null])
  if(!valid())return
+ const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
+ const weeks=rawWeeks.map(raw=>dashboardWeek(raw,reference))
  const actualResult=a<=actualThrough?await actualRevenueRows(actualThrough.slice(0,8)+'01',actualThrough,valid,report?.revenue):{rows:[],missing:0}
  if(!valid())return
  const actual=new Map(actualResult.rows.filter(r=>r.d<today||r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
