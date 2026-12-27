@@ -32,3 +32,13 @@ test('MH aggregates by hours and month boundaries split a shared ISO week',()=>{
  assert.equal(w.amount,150)
  assert.deepEqual(analysisGroups(rows,'month').map(x=>x.mh),[65.625,100])
 })
+test('Weekly profit includes adjustments, retains losses and avoids missing cost as zero',()=>{
+ const profit=new Function('workDateCosts','revenueFor','sum',
+  src.slice(src.indexOf('function analysisProfit('),src.indexOf('let analysisCharts'))+';return analysisProfit')
+ const group=analysisGroups([{d,amount:100e6}],'week')[0]
+ const compute=total=>profit(()=>({total}),(_a,_b,v)=>({total:v+5e6}),xs=>xs.reduce((a,b)=>a+b,0))
+ assert.equal(compute(110e6)(group).profit,-5)
+ assert.equal(compute(105e6)(group).profit,0)
+ assert.equal(compute(null)(group).profit,null)
+ assert.equal(compute(100e6)({...group,sales:0}).profit,null)
+})

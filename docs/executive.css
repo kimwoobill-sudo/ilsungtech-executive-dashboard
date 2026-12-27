@@ -78,3 +78,6 @@ aside{overflow-y:auto}
 .analysisPlot span{position:absolute;top:45%;left:50%;transform:translateX(-50%);background:white;padding:6px;white-space:nowrap}
 #analysisResult td,#analysisResult th{white-space:nowrap}
 @media(max-width:980px){.analysisGrid{grid-template-columns:minmax(0,1fr)}.analysisPlot{height:245px}}
+.otGuide{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+.otGuide>span{padding:9px;background:#f1f6fc;border-radius:8px}
+.otGuide b{display:block;color:#113766}

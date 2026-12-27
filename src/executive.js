@@ -1673,7 +1673,7 @@ function analysisDay(d,report,revenue){
  const amount=revenue?.amount,priced=revenue?.qty-(revenue?.missing||0)
  if(!Number.isFinite(amount))notes.push('Thiếu doanh thu')
  if(revenue?.missing)notes.push(revenue.missing+' EA thiếu giá')
- return {d,n,normal,ot,auto,total,std,mh,st,avgST:n&&std!=null?minutes/n:null,amount,
+ return {d,n,normal,ot,auto,total,std,mh,st,unpriced:revenue?.missing||0,avgST:n&&std!=null?minutes/n:null,amount,
   price:priced>0&&Number.isFinite(amount)?amount/priced:null,notes}
 }
 function analysisGroups(rows,period){
@@ -1685,9 +1685,20 @@ function analysisGroups(rows,period){
  }
  return Array.from(groups,([key,list])=>{
   const valid=list.filter(r=>Number.isFinite(r.mh)),sales=list.filter(r=>Number.isFinite(r.amount))
-  return {key,mh:valid.length?100*sum(valid.map(r=>r.std))/sum(valid.map(r=>r.total)):null,
+  return {key,days:list,mh:valid.length?100*sum(valid.map(r=>r.std))/sum(valid.map(r=>r.total)):null,
    amount:sales.length?sum(sales.map(r=>r.amount))/1e6:null,count:list.length,used:valid.length,sales:sales.length}
  })
+}
+function analysisProfit(group){
+ const {days,count,sales}=group
+ if(sales!==count)return {profit:null,note:'Thiếu doanh thu ngày'}
+ const a=days[0].d,b=days.at(-1).d
+ const base=sum(days.map(r=>r.amount)),missing=days.some(r=>r.unpriced)
+ if(missing&&base<=0)return {profit:null,note:'Thiếu giá GMES'}
+ const costs=workDateCosts(a,b)
+ if(!Number.isFinite(costs.total))return {profit:null,note:'Thiếu chi phí'}
+ const adjusted=revenueFor(a,b,base).total
+ return {profit:(adjusted-costs.total)/1e6,note:missing||costs.missing||costs.mealSources?.length?'Tạm tính':''}
 }
 let analysisCharts=[],analysisRun=0
 function stopAnalysis(){
@@ -1728,7 +1739,13 @@ function mountAnalysis(head){
   rows.sort((a,b)=>a.d.localeCompare(b.d))
   if(!rows.length){status.textContent='Không có ngày sản xuất trong kỳ.';return}
   const issues=rows.filter(r=>r.notes.length).length
-  status.textContent=short(a)+' – '+short(b)+' · '+rows.length+' ngày'+(issues?' · Tạm tính · '+issues+' ngày cần đối chiếu bên dưới':'')
+  status.textContent=short(a)+' – '+short(b)+' · '+rows.length+' ngày'+(issues?' · Tạm tính · '+issues+' ngày có dữ liệu thiếu':'')
+  if(issues){
+   const detail=document.createElement('details'),label=document.createElement('summary')
+   label.textContent=status.textContent
+   detail.append(label,[...new Set(rows.flatMap(r=>r.notes))].join(' · '))
+   status.replaceChildren(detail)
+  }
   try{await board.loadLibrary()}catch{if(current())status.textContent+=' · Không tải được biểu đồ'}
   if(current())renderAnalysis(result,rows)
  }
@@ -1744,10 +1761,17 @@ function renderAnalysis(root,rows){
   panel('Hiệu suất MH (%)','Giờ chuẩn = Σ (ST × EA) / 60. Tổng giờ = giờ thường + auto + OT. Chỉ tổng hợp ngày đủ ST và giờ công. Khi chưa khai báo auto, tạm tính theo giờ nhân công.',
    '<select aria-label="Kỳ hiệu suất MH"><option value="day">Ngày</option><option value="week">Tuần</option><option value="month">Tháng</option></select>')+
   panel('Giá bán trung bình ngày (VND/EA)','Doanh thu sản xuất chia số EA có giá trong ngày.')+
-  panel('Doanh thu sản xuất tuần (triệu VND)','Tổng doanh thu GMES đã ghi nhận trong khoảng chọn. Tuần đầu và cuối có thể chưa đủ ngày.')+
-  panel('Sản lượng và giờ OT','Mỗi điểm là một ngày. Bong bóng lớn hơn khi MH cao hơn. <b style="color:#008561">● ST ≥ '+two(goal)+'%</b> · <b style="color:#b8520e">● ST dưới mục tiêu</b>. Chạm vào điểm để xem chi tiết.')+
-  '</div>'+box('Đối chiếu theo ngày',table('Ngày|EA|ST TB (phút/EA)|Giờ chuẩn|Giờ thường|Giờ auto|OT|Tổng giờ|MH (%)|ST (%)|VND/EA|Doanh thu (tr)|Ghi chú',
-   rows.map(r=>[short(r.d),num(r.n),two(r.avgST),two(r.std),num(r.normal),num(r.auto),num(r.ot),num(r.total),two(r.mh),two(r.st),num(Math.round(r.price??NaN)),two(r.amount/1e6),esc(r.notes.join(' · '))])))
+  panel('Doanh thu và lợi nhuận tuần (triệu VND)','Cột thể hiện doanh thu sản xuất GMES. Đường thể hiện lợi nhuận sau chuyển kỳ, trừ phế và chi phí theo ngày làm việc. Chỉ tính các ngày trong khoảng chọn.')+
+  panel('Sản lượng và giờ OT',`<strong>Ý nghĩa và cách đọc</strong><br>
+   Mỗi bong bóng là một ngày. Chạm vào điểm để xem chi tiết. Càng sang phải, giờ OT càng nhiều. Càng lên cao, sản lượng càng lớn. Bong bóng càng lớn, hiệu suất MH càng cao.<br>
+   <b style="color:#008561">● ST đạt từ ${two(goal)}%</b> · <b style="color:#b8520e">● ST dưới mục tiêu</b>`+
+   `<span class="otGuide">
+    <span><b>↖ Trên trái</b>Nhiều EA, ít OT</span>
+    <span><b>↗ Trên phải</b>Nhiều EA, nhiều OT</span>
+    <span><b>↙ Dưới trái</b>Ít EA, ít OT</span>
+    <span><b>↘ Dưới phải</b>Ít EA, nhiều OT</span>
+   </span>Ví dụ, nếu hai ngày cùng đạt 35.000 EA, ngày ở bên trái dùng ít giờ OT hơn. Khi thấy điểm ở dưới phải, hãy kiểm tra cơ cấu model, nhân lực và thời gian dừng chuyền trước khi đánh giá hiệu quả tăng ca.`)+
+  '</div>'
  decorate()
  if(!window.Chart)return
  const canvases=root.querySelectorAll('canvas')
@@ -1778,10 +1802,18 @@ function renderAnalysis(root,rows){
  picker.onchange()
  plot(1,'line',rows.map(r=>r.price),rows.map(r=>short(r.d).slice(0,5)),'VND/EA','#008561',ctx=>fmt(ctx.raw)+' VND/EA')
  const weeks=analysisGroups(rows,'week')
- plot(2,'bar',weeks.map(g=>g.amount),weeks.map(g=>g.key),'Triệu VND','#164eaa',ctx=>{
-  const g=weeks[ctx.dataIndex]
-  return two(g.amount)+' triệu · '+g.sales+'/'+g.count+' ngày'
- })
+ const results=weeks.map(analysisProfit)
+ const weekly=plot(2,'bar',weeks.map(g=>g.amount),weeks.map(g=>g.key),'Doanh thu','#164eaa',
+  ctx=>ctx.dataset.label+' '+two(ctx.raw)+' triệu')
+ weekly.data.datasets[0].order=1
+ weekly.data.datasets.push({type:'line',label:'Lợi nhuận',data:results.map(r=>r.profit),
+  borderColor:'#c55310',backgroundColor:'#c55310',borderWidth:3,pointRadius:4,order:0})
+ weekly.options.interaction.mode='index'
+ weekly.options.plugins.legend.display=true
+ weekly.options.plugins.tooltip.callbacks.afterBody=items=>results[items[0].dataIndex].note
+ weekly.update()
+ const warnings=results.flatMap((r,i)=>r.note?[weeks[i].key+' · '+r.note]:[])
+ if(warnings.length)canvases[2].closest('article').querySelector('.sub').textContent+=' '+warnings.join(' / ')
  const points=rows.filter(r=>[r.ot,r.n,r.mh,r.st].every(Number.isFinite)).map(r=>({x:r.ot,y:r.n,r:Math.max(3,Math.sqrt(r.mh)*1.5),row:r}))
  plot(3,'bubble',points,[],'EA',points.map(p=>p.row.st>=goal?'#008561aa':'#df7928bb'),ctx=>{
   const r=ctx.raw.row
