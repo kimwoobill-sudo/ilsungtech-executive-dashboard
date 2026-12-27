@@ -293,23 +293,26 @@ const board=(()=>{
     const horizon=periodIndex===2?last(b):b
     const future=horizon>b?groups(dates(a,horizon),wk):buckets
     const forecastLabels=future===buckets?labels:future.map(ds=>wk(ds[0]).slice(5))
+    let provisional=!!result.missing
     let forecast=future.map((r,j)=>demo?16+6*(j+1)/future.length:null)
     if(!demo&&!monthlyPoints&&months.length===1&&Object.keys(data).some(k=>/^20\d\d-\d\d-\d\d$/.test(k))){
      const fc=await fetchForecast(a,future.at(-1).at(-1),valid).catch(()=>null)
      if(!valid())return
      if(fc){
       const plan=forecastRows(projectDays(a,future.at(-1).at(-1),fc.weeks,fc.outputs,fc.actual),fc)
+      provisional ||= !!fc.missing||plan.some(r=>!r.actual&&r.source?.missingQty)
       const bases=new Map(plan.map(r=>[r.d,r.base]))
       forecast=future.map(ds=>{
        const part=plan.filter(r=>ds.includes(r.d))
-       if(fc.missing||part.some(r=>r.qty==null||r.amount==null))return null
+       if(part.some(r=>r.qty==null||r.amount==null))return null
+       if(provisional&&!part.some(r=>r.amount>0))return null
        const revenue=revenueFor(ds[0],ds.at(-1),part.every(r=>Number.isFinite(r.amount))?sum(part.map(r=>r.amount)):null).total
        const cost=viewCosts(ds[0],ds.at(-1),bases)
        return cost.missing||cost.total==null?null:ratio(revenue-cost.total,revenue)
       })
      }
     }
-    return {type:'line',labels:forecastLabels,note:forecast.some(finite)?'% · Dự báo theo kế hoạch sản lượng':'% · Chưa có dự báo cho kỳ này',sets:[series('Thực tế',rows.map(r=>r.m)),series('Dự báo',forecast),target(future.length,20)]}
+    return {type:'line',labels:forecastLabels,note:(provisional?'Tạm tính · Thiếu giá · ':'')+(forecast.some(finite)?'% · Dự báo theo kế hoạch sản lượng':'% · Chưa có dự báo cho kỳ này'),sets:[series('Thực tế',rows.map(r=>r.m)),series('Dự báo',forecast),target(future.length,20)]}
    }
    if(i===2||i===3){
     const values=[]

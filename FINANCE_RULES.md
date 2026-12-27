@@ -9,7 +9,7 @@
 ## Doanh thu và lợi nhuận
 
 - Doanh thu điều chỉnh bằng doanh thu sản xuất cộng chuyển kỳ và trừ tiền phế theo ngày ghi nhận. Lợi nhuận bằng doanh thu điều chỉnh trừ tổng chi phí. Biên lợi nhuận bằng lợi nhuận chia doanh thu dương. Hiển thị lỗ bằng số âm.
-- Trên Tổng quan, nếu GMES báo thiếu giá một phần nhưng có doanh thu sản xuất dương và tổng chi phí hợp lệ, vẫn hiển thị lợi nhuận, biên và biểu đồ 08 theo doanh thu đã ghi nhận. Gắn nhãn Tạm tính và số EA thiếu giá. Không thay dữ liệu lỗi bằng số 0. Không hiển thị tỷ trọng khi doanh thu không dương.
+- Trên Tổng quan và Revenue Simulation, nếu GMES báo thiếu giá một phần nhưng có doanh thu sản xuất dương và tổng chi phí hợp lệ, vẫn hiển thị lợi nhuận, biên và biểu đồ 08 theo doanh thu đã ghi nhận. Gắn nhãn Tạm tính và số EA thiếu giá. Không thay dữ liệu lỗi bằng số 0. Không hiển thị tỷ trọng khi doanh thu không dương.
 - Ví dụ kiểm thử ngày 25/12, với 617,70 triệu doanh thu và 575,97 triệu chi phí, lãi tạm tính là 41,73 triệu, biên 6,76%. Đây là số làm tròn từ ảnh, không phải dữ liệu mặc định.
 
 ## Dự báo BCD
