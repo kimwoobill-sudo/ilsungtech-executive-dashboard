@@ -175,14 +175,14 @@ const board=(()=>{
    if(!valid())return
    const daily=new Map(reports.flatMap(r=>r.daily.map(x=>[x.date,x.amount])))
    const complete=reports.length===months.length
-   const missing=reports.some(r=>r.missing)
+   const missing=sum(reports.map(r=>r.missing||0))
    const amounts=ds=>{
     const from=ds[0],to=ds.at(-1)
     const costs=demo?calc(from,to):viewCosts(from,to)
     const base=ds===days?sum(reports.map(r=>r.amount)):months.includes(ds)?reports[months.indexOf(ds)]?.amount:sum(ds.map(d=>daily.get(d)||0))
     const v=demo?sum(ds.map(liveRev)):complete?revenueFor(from,to,base).total:null
     const c=demo?sum(costs.cost):costs.total
-    const p=v!=null&&c!=null&&!missing?v-c:null
+    const p=finite(v)&&finite(c)&&(!missing||base>0)?v-c:null
     return {v,c,p,m:ratio(p,v),costs}
    }
    const total=amounts(days),{v,c,p,m,costs}=total
@@ -191,7 +191,11 @@ const board=(()=>{
     el.textContent=x==null?'—':i===3?number(x)+'%':money(x)
     if(x<0||i===3&&x!=null&&x<20)el.style.color=red
    })
-   if(missing)warn('price','Thiếu giá sản phẩm. Chưa tính lợi nhuận.',red)
+   if(missing){
+    const message=number(missing)+' EA thiếu giá GMES'
+    root.querySelector('.tdate').append(' · Tạm tính · '+message)
+    warn('price',message+'. '+(p==null?'Chưa đủ dữ liệu tính lợi nhuận.':'Lợi nhuận tạm tính theo doanh thu đã ghi nhận.'),red)
+   }
    if(v>0&&!costs.missing&&c!=null&&(costs.cost[0]+costs.cost[2])/v>=.55)warn('pay','Lương và bảo hiểm chiếm từ 55% doanh thu.')
    if(costs.mealSources?.length)warn('meal','Suất ăn tạm tính theo ngày '+costs.mealSources.map(d=>short(d)).join(', ')+'.')
    if(costs.missing||c==null){
@@ -276,15 +280,16 @@ const board=(()=>{
     if(!result)return
     const {rows,total:{costs,v,p,m}}=result
     if(i===7){
+     if(result.missing&&!(v>0))return {note:'Chưa có doanh thu dương để tính tỷ trọng chi phí · '+number(result.missing)+' EA thiếu giá GMES.'}
      if(!(v>0)||p==null||costs.cost.some(x=>x<0))return {note:'Chưa có doanh thu và chi phí hợp lệ để lập cơ cấu.'}
      const [pay,fixed,insurance,meal]=costs.cost
      const amounts=[pay+insurance,meal,fixed,p],shares=amounts.map(x=>ratio(x,v))
      const values=shares.map(x=>Math.max(0,x))
-     return {type:'doughnut',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,amounts,shares,center:number(m)+'%',note:(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
+     return {type:'doughnut',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,amounts,shares,center:number(m)+'%',note:(result.missing?'Tạm tính · '+number(result.missing)+' EA thiếu giá GMES · ':'')+(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
 
     }
     if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
-    if(i===0)return {labels,note:'Triệu VND',sets:['v','c','p'].map((key,j)=>series(['Doanh thu','Chi phí','Lợi nhuận'][j],rows.map(r=>r[key]==null?null:r[key]/1e6)))}
+    if(i===0)return {labels,note:result.missing?'Triệu VND · Tạm tính theo doanh thu đã ghi nhận':'Triệu VND',sets:['v','c','p'].map((key,j)=>series(['Doanh thu','Chi phí','Lợi nhuận'][j],rows.map(r=>r[key]==null?null:r[key]/1e6)))}
     const horizon=periodIndex===2?last(b):b
     const future=horizon>b?groups(dates(a,horizon),wk):buckets
     const forecastLabels=future===buckets?labels:future.map(ds=>wk(ds[0]).slice(5))

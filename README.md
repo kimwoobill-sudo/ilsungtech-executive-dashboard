@@ -1,6 +1,6 @@
 # IL-SUNG TECH · Executive Dashboard
 
-Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST dùng bản trên máy cho đến khi Admin đồng bộ lần đầu. Các khoản chi phí cố định và Viettech phân bổ theo lịch làm việc quản trị; mặc định thứ Hai đến thứ Bảy, nghỉ Chủ nhật. Lợi nhuận thực chỉ dùng chi phí đã nhập và doanh thu có đủ giá.
+Tổng quan mở ở Lũy kế tháng. Doanh thu thực lấy từ GMES qua hàm production. Chi phí, giờ công và ST dùng bản trên máy cho đến khi Admin đồng bộ lần đầu. Các khoản chi phí cố định và Viettech phân bổ theo lịch làm việc quản trị; mặc định thứ Hai đến thứ Bảy, nghỉ Chủ nhật. Khi GMES thiếu giá một phần, Tổng quan hiển thị lợi nhuận tạm tính theo [quy tắc tài chính](FINANCE_RULES.md).
 
 Các màn có nhãn Mô phỏng sử dụng dữ liệu minh họa. Không đưa dữ liệu nhân viên, file Excel nội bộ hoặc khóa riêng vào mã nguồn. Không dùng thiết bị chung để nhập thông tin lương. Đăng xuất không xóa dữ liệu nhập trên máy.
 

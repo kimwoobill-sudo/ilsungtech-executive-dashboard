@@ -119,3 +119,21 @@ test('Day and Week include meals after 20 and actual TV after 25 without carryin
  assert.equal(493650000-row.total,-18690000)
  assert.equal(week('2026-12-21','2026-12-22').total,row.total+daily('2026-12-22').total)
 })
+
+test('25/12 keeps cost breakdown and provisional margin with partially priced GMES revenue',async()=>{
+ const d='2026-12-25',days=[d],notes=[]
+ const ctx={days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
+  reportRange:async()=>({amount:617700000,missing:12,daily:[{date:d,amount:617700000}]}),
+  viewCosts:()=>({total:575970000,cost:[400000000,100000000,45970000,30000000]}),
+  sum:xs=>xs.reduce((a,b)=>a+b,0),finite:Number.isFinite,ratio:(p,v)=>100*p/v,
+  revenueFor:(a,b,v)=>({total:v}),warn:()=>{},red:'red',number:String,
+  root:{querySelectorAll:()=>[],querySelector:()=>({append:x=>notes.push(x)})}}
+ const run=new Function(...Object.keys(ctx),source.slice(source.indexOf('async function finance()'),source.indexOf('  const monthlyPoints='))+
+ source.slice(source.indexOf('async function spec(i)'),source.indexOf('    if(!rows.length)return {note:'))+'}};return Promise.all([financial,spec(7)])')
+ const [result,chart]=await run(...Object.values(ctx))
+ assert.equal(result.total.p,41730000)
+ assert.equal(result.rows[0].m.toFixed(2),'6.76')
+ assert.deepEqual(chart.amounts,[445970000,30000000,100000000,41730000])
+ assert.match(notes.join(''),/12 EA thiếu giá/)
+ assert.match(chart.note,/Tạm tính/)
+})
