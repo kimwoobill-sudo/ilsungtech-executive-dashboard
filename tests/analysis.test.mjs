@@ -67,3 +67,12 @@ test('Weekly totals preserve zero and distinguish missing Line Confirm',()=>{
  assert.deepEqual(helpers.weeklyPlan([{plan:0,n:0},{plan:5,n:6}]),[5,6])
  assert.deepEqual(helpers.weeklyPlan([{plan:null,n:7}]),[null,7])
 })
+test('Weekly actual retains six shifts when Sunday has no KPI and payroll OT',()=>{
+ const days=Array.from({length:6},()=>({plan:35000,n:33000,reportedQty:32000}))
+ const sunday={ot:74,offDay:true,plan:0,reportedQty:0}
+ assert.deepEqual(helpers.weeklyPlan([...days,sunday]),[210000,198000])
+ assert.deepEqual(helpers.weeklyPlan([...days,{plan:400}]),[210400,198000])
+ assert.deepEqual(helpers.weeklyPlan([{plan:1}]),[1,null])
+ assert.deepEqual(helpers.weeklyPlan([{plan:0,n:0,reportedQty:42}]),[0,0])
+ assert.deepEqual(helpers.weeklyPlan([{plan:20,outputs:[{output:8},{output:9}],reportedQty:15},{plan:2,reportedQty:3}]),[22,20])
+})

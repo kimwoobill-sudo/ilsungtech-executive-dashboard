@@ -1673,7 +1673,7 @@ function analysisDay(d,report,revenue){
  const amount=revenue?.amount,priced=revenue?.qty-(revenue?.missing||0)
  if(!Number.isFinite(amount))notes.push('Thiếu doanh thu')
  if(revenue?.missing)notes.push(revenue.missing+' EA thiếu giá')
- return {d,n,outputs:rows,salesModels:revenue?.models,normal,ot,auto,total,std,mh,st,unpriced:revenue?.missing||0,avgST:n&&std!=null?minutes/n:null,amount,
+ return {d,n,reportedQty:revenue?.qty,offDay:!working(d),outputs:rows,salesModels:revenue?.models,normal,ot,auto,total,std,mh,st,unpriced:revenue?.missing||0,avgST:n&&std!=null?minutes/n:null,amount,
   price:priced>0&&Number.isFinite(amount)?amount/priced:null,notes}
 }
 function analysisGroups(rows,period){
@@ -1909,7 +1909,13 @@ function renderAnalysis(root,rows,force,current){
     ['Chính thức','SV','Thời vụ'].map((name,j)=>[name,rows.map(r=>r.staff?.[j]??null),'bar']),'stack')
   }else{
    const pairs=weeks.map(w=>weeklyPlan(w.days))
-   chart('Kế hoạch và thực tế tuần (EA)','Line Confirm và sản lượng thực tế trong các ngày đã chọn. Cột thiếu dữ liệu ngày được để trống.',weeks.map(w=>w.key),
+   const missing=rows.filter(r=>weeklyActual(r)==null)
+   const recovered=rows.filter(r=>!Number.isFinite(r.n)&&weeklyActual(r)>0)
+   const note='Line Confirm và sản lượng thực tế trong các ngày đã chọn.'+
+    (missing.length?' * Thực tế chưa đủ, thiếu '+missing.map(r=>short(r.d)).join(', ')+'.':'')+
+    (recovered.length?' Bổ sung từ chi tiết model hoặc báo cáo doanh thu GMES cho '+recovered.length+' ngày.':'')+
+    (rows.some(r=>!Number.isFinite(r.plan))?' Để trống kế hoạch tuần nếu thiếu Line Confirm.':'')
+   chart('Kế hoạch và thực tế tuần (EA)',note,weeks.map(w=>w.key+(w.days.some(r=>weeklyActual(r)==null)?' *':'')),
     ['Kế hoạch','Thực tế'].map((name,j)=>[name,pairs.map(p=>p[j]),'bar']))
   }
   decorate()
@@ -1964,7 +1970,18 @@ function productivity(r){
   labor:unitLabor(r.d,r.n),profitEA:divide(profit,r.n),otRate:divide(100*r.ot,r.normal+r.ot),
   provisional:!!(cost.missing||cost.estimatedMeal||r.unpriced||r.auto==null)}
 }
+function weeklyActual(r){
+ if(Number.isFinite(r.n))return r.n
+ if(r.outputs?.length&&r.outputs.every(x=>Number.isFinite(x.output))){
+  const units=sum(r.outputs.map(x=>x.output))
+  if(units>0)return units
+ }
+ if(Number.isFinite(r.reportedQty)&&r.reportedQty>0)return r.reportedQty
+ if(r.offDay&&r.plan===0&&r.reportedQty===0)return 0
+ return null
+}
 function weeklyPlan(days){
- const total=k=>days.every(r=>Number.isFinite(r[k]))?sum(days.map(r=>r[k])):null
- return [total('plan'),total('n')]
+ const plan=days.length&&days.every(r=>Number.isFinite(r.plan))?sum(days.map(r=>r.plan)):null
+ const actual=days.map(weeklyActual).filter(Number.isFinite)
+ return [plan,actual.length?sum(actual):null]
 }
