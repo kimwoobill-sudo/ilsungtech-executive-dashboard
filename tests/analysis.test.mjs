@@ -42,3 +42,28 @@ test('Weekly profit includes adjustments, retains losses and avoids missing cost
  assert.equal(compute(null)(group).profit,null)
  assert.equal(compute(100e6)({...group,sales:0}).profit,null)
 })
+
+const helpers=new Function('sum','forecastModel','dailyCosts','revenueFor','unitLabor',
+ src.slice(src.indexOf('function staffAtWork('))+';return {staffAtWork,modelMix,weeklyPlan,productivity}')(
+ xs=>xs.reduce((a,b)=>a+b,0),x=>x.toUpperCase(),()=>({total:1200}),(_a,_b,x)=>({total:x}),()=>12)
+test('Attendance groups count workers across shifts, omitting absences',()=>{
+ const rows=[0,1,2,3].map(type=>({type,working:type+1,off:10}))
+ assert.deepEqual(helpers.staffAtWork({allRows:rows,rows:rows.slice(0,1)},x=>x),[1,4,5])
+ assert.equal(helpers.staffAtWork(null,x=>x),null)
+})
+test('Hourly profit includes machines but OT ratio excludes them',()=>{
+ const x=helpers.productivity({normal:8,ot:2,auto:10,total:20,n:100,amount:1000})
+ assert.deepEqual([x.revenueMH,x.costMH,x.profitMH,x.profitEA,x.otRate],[50,60,-10,-2,20])
+ assert.equal(helpers.productivity({normal:0,ot:0,total:0}).otRate,null)
+})
+test('Model mix sums repeated models and preserves totals in Other',()=>{
+ const outputs=Array.from({length:9},(_,i)=>({model:'m'+i,output:i+1}))
+ const result=helpers.modelMix([{outputs},{outputs:[{model:'M0',output:20}]}],'outputs')
+ assert.deepEqual(result[0],['M0',21])
+ assert.deepEqual(result.at(-1),['Khác',5])
+ assert.equal(result.reduce((n,x)=>n+x[1],0),65)
+})
+test('Weekly totals preserve zero and distinguish missing Line Confirm',()=>{
+ assert.deepEqual(helpers.weeklyPlan([{plan:0,n:0},{plan:5,n:6}]),[5,6])
+ assert.deepEqual(helpers.weeklyPlan([{plan:null,n:7}]),[null,7])
+})

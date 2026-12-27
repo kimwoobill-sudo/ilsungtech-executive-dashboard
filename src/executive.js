@@ -1673,7 +1673,7 @@ function analysisDay(d,report,revenue){
  const amount=revenue?.amount,priced=revenue?.qty-(revenue?.missing||0)
  if(!Number.isFinite(amount))notes.push('Thiếu doanh thu')
  if(revenue?.missing)notes.push(revenue.missing+' EA thiếu giá')
- return {d,n,normal,ot,auto,total,std,mh,st,unpriced:revenue?.missing||0,avgST:n&&std!=null?minutes/n:null,amount,
+ return {d,n,outputs:rows,salesModels:revenue?.models,normal,ot,auto,total,std,mh,st,unpriced:revenue?.missing||0,avgST:n&&std!=null?minutes/n:null,amount,
   price:priced>0&&Number.isFinite(amount)?amount/priced:null,notes}
 }
 function analysisGroups(rows,period){
@@ -1747,12 +1747,12 @@ function mountAnalysis(head){
    status.replaceChildren(detail)
   }
   try{await board.loadLibrary()}catch{if(current())status.textContent+=' · Không tải được biểu đồ'}
-  if(current())renderAnalysis(result,rows)
+  if(current())renderAnalysis(result,rows,force,current)
  }
  form.onsubmit=e=>{e.preventDefault();load(true)}
  load(false)
 }
-function renderAnalysis(root,rows){
+function renderAnalysis(root,rows,force,current){
  const two=x=>Number.isFinite(x)?x.toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2}):'—'
  const num=x=>Number.isFinite(x)?dec(x):'—'
  const goal=targetST()
@@ -1822,4 +1822,149 @@ function renderAnalysis(root,rows){
  canvases.forEach((c,i)=>{
   if(!analysisCharts[i].data.datasets[0].data.some(x=>x!=null))c.parentElement.insertAdjacentHTML('beforeend','<span>Chưa đủ dữ liệu</span>')
  })
+ const tabs=document.createElement('div')
+ tabs.className='analysisTabs'
+ const sections=[root.firstElementChild,document.createElement('div'),document.createElement('div')]
+ root.prepend(tabs)
+ const loaded=new Set([0])
+ const metrics=rows.map(productivity)
+ const datesShown=rows.map(r=>short(r.d).slice(0,5))
+ const palette=['#164eaa','#008561','#c55310','#8055ac','#357e96','#aa4162','#817522','#738395']
+ const values=key=>rows.map(r=>r[key]??null)
+ const metric=key=>metrics.map(r=>r[key])
+ const provisional=metrics.some(r=>r.provisional)?' Tạm tính theo dữ liệu đã ghi nhận.':''
+ function addChart(section,name,info,labels,series,style='line'){
+  section.insertAdjacentHTML('beforeend',panel(name,info))
+  const canvas=section.lastElementChild.querySelector('canvas')
+  if(!series.some(s=>s[1].some(Number.isFinite))){
+   canvas.parentElement.innerHTML='<span>Chưa đủ dữ liệu</span>'
+   return
+  }
+  const stacked=style==='stack',mix=style==='mix',dual=style==='dual'
+  const datasets=series.map(([label,data,type='line'],i)=>({
+   label,data,type,order:type==='bar'?2:1,yAxisID:dual&&i?'money':'y',
+   borderColor:palette[i],backgroundColor:mix?palette:palette[i],borderWidth:2,
+   pointRadius:3,maxBarThickness:44
+  }))
+  const scales={x:{stacked,grid:{display:false},ticks:{maxTicksLimit:8}},
+   y:{stacked,beginAtZero:datasets.some(d=>d.type==='bar'),title:{display:dual,text:'EA'}}}
+  if(dual)scales.money={position:'right',title:{display:true,text:'VND/EA'},grid:{drawOnChartArea:false}}
+  if(mix)for(const ds of datasets){delete ds.yAxisID;ds.borderColor='#fff'}
+  const chart=new Chart(canvas,{type:datasets[0].type,data:{labels,datasets},options:{
+   responsive:true,maintainAspectRatio:false,animation:false,locale:'vi-VN',
+   interaction:{mode:mix?'nearest':'index',intersect:false},
+   scales:mix?{}:scales,plugins:{legend:{display:mix||series.length>1,position:'bottom',labels:{boxWidth:12}},
+    tooltip:{callbacks:{label:ctx=>{
+     const suffix=mix?' · '+two(ctx.raw*100/sum(ctx.dataset.data))+'%':''
+     return ctx.dataset.label+' '+two(ctx.raw)+suffix
+    }}}}
+  }})
+  analysisCharts.push(chart)
+ }
+ async function extra(i){
+  const section=sections[i]
+  const chart=(...args)=>addChart(section,...args)
+  if(i===1){
+   chart('Giá trị mỗi MH (VND)','Doanh thu điều chỉnh, tổng chi phí và lợi nhuận chia tổng giờ gồm auto. Đường lợi nhuận dưới 0 là lỗ.'+provisional,datesShown,
+    [['Doanh thu/MH',metric('revenueMH'),'bar'],['Chi phí/MH',metric('costMH'),'bar'],['Lợi nhuận/MH',metric('profitMH')]])
+   chart('Chi phí nhân công (VND/EA)','Lương, Viettech và bảo hiểm chia sản lượng thực tế. Ngày thiếu chi phí nhân công để trống.',datesShown,[['VND/EA',metric('labor')]])
+   chart('Tỷ lệ OT (%)','Giờ OT chia tổng giờ thường và OT của nhân viên. Tỷ lệ cao cho thấy mức phụ thuộc vào tăng ca lớn.',datesShown,[['OT (%)',metric('otRate')]])
+  }else{
+   chart('Hiệu suất MH và ST (%)','So sánh hiệu suất tổng giờ gồm auto với hiệu suất ST từ GMES theo ngày.'+provisional,datesShown,[['MH (%)',values('mh')],['ST (%)',values('st')]])
+   chart('Sản lượng, giá bán và lợi nhuận/EA','Cột theo trục trái. Hai đường theo trục phải. Giá bán tính trên EA có giá, lợi nhuận tính trên toàn bộ EA thực tế.'+provisional,datesShown,
+    [['Sản lượng',values('n'),'bar'],['Giá bán',values('price')],['Lợi nhuận/EA',metric('profitEA')]],'dual')
+   for(const [key,title,unit] of [['outputs','sản lượng','EA'],['salesModels','doanh thu','triệu VND']]){
+    const mix=modelMix(rows,key)
+    const missing=rows.filter(r=>!r[key]?.length&&(key==='outputs'?r.n:r.amount)!==0).length
+    chart('Cơ cấu '+title+' theo model','Tỷ trọng theo '+unit+' trong kỳ. Chạm vào từng phần để xem giá trị và tỷ lệ.'+(missing?' Thiếu dữ liệu model '+missing+' ngày.':'')+(key==='salesModels'?' Chỉ gồm doanh thu sản xuất đã ghi nhận.':''),mix.map(x=>x[0]),[[unit,mix.map(x=>x[1]),'doughnut']],'mix')
+   }
+  }
+  decorate()
+  const message=document.createElement('p')
+  section.append(message)
+  message.className='sub'
+  message.textContent=i===1?'Đang tải chấm công…':'Đang tải kế hoạch Line Confirm…'
+  let cursor=0
+  async function worker(){
+   while(current()&&cursor<rows.length){
+    const r=rows[cursor++]
+    const response=await api(r.d,force,{report:i===1?'manpower':'line-confirm'}).catch(()=>null)
+    if(!current())return
+    if(i===1){
+     const hr=response?.manpower
+     r.staff=hr?.date===r.d?staffAtWork(hr,board.staffGroup):null
+     r.hrWarning=hr?.warning
+    }else r.plan=response?.lineConfirm??null
+   }
+  }
+  if(i===2||operations.supports(availableReports,'manpower'))await Promise.all(Array.from({length:3},worker))
+  if(!current())return
+  message.remove()
+  if(i===1){
+   const missing=rows.filter(r=>!r.staff).length
+   const warnings=rows.filter(r=>r.hrWarning).length
+   const note=(!operations.supports(availableReports,'manpower')?' Báo cáo nhân lực chưa khả dụng.':'')+(missing?' Thiếu chấm công '+missing+' ngày.':'')+(warnings?' Có cảnh báo chấm công '+warnings+' ngày.':'')
+   chart('Sản lượng trên người đi làm (EA/người)','EA thực tế chia số người đi làm trong các ca đã ghi nhận.'+note,datesShown,[['EA/người',rows.map(r=>r.staff&&sum(r.staff)>0&&Number.isFinite(r.n)?r.n/sum(r.staff):null)]])
+   chart('Cơ cấu nhân lực đi làm (người)','Mỗi cột là số người đi làm trong ngày. TV gồm thời vụ dài hạn và ngắn hạn.'+note,datesShown,
+    ['Chính thức','SV','Thời vụ'].map((name,j)=>[name,rows.map(r=>r.staff?.[j]??null),'bar']),'stack')
+  }else{
+   const pairs=weeks.map(w=>weeklyPlan(w.days))
+   chart('Kế hoạch và thực tế tuần (EA)','Line Confirm và sản lượng thực tế trong các ngày đã chọn. Cột thiếu dữ liệu ngày được để trống.',weeks.map(w=>w.key),
+    ['Kế hoạch','Thực tế'].map((name,j)=>[name,pairs.map(p=>p[j]),'bar']))
+  }
+  decorate()
+ }
+ ;['Tổng hợp','Hiệu quả nhân lực','Hiệu quả sản xuất'].forEach((label,i)=>{
+  const button=document.createElement('button')
+  button.textContent=label
+  tabs.append(button)
+  if(i){sections[i].className='analysisGrid';root.append(sections[i])}
+  button.onclick=()=>{
+   root.dataset.activeGroup=i
+   sections.forEach((section,j)=>{
+    section.hidden=i!==j
+    tabs.children[j].classList.toggle('primary',i===j)
+    tabs.children[j].setAttribute('aria-pressed',String(i===j))
+   })
+   if(!loaded.has(i)){loaded.add(i);extra(i)}
+   analysisCharts.forEach(c=>{if(sections[i].contains(c.canvas))c.resize()})
+  }
+ })
+ tabs.children[Number(root.dataset.activeGroup)||0].click()
+}
+
+function staffAtWork(report,group){
+ const source=report?.allRows??report?.rows
+ if(!source?.length)return null
+ const counts=[0,0,0]
+ for(const r of source){
+  if(!Number.isSafeInteger(r.working)||r.working<0)return null
+  const i=group(r.type)
+  counts[i===0?0:i===3?1:2]+=r.working
+ }
+ return counts
+}
+function modelMix(rows,key){
+ const totals=new Map()
+ for(const dayRow of rows){
+  for(const item of dayRow[key]||[]){
+   if(!Number.isFinite(item.output)||item.output<=0)continue
+   const model=forecastModel(item.model)||'Chưa rõ'
+   totals.set(model,(totals.get(model)||0)+item.output)
+  }
+ }
+ const sorted=[...totals].sort((a,b)=>b[1]-a[1])
+ return sorted.length<=8?sorted:[...sorted.slice(0,7),['Khác',sum(sorted.slice(7).map(x=>x[1]))]]
+}
+function productivity(r){
+ const cost=dailyCosts(r.d),amount=revenueFor(r.d,r.d,r.amount).total
+ const profit=Number.isFinite(amount)&&Number.isFinite(cost.total)&&(!r.unpriced||r.amount>0)?amount-cost.total:null
+ const divide=(n,d)=>Number.isFinite(n)&&d>0?n/d:null
+ return {revenueMH:divide(amount,r.total),costMH:divide(cost.total,r.total),profitMH:divide(profit,r.total),
+  labor:unitLabor(r.d,r.n),profitEA:divide(profit,r.n),otRate:divide(100*r.ot,r.normal+r.ot),
+  provisional:!!(cost.missing||cost.estimatedMeal||r.unpriced||r.auto==null)}
+}
+function weeklyPlan(days){
+ const total=k=>days.every(r=>Number.isFinite(r[k]))?sum(days.map(r=>r[k])):null
+ return [total('plan'),total('n')]
 }

@@ -81,3 +81,8 @@ aside{overflow-y:auto}
 .otGuide{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
 .otGuide>span{padding:9px;background:#f1f6fc;border-radius:8px}
 .otGuide b{display:block;color:#113766}
+.analysisTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.analysisTabs button{padding:9px 12px}
+#analysisResult [hidden]{display:none!important}
+#analysisResult .analysisGrid article{position:relative}
+#analysisResult .analysisGrid article.enlarged{position:fixed}

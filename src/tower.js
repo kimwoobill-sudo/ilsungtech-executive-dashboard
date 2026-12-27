@@ -572,7 +572,7 @@ const board=(()=>{
    dialog.addEventListener('close',()=>chart.destroy(),{once:true})
   }
  }
- return {stop,mount,loadLibrary,details:false,more(i){
+ return {stop,mount,loadLibrary,staffGroup,details:false,more(i){
   this.details=true;mode=i
   if(i)sample=false
   draw()
