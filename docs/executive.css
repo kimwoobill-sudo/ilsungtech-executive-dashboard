@@ -86,3 +86,23 @@ aside{overflow-y:auto}
 #analysisResult [hidden]{display:none!important}
 #analysisResult .analysisGrid article{position:relative}
 #analysisResult .analysisGrid article.enlarged{position:fixed}
+/* Align analytics controls independently of the shared form styles. */
+#analytics>form{display:grid;grid-template-columns:185px 185px max-content;align-items:end;gap:12px}
+#analytics>form label{margin:0;display:grid;gap:8px}
+#analytics>form input{box-sizing:border-box;width:100%;min-width:0;height:46px;margin:0}
+#analytics>form button{height:46px;margin:0;padding:0 18px;white-space:nowrap;align-self:end}
+#analytics>[role=status]{margin:16px 0;line-height:1.55;overflow-wrap:anywhere}
+#analytics .analysisTabs{flex-wrap:nowrap}
+#analytics .analysisTabs button{margin:0;white-space:nowrap}
+@media(max-width:600px){
+ #analytics>form{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+ #analytics>form button{grid-column:1/-1;width:100%}
+ #analytics>form label{font-size:14px}
+ #analytics>form input{font-size:14px;padding:8px}
+ #analytics .analysisTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #analytics .analysisTabs button{min-width:0;padding:10px 4px;font-size:13px}
+ #analytics .analysisTabs button:nth-child(2){font-size:0}
+ #analytics .analysisTabs button:nth-child(2)::after{content:'Nhân lực';font-size:13px}
+ #analytics .analysisTabs button:nth-child(3){font-size:0}
+ #analytics .analysisTabs button:nth-child(3)::after{content:'Sản xuất';font-size:13px}
+}

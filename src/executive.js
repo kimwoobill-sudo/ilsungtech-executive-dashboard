@@ -1923,6 +1923,7 @@ function renderAnalysis(root,rows,force,current){
  ;['Tổng hợp','Hiệu quả nhân lực','Hiệu quả sản xuất'].forEach((label,i)=>{
   const button=document.createElement('button')
   button.textContent=label
+  button.setAttribute("aria-label",label)
   tabs.append(button)
   if(i){sections[i].className='analysisGrid';root.append(sections[i])}
   button.onclick=()=>{
