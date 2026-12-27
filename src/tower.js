@@ -29,7 +29,8 @@ const board=(()=>{
   const quarter=d.slice(0,5)+String(Math.floor((Number(d.slice(5,7))-1)/3)*3+1).padStart(2,'0')+'-01'
   const a=[d,monday,first(d),d.slice(0,4)+'-01-01',start,quarter][i]
   const until=[d,day(monday,6),d,d.slice(0,4)+'-12-31',end,last(day(quarter,65))][i]
-  return [a,until>today?today:until]
+  const limit=i===2?day(today,-1):today
+  return [a,until>limit?limit:until]
  }
  function groups(ds,key){
   const map=new Map()
@@ -111,7 +112,7 @@ const board=(()=>{
  }
  function mount(toggle){
   data=readLocal('cost',data)
-  const mobileNames=['Tổng quan','Tác vụ','Tài chính','Sản xuất','Chất lượng','Loss','Nhân lực','Quản trị']
+  const mobileNames=['Tổng quan','Phân tích','Tác vụ','Tài chính','Sản xuất','Chất lượng','Loss','Nhân lực','Quản trị']
   document.querySelectorAll('#nav button').forEach((btn,i)=>{
    const full=btn.lastChild.textContent
    btn.lastChild.remove()
@@ -120,7 +121,7 @@ const board=(()=>{
   const demo=sample,when=anchor||today
   const byWorkDate=periodIndex===0||periodIndex===1
   if(periodIndex===4)mode=5
-  const [a,b]=bounds(when,periodIndex),days=dates(a,b)
+  const [a,b]=bounds(when,periodIndex),days=b<a?[]:dates(a,b)
   const root=document.createElement('section')
   root.id='tower'
   $('app').replaceChildren(root)
@@ -148,6 +149,13 @@ const board=(()=>{
    if(!install)return alert('iPhone/iPad: mở bằng Safari → Chia sẻ → Thêm vào Màn hình chính. Android hoặc máy tính: mở menu Chrome/Edge → Cài đặt ứng dụng hoặc Tạo lối tắt.')
    await install.prompt();install=null
   }
+  if(b<a){
+   root.querySelector('.tdate').textContent='Tháng này chưa có ngày sản xuất đã kết thúc (D−1).'
+   root.querySelector('.tkpis').remove()
+   root.querySelector('.tgrid').remove()
+   return
+  }
+  if(periodIndex===2&&when===today)root.querySelector('.tdate').append(' · Chốt D−1')
   const warnings=new Map()
   function warn(k,msg,color=orange){
    if(!valid())return
@@ -564,7 +572,7 @@ const board=(()=>{
    dialog.addEventListener('close',()=>chart.destroy(),{once:true})
   }
  }
- return {stop,mount,details:false,more(i){
+ return {stop,mount,loadLibrary,details:false,more(i){
   this.details=true;mode=i
   if(i)sample=false
   draw()

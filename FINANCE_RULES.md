@@ -1,5 +1,9 @@
 # Quy tắc tài chính của Executive Dashboard
 
+## Mốc chốt tháng
+
+Ngày D là ngày sản xuất hiện tại, đổi lúc 08:00 giờ Việt Nam. Tổng quan Tháng, Revenue Simulation Lũy kế thực tế và Doanh thu sản xuất Lũy kế tháng chốt đồng thời đến hết D−1. Ngày đã qua được chọn vẫn tính đến hết ngày chọn. Tháng đã kết thúc tính trọn tháng khi xem lũy kế tháng. Ngày đầu tháng hiển thị chưa có ngày đã chốt. Forecast tháng giữ nguyên toàn tháng. Ngày và Tuần giữ nguyên cách theo dõi trong ngày.
+
 ## Chi phí theo ngày và kỳ
 
 - Tổng quan Ngày và Tuần dùng chi phí theo ngày làm việc. Mỗi ngày trong tuần phải khớp khi mở riêng ngày đó. Ghi nhận lương thời vụ cả sau ngày 25 và suất ăn cả sau ngày 20. Với dữ liệu suất ăn nhập theo ngày, nếu thiếu sau ngày 20 thì dùng ngày làm việc có số liệu gần nhất trong kỳ suất ăn và ghi ngày tham chiếu.
@@ -28,3 +32,9 @@ Chạy trong Bash từ thư mục gốc dự án.
 ```bash
 node --test tests/{finance-sync,forecast,simulation-cycles,calendar,labor,tower}.test.mjs
 ```
+
+### Phân tích sản xuất
+- Giờ chuẩn = Σ (ST phút/EA có hiệu lực trong ngày × EA thực tế từng model) / 60. Giữ nguyên độ chính xác khi tính, hiển thị ST với hai chữ số thập phân.
+- Viettech lưu theo tuần ISO dưới dạng [chi phí, số máy auto, giờ/máy/ngày]. Chỉ số đầu dùng để phân bổ chi phí. Giờ auto cộng một lần mỗi ngày làm việc theo lịch, kể cả tuần giao tháng. Bản cũ chỉ có chi phí thì MH tạm tính theo giờ nhân công và cảnh báo thiếu auto.
+- MH = tổng giờ chuẩn / tổng (giờ thường + OT + giờ auto) của các ngày có đủ giờ và ST. Không lấy trung bình các tỷ lệ ngày. Nếu thiếu ST, ghi rõ model.
+- Giá bán theo ngày = doanh thu sản xuất GMES / EA có giá. Tổng doanh thu tuần chỉ cộng các ngày thuộc khoảng đã chọn, không gồm chuyển kỳ hay trừ phế.

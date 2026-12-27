@@ -137,3 +137,20 @@ test('25/12 keeps cost breakdown and provisional margin with partially priced GM
  assert.match(notes.join(''),/12 EA thiếu giá/)
  assert.match(chart.note,/Tạm tính/)
 })
+
+test('month closes at D-1 while Day, Week, past dates and full forecast retain their end dates',()=>{
+ const src=readFileSync(new URL('../src/executive.js',import.meta.url),'utf8')
+ const range=new Function('day','last','today','month','simMode',src.slice(src.indexOf('function ledgerRange('),src.indexOf('async function actualRevenueRows('))+';return ledgerRange()')
+ const overview=new Function('day','first','last','today','start','end',source.slice(source.indexOf('function bounds('),source.indexOf('function groups('))+';return bounds')
+ for(const d of ['2026-12-27','2026-12-31','2026-12-02','2027-01-01','2024-03-01']){
+  const period=overview(day,first,last,d)
+  assert.deepEqual(period(d,2),[first(d),day(d,-1)])
+  assert.equal(period(d,0)[1],d)
+  assert.equal(period(d,1)[1],d)
+  assert.equal(range(day,last,d,d.slice(0,7),'actual').b,day(d,-1))
+  assert.equal(range(day,last,d,d.slice(0,7),'forecast').b,last(d))
+  const past=day(first(d),-1)
+  assert.equal(range(day,last,d,past.slice(0,7),'actual').b,past)
+  assert.equal(period(past,2)[1],past)
+ }
+})

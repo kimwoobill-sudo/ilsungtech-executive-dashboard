@@ -69,3 +69,12 @@ aside{overflow-y:auto}
 .workCalendar input:focus-visible+span{outline:3px solid #1eb479}
 .workCalendar output{font-size:13px;color:#087750}
 .opTools,.opImport{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:16px 0}.opTools a{color:#1356a4;font-size:14px}.opTools button{margin-left:auto}.opImport textarea,#opPreview{width:100%;min-width:0;overflow:auto}.opImport textarea{padding:14px;border:1px solid #cbd9ea;border-radius:12px;font:15px/1.6 monospace;tab-size:12}.opImport input{width:auto;max-width:100%}.opBars{display:grid;gap:14px;max-height:410px;overflow:auto}.opBars .row{justify-content:space-between}.opBars .split{height:8px;background:#edf3fa;border-radius:8px;overflow:hidden;margin-top:7px}.opGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}@media(max-width:800px){.opGrid{grid-template-columns:1fr}}
+#analytics form{display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-start;gap:12px}
+#analytics label{display:grid;gap:5px;min-width:0}
+.analysisGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.analysisGrid article{min-width:0;margin:0;display:flex;flex-direction:column}
+.analysisGrid select{align-self:flex-start;margin:0 0 12px}
+.analysisPlot{position:relative;height:280px;min-width:0}
+.analysisPlot span{position:absolute;top:45%;left:50%;transform:translateX(-50%);background:white;padding:6px;white-space:nowrap}
+#analysisResult td,#analysisResult th{white-space:nowrap}
+@media(max-width:980px){.analysisGrid{grid-template-columns:minmax(0,1fr)}.analysisPlot{height:245px}}

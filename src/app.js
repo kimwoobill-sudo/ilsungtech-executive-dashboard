@@ -281,18 +281,25 @@ function render(data,old,read,valid,onShift){
  }
  async function revenue(){
  const id=++request,period=revMode.value
- const before=period==='day'?prev:previousPeriod(d)
+ const cutoff=productionDay()
+ const through=period==='month'&&d>=cutoff?previous(cutoff):d
+ if(through.slice(0,7)!==d.slice(0,7)){
+  revenueBody.textContent='Chưa có ngày sản xuất đã kết thúc trong tháng này (D−1).'
+  pricing([],'Chưa có kỳ đã chốt')
+  return
+ }
+ const before=period==='day'?prev:previousPeriod(through)
  revenueBody.textContent='Đang tải doanh thu…'
  pricing([],'Đang kiểm tra giá…')
  if(!data.revenueAvailable){revenueBody.textContent='Cần cập nhật hàm production trên Supabase để đọc doanh thu.';pricing([],'Chưa kết nối');return}
  try{
  const get=async day=>(await read(day,true,{report:'revenue',period})).revenue
- const a=period==='day'?await dayRevenue():await get(d),b=await get(before).catch(()=>null)
+ const a=period==='day'?await dayRevenue():await get(through),b=await get(before).catch(()=>null)
  if(!valid()||id!==request)return
  revenueBody.replaceChildren()
  const dates=add(revenueBody,'div','','key')
  const label=x=>period==='month'?'01 → '+vn(x):vn(x)
- add(dates,'b','● '+label(d));if(b)add(dates,'b','● '+label(before))
+ add(dates,'b','● '+label(through));if(b)add(dates,'b','● '+label(before))
  add(dates,'span','Đơn vị triệu VND · Theo sản lượng đã ghi nhận')
  let metrics=add(revenueBody,'div','','revMetrics')
  for(const [name,v] of [['Doanh thu',num(a.amount/1e6)],['So với kỳ trước',b?change(diff(a.amount,b.amount)):'Thiếu dữ liệu'],['VND / EA',a.missing?'Thiếu giá':num(a.price)],['Sản lượng tính giá · EA',num(a.qty-a.missing)]]){
@@ -302,7 +309,7 @@ function render(data,old,read,valid,onShift){
  if(period==='month'&&a.daily.length)plot(revenueBody,a.daily.map(r=>vn(r.date).slice(0,5)),[a.daily.map(r=>r.amount/1e6)])
  add(revenueBody,'h3','Doanh thu theo model')
  bars(revenueBody,a.models,b?.models||[],'model',!!b,false,'tr VND')
- const issue=a.missing?[[label(d),num(a.missing)+' EA chưa có giá']]:[]
+ const issue=a.missing?[[label(through),num(a.missing)+' EA chưa có giá']]:[]
  pricing(issue,a.qty?'Đủ giá kỳ chọn':'Chưa có sản lượng')
  }catch{if(id===request){revenueBody.textContent='Không đọc được báo cáo doanh thu GMES. Kiểm tra quyền NextERP.';pricing([],'Chưa kiểm tra được')}}
  }
