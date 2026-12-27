@@ -170,7 +170,7 @@ test('partial prices preserve GMES revenue and list only unresolved forecast EA 
  ])
 })
 test('remaining BCD uses latest same-model weighted order price across weeks before ST',()=>{
- const prices=new Function(src.slice(src.indexOf('function planPrices('),src.indexOf('function bcdWeek('))+';return planPrices')()
+ const prices=new Function(src.slice(src.indexOf('function forecastModel('),src.indexOf('function bcdWeek('))+';return planPrices')()
  const ref=prices([['2026-12-14',10000,1],['2026-12-18',12000,1],['2026-12-18',16000,3],['2026-12-22',18000,1]].map(([day,price,qty])=>({model,day,price,qty})))
  const row=allocate(input([],100),work,()=>null,()=>null,ref).days[0]
  assert.equal(row.amount,1500000)
@@ -178,4 +178,13 @@ test('remaining BCD uses latest same-model weighted order price across weeks bef
  assert.equal(ref('B',start),null)
  assert.equal(ref(model,'2027-01-01'),null)
  assert.equal(allocate(input([order(100,17000)],100),work,()=>null,()=>null,ref).days[0].amount,1700000)
+})
+test('match NextERP spacing without mixing MAIN and SUB prices or remaining quantities',()=>{
+ const raw=input([],0)
+ raw.bcd=['F731SUB','F731MAIN','F776MAIN','F776SUB','S947'].map(model=>({model,qty:100,weights:raw.days.map(()=>1)}))
+ raw.orders=['F731 Sub','f731 main','F776  MAIN','F776\u00a0Sub','S 947'].map((model,i)=>({model,day:start,qty:10*(i+1),price:10000+i*1000}))
+ const rows=allocate(raw,work,()=>null,()=>null).days
+ assert.equal(rows.reduce((n,r)=>n+r.amount,0),6000000)
+ assert.equal(rows.reduce((n,r)=>n+r.missingQty,0),0)
+ assert.equal(rows[1].amount,4100000/5)
 })

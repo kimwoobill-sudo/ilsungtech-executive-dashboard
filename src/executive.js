@@ -127,7 +127,7 @@ function saveSetup(f){
   [values[0],values[1]]=[values[1],values[0]]
   values.splice(2,0,...monthlyGoals(f.dataset.key.slice(5)).slice(2,6))
  }
- try{putPlan(f.dataset.key,values);resetOverview();out.textContent='Đã lưu trên trình duyệt này.'}
+ try{putPlan(f.dataset.key,values);delete f.dataset.financeEdit;resetOverview();out.textContent='Đã lưu trên trình duyệt này.'}
  catch{out.textContent='Không lưu được. Kiểm tra quyền lưu dữ liệu.'}
 }
 function setupPanel(m){
@@ -664,6 +664,7 @@ function saveCalendar(f){
  const days=Array.from(f.querySelectorAll(':checked'),x=>+x.value)
  if(!days.length){f.querySelector('output').textContent='Chọn ít nhất một ngày.';return}
  putPlan('calendar'+month,days)
+ delete f.dataset.financeEdit
  resetOverview()
  document.querySelector('form[data-key="'+month+'"] input').value=days.length
  refreshRegister()
@@ -1023,6 +1024,7 @@ window.openDashboard=(id,read,loaded,show,target,growth,canEdit,remote,rpc)=>{
  document.body.classList.remove('locked')
  realModels=[...new Set(loaded.rows.map(x=>x.model).filter(Boolean))]
  resetOverview()
+ if(!firstOpen)financeSync.accept(remote,rpc)
  if(firstOpen)route()
  else if(page===2||page===8)show(page===2?'production':'action')
  else if(page===0)draw()
@@ -1178,9 +1180,13 @@ function splitEA(total,weights){
   return qty
  })
 }
+function forecastModel(value){
+ return String(value??'').replace(/\s+/g,'').toUpperCase()
+}
 function planPrices(orders){
  const models=new Map()
- for(const {model,day,price,qty} of orders){
+ for(const {model:name,day,price,qty} of orders){
+  const model=forecastModel(name)
   if(!model||!Number.isFinite(price)||price<=0||!(qty>0))continue
   if(!models.has(model))models.set(model,new Map())
   const byDay=models.get(model),entry=byDay.get(day)??{qty:0,value:0}
@@ -1189,7 +1195,7 @@ function planPrices(orders){
   byDay.set(day,entry)
  }
  return (model,d)=>{
-  const byDay=models.get(model)
+  const byDay=models.get(forecastModel(model))
   if(!byDay)return null
   const date=[...byDay.keys()].filter(x=>x<=d&&x.slice(0,4)===d.slice(0,4)).sort().at(-1)
   const entry=byDay.get(date)
@@ -1201,12 +1207,13 @@ function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPr
  const rows=days.map(day=>({day,source,planned:fixed.has(day),qty:0,amount:0,missingQty:0,issues:[],planPriceQty:0}))
  const open=days.map(d=>!fixed.has(d)&&working(d))
  for(const r of bcd){
-  const entry=models.get(r.model)??{model:r.model,qty:0,minutes:0,complete:true,weights:days.map(()=>0)}
+  const model=forecastModel(r.model)
+  const entry=models.get(model)??{model,qty:0,minutes:0,complete:true,weights:days.map(()=>0)}
   entry.qty+=r.qty
   if(r.st>0)entry.minutes+=r.qty*r.st
   else entry.complete=false
   entry.weights=entry.weights.map((v,i)=>v+r.weights[i])
-  models.set(r.model,entry)
+  models.set(model,entry)
  }
  function add(row,model,qty,price){
   if(!qty)return
@@ -1228,8 +1235,9 @@ function bcdWeek({days,source,bcd,orders},working,standard,rate,reference=planPr
  }
  const booked=new Map()
  for(const order of orders){
-  add(rows[days.indexOf(order.day)],order.model,order.qty,order.price)
-  booked.set(order.model,(booked.get(order.model)||0)+order.qty)
+  const model=forecastModel(order.model)
+  add(rows[days.indexOf(order.day)],model,order.qty,order.price)
+  booked.set(model,(booked.get(model)||0)+order.qty)
  }
  const list=[...models.values()]
  const remain=Math.max(0,list.reduce((n,m)=>n+m.qty,0)-orders.reduce((n,r)=>n+r.qty,0))
@@ -1270,7 +1278,7 @@ function priceWarning(rows){
 }
 function dashboardWeek(raw,reference){
  if(!raw?.bcd)return raw
- const week=bcdWeek(raw,working,(model,d)=>historyST.filter(x=>x.m.trim().toUpperCase()===model&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).at(-1)?.v,y=>data['processing'+y]?.[0],reference)
+ const week=bcdWeek(raw,working,(model,d)=>historyST.filter(x=>forecastModel(x.m)===model&&x.d<=d).sort((a,b)=>a.d.localeCompare(b.d)).at(-1)?.v,y=>data['processing'+y]?.[0],reference)
  week.total=week.days.every(r=>r.qty!=null)?week.days.reduce((n,r)=>n+r.qty,0):null
  return week
 }
