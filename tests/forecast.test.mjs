@@ -111,7 +111,7 @@ function input(orders=[],qty=207249,st_unit=4,selected=start){
  const detail={rows:[{vendor,model,qty,st_unit,days:{[selected]:[100,0]}},{vendor:'OTHER',model,qty:200000}]}
  return factoryWeek(start,{selected,detail},{rows:orders})
 }
-const order=(planned_qty,custom_gmes_price,plan_date=start)=>({model,planned_qty,custom_gmes_price,plan_date})
+const order=(planned_qty,custom_gmes_price,plan_date=start)=>({model,planned_qty,custom_gmes_price,plan_date,produced_qty:0})
 const work=d=>new Date(d).getUTCDay()!==0
 const projectWeek=raw=>allocate(raw,work,()=>null,()=>3400).days
 test('uploaded BCD only, nearest week wins with earlier tie, target dates keep GMES',()=>{
@@ -221,4 +221,25 @@ test('W53 daily BCD preserves the precise month assignment and explicit zero day
  assert.equal(total(rows.slice(0,4)),178100*4*3445)
  assert.equal(total(rows.slice(4)),0)
  assert.equal(total(rows),178100*4*3445)
+})
+
+test('Production Plan keeps Completed and TECO output on plan date even without planned EA',()=>{
+ const rows=['Completed','TECO'].map(status=>({...order(0,10),status,produced_qty:5,prod_revenue:50,shift_date:'2026-12-22'}))
+ const {actuals}=input(rows)
+ assert.deepEqual(actuals[0],{day:start,qty:10,amount:100,missing:0})
+ assert.equal(actuals[1].qty,0)
+})
+test('cancelled documents excluded and unpriced actual EA preserved',()=>{
+ const row={...order(8,null),produced_qty:6,prod_revenue:0}
+ assert.deepEqual(input([row,{...row,plan_docstatus:2}]).actuals[0],{day:start,qty:6,amount:0,missing:6})
+})
+test('missing production fields cannot silently become zero',()=>{
+ assert.throws(()=>input([{...order(10,5),produced_qty:undefined}]),/output/)
+ assert.throws(()=>input([{...order(10,5),produced_qty:2}]),/revenue/)
+})
+test('forecast reads only Production Plan actuals within selected dates, including past zeros',()=>{
+ const read=new Function(src.slice(src.indexOf('function planActuals('),src.indexOf('async function fetchForecast('))+';return planActuals')()
+ const w=input([{...order(6,10),produced_qty:4,prod_revenue:40}])
+ assert.deepEqual([...read([w],'2026-12-22','2026-12-23','2026-12-23')],[['2026-12-22',{qty:0,amount:0,missing:0}]])
+ assert.throws(()=>read([{days:w.days}]),/Production Plan/)
 })

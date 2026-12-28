@@ -45,3 +45,7 @@ node --test tests/{finance-sync,forecast,simulation-cycles,calendar,labor,tower}
 - Ví dụ W53 năm 2026 chỉ cộng các ngày 28–31/12 vào tháng 12. Sản lượng ngày 01–03/01 thuộc tháng 1.
 - Ngày đã có kế hoạch GMES tiếp tục dùng kế hoạch đó. Ngày đã kết thúc dùng thực tế, ngày đang chạy dùng mức lớn hơn giữa thực tế và kế hoạch.
 - Nhánh dữ liệu BCD chỉ có tổng tuần vẫn là dữ liệu dự phòng. Cần đối chiếu API với màn Input BCD trước khi xác nhận số forecast thực tế.
+
+### Thực tế trong Forecast
+- Cộng Production Q’ty (produced_qty) và Doanh thu sản xuất (prod_revenue) theo Plan Date của Production Plan. Giữ PO Completed và TECO kể cả khi kế hoạch bằng 0. Loại chứng từ hủy. Dòng thiếu giá vẫn tính EA và báo thiếu giá.
+- Chỉ tính ngày thuộc kỳ đã chọn. Ngày đã kết thúc không có sản lượng ghi nhận 0. Ngày đang chạy giữ quy tắc so sánh với kế hoạch. Không thay bằng Actual Production theo ca.

@@ -494,7 +494,7 @@ function forecastAudit(rows){
  const fallback=rows.some(r=>!r.actual&&r.source?.qty>0&&!r.source.planned&&!r.source.bcdRate)
  const lines=rows.map(r=>{
   const p=r.source
-  const source=r.actual?'GMES':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
+  const source=r.actual?'Production Plan · Plan Date':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
   const prices=!p?.qty?'—':p.missingQty?'Thiếu giá '+fmt(p.missingQty)+' EA':p.bcdRate?'ST × '+fmt(p.bcdRate)+' đ/phút (BCD)':p.planPriceQty===p.qty?'Production Plan':p.planPriceQty?'GMES + ST':'ST × đơn giá Quản trị'
   return [short(r.d),source,prices+(p?.referenceQty?" · Giá cùng model "+fmt(p.referenceQty)+" EA":""),p?fmt(p.qty):'—',p&&Number.isFinite(p.amount)?fmt(p.amount):'—',Number.isFinite(r.qty)?fmt(r.qty):'—',Number.isFinite(r.amount)?fmt(r.amount):'—']
  })
@@ -1319,32 +1319,21 @@ function dashboardWeek(raw,reference){
  return week
 }
 if(typeof window!=="undefined")window.dashboardWeek=dashboardWeek
-async function legacyForecast(a,b,valid){ const ds=dates(a,b)
- // Seven-day strides plus the final day cover both partial weeks regardless of ERP week boundaries.
- const probes=[...new Set([...ds.filter((_,i)=>i%7===0),b])]
- const actualThrough=[b,today].sort()[0]
- const getWeek=async d=>(await api(d,true,{report:'forecast'})).forecast
- const [weeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null)])
- if(!valid())return
- if(!weeks.some(w=>w?.days.some(x=>Number.isFinite(x.qty)))){
- for(let i=1;i<=4;i++){
- const priorWeek=await getWeek(day(a,-7*i))
- if(!valid())return
- if(priorWeek?.days.some(x=>Number.isFinite(x.qty))){weeks.push(priorWeek);break}
+function planActuals(rawWeeks,a,through,today){
+ const actual=new Map()
+ for(const week of rawWeeks){
+  if(!Array.isArray(week.actuals)||week.actuals.length!==7)throw Error('Thiếu dữ liệu Production Plan.')
+  for(const [i,{day:d,qty,amount,missing}] of week.actuals.entries()){
+   if(d!==week.days[i]||![qty,amount,missing].every(n=>Number.isFinite(n)&&n>=0))throw Error('Production Plan không hợp lệ.')
+   if(d>=a&&d<=through&&(d<today||qty>0))actual.set(d,{qty,amount,missing})
+  }
  }
- }
- const actualResult=a<=actualThrough?await actualRevenueRows(actualThrough.slice(0,8)+'01',actualThrough,valid,report?.revenue):{rows:[],missing:0}
- if(!valid())return
- const actual=new Map(actualResult.rows.filter(r=>r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
- const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
- if(!valid())return
- const r=report?.revenue
- return {legacy:true,weeks,outputs,actual,actualThrough,missing:actualResult.missing,price:r?.qty>0&&!r.missing&&Number.isFinite(r.amount)?r.amount/r.qty:null}
+ return actual
 }
 async function fetchForecast(a,b,valid){
  const initial=(await api(a,true,{report:'forecast'})).forecast
  if(!valid())return
- if(!initial?.bcd)return legacyForecast(a,b,valid)
+ if(!initial?.bcd)throw Error('Thiếu dữ liệu Production Plan.')
 
  const probes=[...new Set(dates(a,b).map(d=>day(d,-((new Date(d).getUTCDay()+6)%7))))]
  const actualThrough=[b,today].sort()[0]
@@ -1353,7 +1342,7 @@ async function fetchForecast(a,b,valid){
   if(!raw?.bcd)throw Error('BCD')
   return raw
  }
- const [rawWeeks,report]=await Promise.all([Promise.all(probes.map(getWeek)),a<=actualThrough?api(actualThrough,true,{report:'revenue',period:'month'}).catch(()=>null):null])
+ const rawWeeks=await Promise.all(probes.map(getWeek))
  if(!valid())return
  // Older production functions expose BCD rows but omit the weekly processing rate.
  const currentMonday=day(today,-((new Date(today).getUTCDay()+6)%7))
@@ -1366,12 +1355,12 @@ async function fetchForecast(a,b,valid){
  }
  const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
  const weeks=rawWeeks.map(raw=>dashboardWeek(raw,reference))
- const actualResult=a<=actualThrough?await actualRevenueRows(actualThrough.slice(0,8)+'01',actualThrough,valid,report?.revenue):{rows:[],missing:0}
- if(!valid())return
- const actual=new Map(actualResult.rows.filter(r=>r.d<today||r.hasAmount||r.available||r.amount!==0).map(r=>[r.d,r]))
- const outputs=Object.fromEntries(actualResult.rows.map(r=>[r.d,r.qty]))
- if(!valid())return
- return {weeks,outputs,actual,actualThrough,missing:actualResult.missing,productionDay:today}
+ const actual=planActuals(rawWeeks,a,actualThrough,today)
+ const outputs=Object.fromEntries([...actual].map(([d,r])=>[d,r.qty]))
+ const fc={weeks,outputs,actual,actualThrough,productionDay:today}
+ const rows=forecastRows(projectDays(a,b,weeks,outputs,actual),fc)
+ fc.missing=rows.reduce((n,r)=>n+(r.actual?r.missing:0),0)
+ return fc
 }
 async function loadForecast(a,b){
  const id=++revision
