@@ -38,3 +38,10 @@ node --test tests/{finance-sync,forecast,simulation-cycles,calendar,labor,tower}
 - Viettech lưu theo tuần ISO dưới dạng [chi phí, số máy auto, giờ/máy/ngày]. Chỉ số đầu dùng để phân bổ chi phí. Giờ auto cộng một lần mỗi ngày làm việc theo lịch, kể cả tuần giao tháng. Bản cũ chỉ có chi phí thì MH tạm tính theo giờ nhân công và cảnh báo thiếu auto.
 - MH = tổng giờ chuẩn / tổng (giờ thường + OT + giờ auto) của các ngày có đủ giờ và ST. Không lấy trung bình các tỷ lệ ngày. Nếu thiếu ST, ghi rõ model.
 - Giá bán theo ngày = doanh thu sản xuất GMES / EA có giá. Tổng doanh thu tuần chỉ cộng các ngày thuộc khoảng đã chọn, không gồm chuyển kỳ hay trừ phế.
+
+### BCD chi tiết theo ngày, cập nhật theo yêu cầu mới
+- Ưu tiên sản lượng BCD từng model, từng ngày từ dự báo bán hàng của tuần đã cập nhật. Giữ nguyên ngày có sản lượng bằng 0.
+- Khi BCD chi tiết cộng đúng tổng tuần, dùng trực tiếp từng ngày. Không chia bình quân tổng tuần và không phân bổ lại giữa các tháng.
+- Ví dụ W53 năm 2026 chỉ cộng các ngày 28–31/12 vào tháng 12. Sản lượng ngày 01–03/01 thuộc tháng 1.
+- Ngày đã có kế hoạch GMES tiếp tục dùng kế hoạch đó. Ngày đã kết thúc dùng thực tế, ngày đang chạy dùng mức lớn hơn giữa thực tế và kế hoạch.
+- Nhánh dữ liệu BCD chỉ có tổng tuần vẫn là dữ liệu dự phòng. Cần đối chiếu API với màn Input BCD trước khi xác nhận số forecast thực tế.

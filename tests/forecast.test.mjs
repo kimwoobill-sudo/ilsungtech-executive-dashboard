@@ -202,9 +202,9 @@ test('W53 Confirm overrides W52 and December receives only Dec 28–31 from the 
  const report={selected,detail:{rows:[{vendor,model,qty:210,days,st_unit:4}]}}
  const raw=factoryWeek(monday,report,{rows:[order(10,13600,monday)]})
  const rows=projectWeek(raw)
- assert.deepEqual(rows.map(r=>r.qty),[10,27,40,53,36,44,0])
+ assert.deepEqual(rows.map(r=>r.qty),[10,20,30,40,50,60,0])
  const dec=rows.filter(r=>r.day.startsWith('2026-12'))
- assert.equal(dec.reduce((n,r)=>n+r.amount,0),130*13600)
+ assert.equal(dec.reduce((n,r)=>n+r.amount,0),100*13600)
  assert.equal(rows.reduce((n,r)=>n+r.qty,0),210)
 })
 
@@ -213,12 +213,12 @@ test('target Confirm wins, then current production week even when another week i
  assert.equal(nearestBCD({weeks},'2026-12-28','2026-12-16'),'2026-12-14')
  assert.equal(nearestBCD({weeks},'2026-12-21','2026-12-16'),'2026-12-21')
 })
-test('W53 without orders assigns four of six workdays to December using the same weekly rate across years',()=>{
+test('W53 daily BCD preserves the precise month assignment and explicit zero days',()=>{
  const selected='2026-12-28'
  const raw=factoryWeek(selected,{selected,current:{price:3445},detail:{rows:[{vendor,model,qty:178100,st_unit:4,days:{[selected]:[178100,0]}}]}},{rows:[]})
  const rows=allocate(raw,work,()=>null,()=>9999).days
  const total=ds=>ds.reduce((n,r)=>n+r.amount,0)
- assert.equal(total(rows.slice(0,4)),118733*4*3445)
- assert.equal(total(rows.slice(4)),59367*4*3445)
+ assert.equal(total(rows.slice(0,4)),178100*4*3445)
+ assert.equal(total(rows.slice(4)),0)
  assert.equal(total(rows),178100*4*3445)
 })

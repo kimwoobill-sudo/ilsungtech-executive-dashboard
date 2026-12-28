@@ -1256,6 +1256,15 @@ function bcdWeek({days,source,bcd,orders,bcdRate},working,standard,rate,referenc
   booked.set(model,(booked.get(model)||0)+order.qty)
  }
  const list=[...models.values()]
+ // Confirmed daily BCD is authoritative, including explicit zero and cross-month dates.
+ const exactDaily=source===days[0]&&list.length>0&&list.every(m=>m.weights.every(Number.isFinite)&&m.weights.reduce((a,b)=>a+b,0)===m.qty)
+ if(exactDaily){
+  for(const m of list)m.weights.forEach((qty,i)=>{
+   if(!fixed.has(days[i]))add(rows[i],m.model,qty)
+  })
+  for(const r of rows)r.amount=Math.round(r.amount)
+  return {days:rows,source}
+ }
  const remain=Math.max(0,list.reduce((n,m)=>n+m.qty,0)-orders.reduce((n,r)=>n+r.qty,0))
  // Unmatched or overbooked models still consume the factory's weekly quota.
  const remaining=splitEA(remain,list.map(m=>Math.max(0,m.qty-(booked.get(m.model)||0))))
