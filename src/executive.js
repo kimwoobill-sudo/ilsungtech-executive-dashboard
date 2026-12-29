@@ -1175,8 +1175,7 @@ function projectDays(a,b,weeks,outputs,actual=new Map()){
  const distance=x=>Math.abs(index(d)-index(x.day))
  const source=cells.find(x=>x.day===d)??cells.filter(x=>Number.isFinite(x.qty)&&distance(x)%7===0).sort((x,y)=>distance(x)-distance(y)||x.day.localeCompare(y.day))[0]
  const qty=actual.get(d)?.qty??source?.qty??null
- const weekStart=index(d)-(new Date(d).getUTCDay()+6)%7
- const ref=refs.filter(x=>index(x)<weekStart).at(-1)
+ const ref=refs.findLast(x=>x<d)
  const base=data[d]??(!working(d)?[0,0,0]:ref?data[ref].slice(0,3):null)
  return {d,source,qty,offDay:!working(d),base,ref:data[d]?d:working(d)?ref:null}
  })
@@ -1399,7 +1398,7 @@ function forecastOverview(){
  html+=priceWarning(revenueRows)
  const info=fc?.legacy?pendingBCD:forecastRule+(forecastRevenue==null?' Chưa đủ đơn giá theo model hoặc sản lượng.':'')
  const costsInfo=costs.missing?'<p>Chưa đủ dữ liệu · '+costs.gaps.map(esc).join(' · ')+'</p>':''
- html+='<div class=grid>'+box('Doanh thu dự báo',info)+box('Chi phí dự báo','<p>Lương CT/SV/TV chưa upload lấy mức mỗi ngày từ ngày lương thực tế gần nhất của tuần trước; chưa điều chỉnh theo sản lượng.</p>'+costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
+ html+='<div class=grid>'+box('Doanh thu dự báo',info)+box('Chi phí dự báo','<p>Ngày thiếu lương CT/SV/TV dùng mức của ngày làm việc gần nhất đã nhập trước đó, kể cả cùng tuần. Mức lương giữ nguyên theo ngày, không điều chỉnh theo sản lượng.</p>'+costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
  return html
 }
 function costsFor(a,b,bases=null){

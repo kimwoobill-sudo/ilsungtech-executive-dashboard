@@ -9,7 +9,7 @@ const project=new Function('data','dates','index','working',src.slice(src.indexO
 const week=(day,qty)=>({days:[{day,qty,amount:qty*10}]})
 const run=(d,weeks,outputs={'2026-12-01':100,'2026-12-02':0})=>project(d,d,weeks,outputs)[0]
 
-test('keep uploaded wages; missing wages repeat previous week without production scaling',()=>{
+test('keep uploaded wages; missing wages repeat latest prior working day without production scaling',()=>{
  assert.deepEqual(run('2026-12-02',[]).base,[110,70,30])
  assert.deepEqual(run('2026-12-08',[week('2026-12-01',50)]).base,[110,70,30])
  assert.deepEqual(run('2026-12-08',[week('2026-12-01',50)],{}).base,[110,70,30])
@@ -63,14 +63,14 @@ test('reconciled actual revenue is shared by actual and forecast, including toda
  assert.equal(calls.filter(([,p])=>p==='month').length,1)
 })
 
-test('W52 repeats Dec19 wages; partial current-week wages and output changes cannot change reference',()=>{
+test('W52 uses latest entered workday even within the same week regardless of output',()=>{
  const data={'2026-12-18':[90,50,30],'2026-12-19':[100,60,40],'2026-12-20':[0,0,0],'2026-12-21':[1,2,3]}
  const range=(a,b)=>Array.from({length:(Date.parse(b)-Date.parse(a))/86400000+1},(_,i)=>new Date(Date.parse(a)+i*86400000).toISOString().slice(0,10))
  const project=new Function('data','dates','index','working',src.slice(src.indexOf('function projectDays('),src.indexOf('async function loadForecast('))+';return projectDays')(data,range,d=>Date.parse(d)/86400000,d=>new Date(d).getUTCDay()!==0)
  const weeks=[{days:[{day:'2026-12-22',qty:10},{day:'2026-12-23',qty:1000},{day:'2026-12-24',qty:0},{day:'2026-12-25',qty:20},{day:'2026-12-26',qty:50},{day:'2026-12-27',qty:0}]}]
  const rows=project('2026-12-21','2026-12-27',weeks,{})
  assert.deepEqual(rows[0].base,[1,2,3])
- for(const row of rows.slice(1,6)){assert.equal(row.ref,'2026-12-19');assert.deepEqual(row.base,[100,60,40])}
+ for(const row of rows.slice(1,6)){assert.equal(row.ref,'2026-12-21');assert.deepEqual(row.base,[1,2,3])}
  assert.deepEqual(rows.at(-1).base,[0,0,0])
  assert.equal(rows.at(-1).ref,null)
  // Uploaded actual zero remains zero; it is never replaced with the reference.
@@ -242,4 +242,18 @@ test('forecast reads only Production Plan actuals within selected dates, includi
  const w=input([{...order(6,10),produced_qty:4,prod_revenue:40}])
  assert.deepEqual([...read([w],'2026-12-22','2026-12-23','2026-12-23')],[['2026-12-22',{qty:0,amount:0,missing:0}]])
  assert.throws(()=>read([{days:w.days}]),/Production Plan/)
+})
+
+test('W53 updates the reference only from the date of a new wage entry',()=>{
+ const data={'2026-12-26':[11,12,13],'2026-12-28':[21,22,23]}
+ const days=['2026-12-28','2026-12-29','2026-12-30','2026-12-31']
+ const run=new Function('data','dates','index','working',src.slice(src.indexOf('function projectDays('),src.indexOf('async function loadForecast('))+';return projectDays')(data,()=>days,d=>Date.parse(d)/86400000,()=>true)
+ const rows=()=>run(days[0],days.at(-1),[],{})
+ for(const r of rows()){
+  assert.equal(r.ref,days[0])
+  assert.deepEqual(r.base,[21,22,23])
+ }
+ data[days[2]]=[0,0,0]
+ assert.deepEqual(rows().map(r=>r.ref),[days[0],days[0],days[2],days[2]])
+ assert.deepEqual(rows().at(-1).base,[0,0,0])
 })
