@@ -7,6 +7,7 @@ export function autoPlan(plans,start,end,documentId=''){
   if(!r.parent||!r.plan_date||r.plan_date<start||r.plan_date>end||
    ![r.planned_qty,r.produced_qty].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid Production Plan')
   rows.push({date:r.plan_date,plan:r.parent,po:r.custom_gmes_po||'—',
+   masterLine:String(r.custom_gmes_master_line??'').trim()||'—',itemCode:r.item_code||'—',
    line:String(r.custom_routing??'').trim()||'Chưa gán Routing',model:r.model||r.item_code||'Chưa gán model',
    target:r.planned_qty,output:r.produced_qty,
    revenue:r.produced_qty===0?0:r.custom_gmes_price>0&&Number.isFinite(r.prod_revenue)?r.prod_revenue:null})

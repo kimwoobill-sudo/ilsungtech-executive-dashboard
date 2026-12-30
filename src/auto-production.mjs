@@ -7,8 +7,9 @@ export function productionSnapshot(date,rows,standards){
   output+=r.output
   target+=r.target
  }
- return {date,rows:items,hours:[],shift:'All',version:2,forecastAvailable:true,
-  kpi:items.length?{output,target,eff_st:finalST(items,standards?.filter(r=>r.date===date))}:null}
+ const coverage=stCoverage(items,standards?.filter(r=>r.date===date))
+ return {date,coverage,rows:items,hours:[],shift:'All',version:2,forecastAvailable:true,
+  kpi:items.length?{output,target,eff_st:coverage.excluded?null:coverage.value}:null}
 }
 
 // Only planning requests use the existing planning endpoints. Never substitute manual output.
@@ -33,15 +34,26 @@ export function planReader(read,date,month,week){
 const normalize=value=>String(value??'').trim().toUpperCase().replace(/\s+/g,'')
 export const modelKey=value=>normalize(String(value??'').trim().replace(/\s+AUTO$/i,''))
 const pair=r=>JSON.stringify([r.date,normalize(r.line).replace(/^LINE0+(?=\d)/,'LINE'),modelKey(r.model)])
-export function finalST(rows,standards){
- if(!standards?.length||!rows.length)return null
- const pairs=new Set(standards.map(pair))
- let output=0
+export function stCoverage(rows,standards){
+ const valid=(standards??[]).filter(r=>r.uph>0&&r.minutes>0&&r.line&&r.model)
+ const pairs=new Set(valid.map(pair))
+ const available=new Set(rows.filter(r=>r.line!=='Chưa gán Routing').map(pair))
+ const issues=[]
+ let output=0,excluded=0
  for(const row of rows){
-  if(!row.output)continue
-  if(!pairs.has(pair(row)))return null
-  output+=row.output
+  const reason=row.line==='Chưa gán Routing'?'Thiếu Routing':
+   !standards?'Không tải được định mức':!pairs.has(pair(row))?'Thiếu UPH 100% hoặc giờ làm khớp line/model':''
+  if(reason){
+   issues.push({...row,reason})
+   excluded+=row.output
+  }else output+=row.output
  }
- const capacity=standards.reduce((n,r)=>n+r.uph*r.minutes/60,0)
- return capacity>0&&Number.isFinite(capacity)?Math.round(output*1000/capacity)/10:null
+ // Partial ST uses only capacity for matched pairs. Full Final includes idle TOTAL rows.
+ const capacity=valid.reduce((n,r)=>n+(excluded&&!available.has(pair(r))?0:r.uph*r.minutes/60),0)
+ const value=rows.length&&capacity>0&&(!excluded||output>0)?Math.round(output*1000/capacity)/10:null
+ return {value,output,excluded,issues,failed:!standards}
+}
+export function finalST(rows,standards){
+ const c=stCoverage(rows,standards)
+ return c.excluded?null:c.value
 }

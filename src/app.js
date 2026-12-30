@@ -121,7 +121,8 @@ function render(data,old,read,valid,onShift,view=manualView){
  const slot=k&&p?labels.filter(i=>B.has(i)).pop():null
  const last=labels.at(-1),live=d===productionDay()
  const deltaLabel=v=>v==null?'—':(v>0?'▲ ':v<0?'▼ ':'＝ ')+qty(Math.abs(v))
- const output=card(live?'Hôm nay · EA':'Sản lượng · EA',qty(k?.output),deltaLabel(slot?A.get(slot)-B.get(slot):null))
+ const output=card(auto?'PO · Plan Date · EA':live?'Hôm nay · EA':'Sản lượng · EA',qty(k?.output),deltaLabel(slot?A.get(slot)-B.get(slot):null))
+ if(auto)output.querySelector('small').textContent='Gồm cả sản lượng trước 08h'
  output.title=slot?vn(prev)+' · '+hourEnd(slot)+' · '+qty(B.get(slot))+' EA':'Chưa có mốc chung'
  const st=card('Hiệu suất ST','–','')
  el('links').querySelector('.stSettings')?.remove()
@@ -138,10 +139,16 @@ function render(data,old,read,valid,onShift,view=manualView){
  if(auto){mode.options[0].disabled=mode.options[1].disabled=true;mode.title=unavailable}
  mode.value=scope
  st.querySelector('strong').textContent=rate(k?.eff_st)
- st.querySelector('small').textContent=auto?(k?.eff_st==null?'Thiếu định mức khớp Routing':'Tạm tính · Plan Date'):mode.selectedOptions[0].text
+ if(auto){
+  const c=data.coverage
+  st.querySelector('strong').textContent=rate(c.value)
+  if(c.excluded&&c.value!=null)st.querySelector('b').textContent='ST phần khớp · Tạm tính'
+  st.querySelector('small').textContent=!k?'Chưa có PO':c.failed?'Không tải được định mức ERP':
+   c.excluded?qty(c.output)+' EA khớp · Loại '+qty(c.excluded)+' EA':c.value==null?'Thiếu UPH hoặc giờ làm':'Tạm tính · Plan Date'
+ }else st.querySelector('small').textContent=mode.selectedOptions[0].text
  mode.onchange=()=>{stMode=mode.value;onShift?.(mode.value)}
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
- const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
+ const progress=panel(out,(auto?'Đối chiếu kế hoạch · ':'Tiến độ kế hoạch ngày · ')+vn(d),'dailyProgress')
  let dailyPlan=null
  async function showProgress(){
  const loading=add(progress,'small','Đang tải Line Confirm từ NextERP…')
@@ -156,6 +163,11 @@ function render(data,old,read,valid,onShift,view=manualView){
  loading.remove()
  if(target==null)dailyPlan=null
  paintHours()
+ if(auto){
+  add(progress,'b','Line Confirm: '+qty(target)+' EA · Sản lượng từ 08h: —')
+  add(progress,'p','Chưa có mốc 08h theo PO. Không thể tính tỷ lệ hoàn thành ca từ số lũy kế Plan Date.')
+  return
+ }
  const plan=productionProgress({output:k?.output,target})
  if(plan){
   const line=add(progress,'div','','pair')
@@ -172,6 +184,25 @@ function render(data,old,read,valid,onShift,view=manualView){
  }
  }
  showProgress()
+ if(auto&&data.coverage.issues.length){
+  const issues=data.coverage.issues
+  const missing=issues.filter(r=>r.line==='Chưa gán Routing')
+  const check=panel(out,'Đối chiếu Routing và ST','routingAudit')
+  const masters=new Map()
+  for(const row of missing)masters.set(row.masterLine,(masters.get(row.masterLine)||0)+row.output)
+  for(const [master,n] of masters)add(check,'b',(master||'—')+' · Chưa gán Routing · '+qty(n)+' EA').style.display='block'
+  const fold=add(check,'details','')
+  add(fold,'summary','Xem '+issues.length+' dòng PO cần kiểm tra · '+missing.length+' thiếu Routing')
+  const table=add(add(fold,'div','','scroll'),'table',''),head=add(table,'tr','')
+  for(const label of ['PO','Master Line','Model','Mã hàng','EA','Routing','Cần kiểm tra','Production Plan'])add(head,'th',label)
+  for(const r of issues.sort((a,b)=>b.output-a.output)){
+   const tr=add(table,'tr','')
+   for(const v of [r.po,r.masterLine||'—',r.model,r.itemCode||'—',qty(r.output),r.line,r.reason])add(tr,'td',v)
+   const a=add(add(tr,'td',''),'a',r.plan)
+   a.href='https://next.il-sungtech.com/desk/manufacturing/production-plan/'+encodeURIComponent(r.plan)
+   a.target='_blank';a.rel='noopener noreferrer'
+  }
+ }
  const before=previousPeriod(d)
  const cutoff=live&&before.slice(-2)===d.slice(-2)?last:null
  const total=card('Lũy kế tháng · EA','–','')
@@ -690,12 +721,12 @@ window.mountGmesOverview=(container,read)=>{
    summary.textContent=filtered.length+' PO · '+qty(filtered.reduce((n,r)=>n+r.output,0))+' EA · '+qty(filtered.reduce((n,r)=>n+(r.revenue??0),0))+' đ'+(filtered.some(r=>r.revenue==null)?' (thiếu giá)':'')
    wrap.replaceChildren()
    const table=add(wrap,'table',''),header=add(table,'tr','')
-   for(const label of ['Production Plan','PO','Line (Routing)','Model','Kế hoạch','Thực tế','Còn lại'])add(header,'th',label)
+   for(const label of ['Production Plan','PO','Master Line','Line (Routing)','Model','Kế hoạch','Thực tế','Còn lại'])add(header,'th',label)
    for(const r of filtered){
     const tr=add(table,'tr',''),link=add(add(tr,'td',''),'a',r.plan)
     link.href='https://next.il-sungtech.com/desk/manufacturing/production-plan/'+encodeURIComponent(r.plan)
     link.target='_blank';link.rel='noopener noreferrer'
-    for(const value of [r.po,r.line,r.model,qty(r.target),qty(r.output),qty(r.target-r.output)])add(tr,'td',value)
+    for(const value of [r.po,r.masterLine||'—',r.line,r.model,qty(r.target),qty(r.output),qty(r.target-r.output)])add(tr,'td',value)
    }
   }
   selects.forEach(s=>s.onchange=paint);paint()
@@ -721,11 +752,13 @@ window.mountGmesOverview=(container,read)=>{
    const prev=[...month.rows,...(week?.rows||[]).filter(r=>r.date<month.start)].reduce((best,r)=>r.date<d&&r.date>best&&r.target>0?r.date:best,'')
    const old=prev?await getDay(prev):null
    if(!valid())return
+   const auditOpen=get('routingAudit')?.querySelector('details')?.open
    const saved=[...detail.querySelectorAll('select')].map(s=>s.value)
    const offsets=[...results.querySelectorAll('.scroll')].map(s=>s.scrollLeft)
    results.replaceChildren();links.hidden=false
    view.modelST=model=>finalST(month.rows.filter(r=>modelKey(r.model)===modelKey(model)),month.standards?.filter(r=>modelKey(r.model)===modelKey(model)))
    render(current,old,getDay,valid,null,view)
+   if(auditOpen)get('routingAudit')?.querySelector('details')?.setAttribute('open','')
    detail.replaceChildren();details(current.rows)
    detail.querySelectorAll('select').forEach((s,i)=>{if(saved[i]){s.value=saved[i];if(s.selectedIndex<0)s.selectedIndex=0;s.onchange()}})
    results.querySelectorAll('.scroll').forEach((s,i)=>{if(offsets[i])s.scrollLeft=offsets[i]})

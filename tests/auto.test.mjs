@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {autoPlan} from '../supabase/functions/production/auto.mjs'
 const d='2026-12-31'
-const row={parent:'MFG-PP-2026-00602',plan_date:d,planned_qty:100,produced_qty:23,custom_gmes_master_line:'Line 4',custom_routing:'Line 4',model:'A',custom_gmes_po:'001',custom_gmes_price:10,prod_revenue:230}
+const row={parent:'MFG-PP-2026-00602',plan_date:d,planned_qty:100,produced_qty:23,custom_gmes_master_line:'ILS_BLOCK3C EXP',custom_routing:'Line 4',model:'A',custom_gmes_po:'001',custom_gmes_price:10,prod_revenue:230}
 const parse=(...rows)=>autoPlan({rows,total:rows.length},d,d,row.parent).rows
 test('isolates selected document and keeps completed production and routing',()=>{
  const out=parse({...row,status:'Completed'}, {...row,parent:'other'},{...row,plan_docstatus:2})
- assert.deepEqual(out,[{date:d,plan:row.parent,line:'Line 4',model:'A',target:100,output:23,po:'001',revenue:230}])
+ assert.deepEqual(out,[{date:d,plan:row.parent,masterLine:'ILS_BLOCK3C EXP',itemCode:'—',line:'Line 4',model:'A',target:100,output:23,po:'001',revenue:230}])
 })
 test('rejects incomplete ranges and missing counts instead of displaying zero',()=>{
  assert.throws(()=>parse({...row,produced_qty:null}))
@@ -51,4 +51,18 @@ test('ST Final uses GMES EA and deduplicated TOTAL capacity per routing/model/te
  assert.equal(finalST(parse({...row,produced_qty:0}),standards),0)
  assert.equal(finalST(parse({...row,custom_routing:'Line 8'}),standards),null)
  assert.equal(finalST(parse(row),null),null)
+})
+
+import {stCoverage} from '../src/auto-production.mjs'
+test('unrouted output stays in PO totals and cannot inflate matched ST',()=>{
+ const rows=parse({...row,produced_qty:10230},{...row,custom_routing:null,produced_qty:5607})
+ const norms=[{date:d,line:'Line 4',model:'A',uph:2000,minutes:600},{date:d,line:'Line 2',model:'B',uph:500,minutes:120}]
+ const result=stCoverage(rows,norms)
+ assert.equal(result.value,51.2)
+ assert.equal(result.excluded,5607)
+ assert.equal(result.issues[0].masterLine,'ILS_BLOCK3C EXP')
+ assert.equal(result.output+result.excluded,15837)
+ assert.equal(finalST(rows,norms),null)
+ assert.equal(stCoverage(rows,null).failed,true)
+ assert.equal(stCoverage(rows,[]).value,null)
 })
