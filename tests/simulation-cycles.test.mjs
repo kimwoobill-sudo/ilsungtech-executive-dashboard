@@ -14,6 +14,17 @@ test('simulation assigns TV to 26–25 and meals to 21–20 without changing cal
  sum:xs=>xs.reduce((a,b)=>a+b,0),wk}
  const fn=new Function(...Object.keys(dependencies),src.slice(src.indexOf('function accountingPeriodCosts('),src.indexOf('function weeklyTV('))+';return weekly()')
  const result=fn(...Object.values(dependencies))
+ const forecast=()=>fn(...Object.values({...dependencies,ledgerRange:()=>({a,b,forecast:true})}))
+ delete data['meal2026-12-02']
+ const incomplete=forecast()
+ assert.ok(incomplete.partial)
+ assert.deepEqual(incomplete.costGaps,['Suất ăn 2026-12-02'])
+ assert.equal(incomplete.all[20],3100-incomplete.all[18])
+ assert.equal(incomplete.all[21],incomplete.all[20]/3100*100)
+ data['meal2026-12-02']=[4]
+ assert.deepEqual(forecast().costGaps,[])
+ const foreign=fn(...Object.values({...dependencies,ledgerRange:()=>({a,b,forecast:true}),costsFor:()=>({...dependencies.costsFor(),gaps:["Lương nước ngoài 2026-12"]})}))
+ assert.deepEqual(foreign.costGaps,["Lương nước ngoài 2026-12"])
  dependencies.ledger.missing=12
  const provisional=fn(...Object.values(dependencies))
  assert.ok(provisional.partial)
