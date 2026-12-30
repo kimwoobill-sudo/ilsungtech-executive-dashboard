@@ -1,4 +1,4 @@
-import {autoPlan} from './auto.mjs'
+import {autoPlan,loadStandards} from './auto.mjs'
 import {nearestBCD,factoryWeek} from './forecast.mjs'
 import {operationsReader,reports,validDay} from './reader.mjs'
 const env=(key:string)=>Deno.env.get(key) || ''
@@ -37,8 +37,9 @@ Deno.serve(async req=>{
   }
   const scope=query.get('scope')
   const start=scope==='month'?end.slice(0,8)+'01':scope==='week'?new Date(Date.parse(end)-((new Date(end).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10):end
+  const standards=scope==="month"?loadStandards(readERP,start,end).catch(()=>null):null
   const {message}=await readERP('method/ilsungtech_erp.api.production_plan_gmes.list_production_plan_rows?date_from='+start+'&date_to='+end+'&page_size=0')
-  return reply(200,{date,auto:autoPlan(message,start,end,documentId)})
+  return reply(200,{date,auto:{...autoPlan(message,start,end,documentId),standards:await standards}})
  }
  if(report==='line-confirm'){
   const plans=await Promise.all(['Day','Night'].map(async shift=>{

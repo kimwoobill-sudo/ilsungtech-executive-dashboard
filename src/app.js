@@ -1,4 +1,4 @@
-import {planReader} from './auto-production.mjs'
+import {planReader,finalST,modelKey} from './auto-production.mjs'
 import {lossAlerts,oqcAlerts,recentLosses} from './action-alerts.mjs'
 import {previousPlannedDay} from './comparison.mjs'
 import {hourEnd,scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
@@ -49,7 +49,7 @@ let syncGoal=()=>{}
 const qty=v=>v===0?'0':num(v)
 const rate=v=>v===0?'0%':pct(v)
 
-function plot(box,labels,series,unit='',goals=[]){
+function plot(box,labels,series,unit='',goals=[],goal=stTarget){
  if(!labels.length)return add(box,'small','Chưa có dữ liệu')
  const compact=!!box.closest('#month')
  const topPad=goals.length?40:0
@@ -68,7 +68,7 @@ function plot(box,labels,series,unit='',goals=[]){
    draw('circle',{cx:x(i),cy:y(v),r:4,fill:color})
   })
  }
- if(unit)draw('path',{d:'M25 '+y(stTarget)+' H'+(w-20),stroke:'#e48228','stroke-width':2,'stroke-dasharray':'6 4'})
+ if(unit)draw('path',{d:'M25 '+y(goal)+' H'+(w-20),stroke:'#e48228','stroke-width':2,'stroke-dasharray':'6 4'})
  labels.forEach((l,i)=>label(i,compact?168:302+topPad,l))
  series.forEach((s,j)=>{
  let color=['#164eaa','#008561'][j],points=[]
@@ -107,7 +107,8 @@ for(const [id,label] of productionLinks){
 const manualView={el,out,status,date}
 function render(data,old,read,valid,onShift,view=manualView){
  const {el,out,status,date}=view,auto=view!==manualView
- const unavailable='Production Plan chỉ có số lũy kế theo PO. Chưa có dữ liệu theo ca, giờ hoặc ST.'
+ const goal=auto?window.monthST(data.date.slice(0,7)):null
+ const unavailable='Chưa có lịch sử biến động GMES theo ca và giờ.'
  const scope=data.shift||'All'
  let hourlyShift=scope==='Day'?'A':scope==='Night'?'C':'All'
  const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=old?.date||previous(d)
@@ -137,7 +138,7 @@ function render(data,old,read,valid,onShift,view=manualView){
  if(auto){mode.options[0].disabled=mode.options[1].disabled=true;mode.title=unavailable}
  mode.value=scope
  st.querySelector('strong').textContent=rate(k?.eff_st)
- st.querySelector('small').textContent=auto?'GMES chưa có ST':mode.selectedOptions[0].text
+ st.querySelector('small').textContent=auto?(k?.eff_st==null?'Thiếu định mức khớp Routing':'Tạm tính · Plan Date'):mode.selectedOptions[0].text
  mode.onchange=()=>{stMode=mode.value;onShift?.(mode.value)}
  const weekCard=card('Tổng tuần · EA','—','Còn lại —')
  const progress=panel(out,'Tiến độ kế hoạch ngày · '+vn(d),'dailyProgress')
@@ -447,7 +448,7 @@ function render(data,old,read,valid,onShift,view=manualView){
  function unpaired(message){
  for(const {field,note,body,legend} of panels){
  body.replaceChildren()
- body.closest('article').querySelector('h2').textContent='Sản lượng theo '+field
+ body.closest('article').querySelector('h2').textContent='Sản lượng theo '+field+(auto&&field==='line'?' (Routing)':'')
  if(p)legend.querySelector('b+b').hidden=true
  note.textContent=message
  if(k)bars(body,rows,[],field,false)
@@ -503,7 +504,7 @@ function render(data,old,read,valid,onShift,view=manualView){
  const gaps=[]
  panels.forEach(({field,note,body},i)=>{
  const [a,b]=values[i]
- body.closest('article').querySelector('h2').textContent='Sản lượng theo '+field+' · '+a.length
+ body.closest('article').querySelector('h2').textContent='Sản lượng theo '+field+(auto&&field==='line'?' (Routing)':'')+' · '+a.length
  note.textContent='Đến '+hourEnd(h)
  body.replaceChildren()
  bars(body,a,b,field,true,true)
@@ -577,10 +578,10 @@ function render(data,old,read,valid,onShift,view=manualView){
  const sortRow=add(right,'div','','heading'),caption=add(sortRow,'b','')
  const chart=add(right,'div','')
  function daily(){
- caption.textContent='ST Final · '+pct(stTarget)
+ caption.textContent='ST Final · '+pct((goal??stTarget))
  const sorted=closed
  chart.replaceChildren()
- plot(chart,sorted.map(r=>vn(r.date).slice(0,5)),[sorted.map(r=>r.v)],'%')
+ plot(chart,sorted.map(r=>vn(r.date).slice(0,5)),[sorted.map(r=>r.v)],'%',[],goal??stTarget)
  }
  daily();updateTarget.push(daily)
  if(data.version!==2)return
@@ -612,12 +613,12 @@ function render(data,old,read,valid,onShift,view=manualView){
  }
  }
  if(auto){
-  for(const panel of [rankBox,heat,right])add(panel,'small',unavailable)
-  return
- }
- heatmap()
+  add(heat,'small',unavailable)
+  for(const pane of [rankBox,right])add(pane,'small','ST tạm tính theo Plan Date · — khi không đủ UPH 100% và giờ làm việc khớp Routing, model.')
+ }else heatmap()
  const btn=add(rankBox,'button',''),list=add(rankBox,'div','')
- const models=[...new Set(active.flatMap(day=>day.rows.map(r=>r.model)).filter(Boolean))]
+ const names=active.flatMap(day=>day.rows.map(r=>r.model)).filter(Boolean)
+ const models=auto?[...new Map(names.map(m=>[modelKey(m),m])).values()]:[...new Set(names)]
  let results=[]
  function paint(){
  list.replaceChildren()
@@ -627,14 +628,18 @@ function render(data,old,read,valid,onShift,view=manualView){
  const row=add(list,'div','','pair')
  add(row,'b',(v==null?'':(++pos)+'. ')+model);add(row,'b',err?'Lỗi tải':rate(v))
  const bar=add(add(list,'div','','track'),'i','')
- bar.style.width=(v||0)*100/max+'%';bar.style.background=v>=stTarget?'#008561':v<50?'#cf5353':'#d5a03f'
+ bar.style.width=(v||0)*100/max+'%';bar.style.background=v>=(goal??stTarget)?'#008561':v<50?'#cf5353':'#d5a03f'
  }
  if(!models.length)add(list,'small','Chưa có model')
- if(!btn.disabled)btn.textContent='↻ ST · '+pct(stTarget)
+ if(!btn.disabled)btn.textContent='↻ ST · '+pct((goal??stTarget))
  }
  updateTarget.push(paint)
  btn.onclick=async()=>{
  btn.disabled=true
+ if(auto){
+  results=models.map(model=>({model,v:view.modelST(model)}))
+  btn.hidden=true;paint();return
+ }
  const next=[]
  for(const model of models){
  if(!valid())return
@@ -685,7 +690,7 @@ window.mountGmesOverview=(container,read)=>{
    summary.textContent=filtered.length+' PO · '+qty(filtered.reduce((n,r)=>n+r.output,0))+' EA · '+qty(filtered.reduce((n,r)=>n+(r.revenue??0),0))+' đ'+(filtered.some(r=>r.revenue==null)?' (thiếu giá)':'')
    wrap.replaceChildren()
    const table=add(wrap,'table',''),header=add(table,'tr','')
-   for(const label of ['Production Plan','PO','Master Line','Model','Kế hoạch','Thực tế','Còn lại'])add(header,'th',label)
+   for(const label of ['Production Plan','PO','Line (Routing)','Model','Kế hoạch','Thực tế','Còn lại'])add(header,'th',label)
    for(const r of filtered){
     const tr=add(table,'tr',''),link=add(add(tr,'td',''),'a',r.plan)
     link.href='https://next.il-sungtech.com/desk/manufacturing/production-plan/'+encodeURIComponent(r.plan)
@@ -719,6 +724,7 @@ window.mountGmesOverview=(container,read)=>{
    const saved=[...detail.querySelectorAll('select')].map(s=>s.value)
    const offsets=[...results.querySelectorAll('.scroll')].map(s=>s.scrollLeft)
    results.replaceChildren();links.hidden=false
+   view.modelST=model=>finalST(month.rows.filter(r=>modelKey(r.model)===modelKey(model)),month.standards?.filter(r=>modelKey(r.model)===modelKey(model)))
    render(current,old,getDay,valid,null,view)
    detail.replaceChildren();details(current.rows)
    detail.querySelectorAll('select').forEach((s,i)=>{if(saved[i]){s.value=saved[i];if(s.selectedIndex<0)s.selectedIndex=0;s.onchange()}})

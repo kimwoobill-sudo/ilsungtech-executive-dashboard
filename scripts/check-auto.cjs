@@ -23,7 +23,7 @@ const path=require('node:path')
     if(u.searchParams.get('report')==='auto'){
      const week=u.searchParams.get('scope')==='week'
      if(!week)reads++
-     return send({date,auto:{start:week?new Date(Date.parse(date)-518400000).toISOString().slice(0,10):date.slice(0,8)+'01',end:date,rows:[{date,line:'GMES01',model:'AutoModel',output:7775+reads,target:10000,po:'PO1',plan:'MFG-PP-2026-00602',revenue:100}]}})
+     return send({date,auto:{start:week?new Date(Date.parse(date)-518400000).toISOString().slice(0,10):date.slice(0,8)+'01',end:date,standards:[{date,line:'Line 4',model:'AutoModel',uph:1000,minutes:600}],rows:[{date,line:'Line 4',model:'AutoModel',output:7775+reads,target:10000,po:'PO1',plan:'MFG-PP-2026-00602',revenue:100}]}})
     }
     if(u.searchParams.get('report')==='revenue'){
      revenueRequests.push(date)
@@ -64,7 +64,8 @@ const path=require('node:path')
    assert.equal(await panel.locator('.cards article').count(),4)
    assert.equal(await panel.locator('.cards strong').first().innerText(),'7.776')
    assert.equal(await panel.locator('.cards strong').last().innerText(),'7.776')
-   assert.match(await panel.locator('#lines').innerText(),/GMES01/)
+   assert.equal(await panel.locator('.cards strong').nth(1).innerText(),'77,8%')
+   assert.match(await panel.locator('#lines').innerText(),/Line 4/)
    assert.match(await panel.locator('#models').innerText(),/AutoModel/)
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
    await page.clock.fastForward(61000)
