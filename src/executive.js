@@ -1838,9 +1838,9 @@ function renderAnalysis(root,rows,force,current){
    return
   }
   const stacked=style==='stack',mix=style==='mix',dual=style==='dual'
-  const datasets=series.map(([label,data,type='line'],i)=>({
+  const datasets=series.map(([label,data,type='line',color],i)=>({
    label,data,type,order:type==='bar'?2:1,yAxisID:dual&&i?'money':'y',
-   borderColor:palette[i],backgroundColor:mix?palette:palette[i],borderWidth:2,
+   borderColor:color??palette[i],backgroundColor:mix?palette:color??palette[i],borderWidth:2,
    pointRadius:3,maxBarThickness:44
   }))
   const scales={x:{stacked,grid:{display:false},ticks:{maxTicksLimit:8}},
@@ -1902,8 +1902,8 @@ function renderAnalysis(root,rows,force,current){
    const warnings=rows.filter(r=>r.hrWarning).length
    const note=(!operations.supports(availableReports,'manpower')?' Báo cáo nhân lực chưa khả dụng.':'')+(missing?' Thiếu chấm công '+missing+' ngày.':'')+(warnings?' Có cảnh báo chấm công '+warnings+' ngày.':'')
    chart('Sản lượng trên người đi làm (EA/người)','EA thực tế chia số người đi làm trong các ca đã ghi nhận.'+note,datesShown,[['EA/người',rows.map(r=>r.staff&&sum(r.staff)>0&&Number.isFinite(r.n)?r.n/sum(r.staff):null)]])
-   chart('Cơ cấu nhân lực đi làm (người)','Mỗi cột là số người đi làm trong ngày. TV gồm thời vụ dài hạn và ngắn hạn.'+note,datesShown,
-    ['Chính thức','SV','Thời vụ'].map((name,j)=>[name,rows.map(r=>r.staff?.[j]??null),'bar']),'stack')
+   chart('Cơ cấu nhân lực đi làm (người)','Mỗi cột là số người đi làm trong các ca đã ghi nhận, không gồm người nghỉ.'+note,datesShown,
+    board.staffLabels.map((name,j)=>[name,rows.map(r=>r.staff?.[j]??null),'bar',board.staffColors[j]]),'stack')
   }else{
    const pairs=weeks.map(w=>weeklyPlan(w.days))
    const missing=rows.filter(r=>weeklyActual(r)==null)
@@ -1940,11 +1940,11 @@ function renderAnalysis(root,rows,force,current){
 function staffAtWork(report,group){
  const source=report?.allRows??report?.rows
  if(!source?.length)return null
- const counts=[0,0,0]
+ const counts=[0,0,0,0]
  for(const r of source){
   if(!Number.isSafeInteger(r.working)||r.working<0)return null
   const i=group(r.type)
-  counts[i===0?0:i===3?1:2]+=r.working
+  counts[i]+=r.working
  }
  return counts
 }

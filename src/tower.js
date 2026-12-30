@@ -75,6 +75,7 @@ const board=(()=>{
   return {labels:[...steps.map(([name])=>name),'Cuối kỳ'],values,detailed}
  }
  const staffLabels=['Chính thức','Thời vụ dài hạn','Thời vụ ngắn hạn','Hướng nghiệp (SV)']
+ const staffColors=['#327fa5','#288773','#e39a39','#9c8aca']
  function staffGroup(type){
   const key=String(type).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replaceAll('đ','d').replace(/[^a-z0-9]/g,'')
   if(/^(ct|chinhthuc|nvct|nhanvienchinhthuc|permanent|regular|fulltime)$/.test(key))return 0
@@ -392,7 +393,7 @@ const board=(()=>{
     const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+
      (fallback.length?' · Chốt '+fallback.join(', '):'')+
      (missing?' · Thiếu '+missing+' kỳ'+(error?' · '+error:''):'')
-    return {labels,stacked:true,note,totals,shares,asOf,sets:staffLabels.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),['#327fa5','#288773','#e39a39','#9c8aca'][k]))}
+    return {labels,stacked:true,note,totals,shares,asOf,sets:staffLabels.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),staffColors[k]))}
    }
    if(i===5){
     const q=await quality
@@ -572,7 +573,7 @@ const board=(()=>{
    dialog.addEventListener('close',()=>chart.destroy(),{once:true})
   }
  }
- return {stop,mount,loadLibrary,staffGroup,details:false,more(i){
+ return {stop,mount,loadLibrary,staffGroup,staffLabels,staffColors,details:false,more(i){
   this.details=true;mode=i
   if(i)sample=false
   draw()

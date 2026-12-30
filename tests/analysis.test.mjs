@@ -48,7 +48,7 @@ const helpers=new Function('sum','forecastModel','dailyCosts','revenueFor','unit
  xs=>xs.reduce((a,b)=>a+b,0),x=>x.toUpperCase(),()=>({total:1200}),(_a,_b,x)=>({total:x}),()=>12)
 test('Attendance groups count workers across shifts, omitting absences',()=>{
  const rows=[0,1,2,3].map(type=>({type,working:type+1,off:10}))
- assert.deepEqual(helpers.staffAtWork({allRows:rows,rows:rows.slice(0,1)},x=>x),[1,4,5])
+ assert.deepEqual(helpers.staffAtWork({allRows:rows,rows:rows.slice(0,1)},x=>x),[1,2,3,4])
  assert.equal(helpers.staffAtWork(null,x=>x),null)
 })
 test('Hourly profit includes machines but OT ratio excludes them',()=>{
@@ -75,4 +75,14 @@ test('Weekly actual retains six shifts when Sunday has no KPI and payroll OT',()
  assert.deepEqual(helpers.weeklyPlan([{plan:1}]),[1,null])
  assert.deepEqual(helpers.weeklyPlan([{plan:0,n:0,reportedQty:42}]),[0,0])
  assert.deepEqual(helpers.weeklyPlan([{plan:20,outputs:[{output:8},{output:9}],reportedQty:15},{plan:2,reportedQty:3}]),[22,20])
+})
+
+test('Analysis uses Overview contract groups across shifts and preserves attendance totals',()=>{
+ const tower=readFileSync(new URL('../src/tower.js',import.meta.url),'utf8')
+ const group=new Function(tower.slice(tower.indexOf(' function staffGroup('),tower.indexOf(' function staffing('))+';return staffGroup')()
+ const rows=['CT','Thời vụ dài hạn','TVNH','SV','Thời vụ ngắn hạn'].map((type,i)=>({type,working:[344,230,20,61,28][i],off:3}))
+ const counts=helpers.staffAtWork({allRows:rows},group)
+ assert.deepEqual(counts,[344,230,48,61])
+ assert.equal(counts.reduce((a,b)=>a+b),683)
+ assert.deepEqual(helpers.staffAtWork({rows:rows.slice(0,1)},group),[344,0,0,0])
 })
