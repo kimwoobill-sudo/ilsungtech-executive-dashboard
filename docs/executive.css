@@ -106,14 +106,3 @@ aside{overflow-y:auto}
  #analytics .analysisTabs button:nth-child(3){font-size:0}
  #analytics .analysisTabs button:nth-child(3)::after{content:'Sản xuất';font-size:13px}
 }
-
-#autoPlan select{max-width:100%}
-#autoPlan .autoCards,#autoPlan .autoGrid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
-#autoPlan .autoCards{grid-template-columns:repeat(4,minmax(0,1fr))}
-#autoPlan .autoCards article{background:linear-gradient(120deg,#061e4b,#133f74);color:white;padding:16px}
-#autoPlan .autoCards strong{display:block;font-size:clamp(21px,2vw,34px);margin:8px 0}
-#autoPlan .autoCards small{color:#b5edd8}
-#autoPlan summary{cursor:pointer;font-weight:bold;padding:14px 0}
-#autoPlan .scroll{max-height:440px;overflow:auto}
-#autoPlan .enlarged .scroll{max-height:none}
-@media(max-width:850px){#autoPlan .autoCards{grid-template-columns:repeat(2,minmax(0,1fr))}#autoPlan .autoGrid{grid-template-columns:minmax(0,1fr)}}

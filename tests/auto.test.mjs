@@ -19,3 +19,19 @@ test('unpriced output and zero remain distinct',()=>{
  assert.equal(rows[0].revenue,null)
  assert.equal(rows[1].revenue,0)
 })
+
+import {planReader} from '../src/auto-production.mjs'
+test('shared production renderer uses GMES for day, month and crossing weeks without manual fallback',async()=>{
+ const calls=[]
+ const read=async(day,force,filter)=>{calls.push(filter.report);return {lineConfirm:30}}
+ const month={start:'2026-12-01',end:d,rows:[{date:d,output:0,target:12},{date:d,output:4,target:6}]}
+ const week={start:'2026-12-28',end:'2027-01-03',rows:[{date:d,output:99,target:99},{date:'2027-01-01',output:1,target:10}]}
+ const get=planReader(read,d,month,week)
+ assert.deepEqual((await get(d)).kpi,{output:4,target:18,eff_st:null})
+ assert.equal((await get('2026-12-30')).kpi,null)
+ assert.equal((await get('2027-01-01')).kpi.output,1)
+ await assert.rejects(get('2026-11-29'))
+ await assert.rejects(get(d,true,{shift:'Day'}))
+ assert.equal((await get(d,true,{report:'line-confirm'})).lineConfirm,30)
+ assert.deepEqual(calls,['line-confirm'])
+})

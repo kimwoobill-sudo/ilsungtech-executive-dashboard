@@ -1985,104 +1985,24 @@ function weeklyPlan(days){
  return [plan,actual.length?sum(actual):null]
 }
 
-// GMES is cumulative by Plan Date, independent of manual shift reports.
 let stopAutoPlan=()=>{}
 function mountAutoPlan(head){
  const root=$('app')
  root.innerHTML=head+`<div id="tabs" style="flex-wrap:wrap">
  <button class="primary">Tổng quan</button><button style="white-space:normal">Báo cáo sản lượng daily theo khung giờ</button></div>
- <section id="autoPlan">
- <div class="row"><label>Plan Date <input type="date" value="${nowDay()}"></label>
- <select aria-label="Kỳ sản xuất"><option value="day">Ngày</option><option value="week">Từ đầu tuần</option><option value="month">Từ đầu tháng</option><option value="document">MFG-PP-2026-00602</option></select>
- <button>Cập nhật</button></div>
- <p class="sub" role="status"></p>
- <div class="row"><select aria-label="Master Line"></select><select aria-label="Model"></select></div>
- <div class="autoBody"></div></section>
- <p hidden>Báo cáo theo khung giờ sẽ được bổ sung sau.</p>`
+ <div id="autoPlan"></div><p hidden>Báo cáo theo khung giờ sẽ được bổ sung sau.</p>`
  const panel=$('autoPlan'),tabs=root.querySelectorAll('#tabs button')
- const [period,line,model]=panel.querySelectorAll('select'),date=panel.querySelector('input')
- const status=panel.querySelector('p'),body=panel.querySelector('.autoBody'),button=panel.querySelector('button')
- let snapshot,lastRead='',ticket=0,timer,follow=true,stopped=false
- function current(){return !stopped&&!panel.hidden&&panel.isConnected}
- function options(select,field,label){
-  const value=select.value
-  select.replaceChildren(new Option(label,''))
-  for(const v of [...new Set(snapshot.rows.map(r=>r[field]))].sort())select.add(new Option(v,v))
-  select.value=value
-  if(select.selectedIndex<0)select.selectedIndex=0
- }
- function paint(){
-  if(!snapshot)return
-  const rows=snapshot.rows.filter(r=>(!line.value||line.value===r.line)&&(!model.value||model.value===r.model))
-  const total=key=>sum(rows.map(r=>r[key]))
-  const target=total('target'),output=total('output'),missing=rows.filter(r=>r.revenue===null)
-  const plans=[...new Set(rows.map(r=>r.plan))]
-  const link=p=>'<a target="_blank" rel="noopener noreferrer" href="https://next.il-sungtech.com/desk/manufacturing/production-plan/'+encodeURIComponent(p)+'">'+esc(p)+'</a>'
-  const card=(name,value,note)=>'<article><b>'+name+'</b><strong>'+value+'</strong><small>'+note+'</small></article>'
-  function breakdown(field,label){
-   const groups=new Map()
-   for(const r of rows){
-    const g=groups.get(r[field])||{target:0,output:0}
-    g.target+=r.target;g.output+=r.output;groups.set(r[field],g)
-   }
-   const sorted=[...groups].sort((a,b)=>field==="date"?a[0].localeCompare(b[0]):b[1].output-a[1].output)
-   const max=Math.max(1,...sorted.map(([,v])=>v.output))
-   return box('Sản lượng theo '+label,table(label+'|Thực tế EA|Kế hoạch|Đạt',sorted.map(([key,v])=>[
-    field==='date'?short(key):esc(key),fmt(v.output)+'<div style="height:5px;border-radius:3px;background:#158765;width:'+100*v.output/max+'%"></div>',fmt(v.target),v.target?dec(v.output*100/v.target)+'%':'—'])))
-  }
-  const detail=body.querySelector('details')?.open
-  body.innerHTML='<p class="sub">GMES · Plan Date '+short(snapshot.start)+(snapshot.start===snapshot.end?'':' – '+short(snapshot.end))+' · '+plans.map(link).join(', ')+'</p>'+
-   (!rows.length?box('Sản lượng','Không có PO trong phạm vi đã chọn.'):`
-   <div class="autoCards">
-   ${card('Sản lượng · EA',fmt(output),rows.length+' dòng PO')}
-   ${card('Kế hoạch · EA',fmt(target),'Plan Q’ty')}
-   ${card('Hoàn thành',target?dec(output*100/target)+'%':'—','Theo sản lượng kế hoạch')}
-   ${card(output>target?'Vượt kế hoạch · EA':'Còn lại · EA',fmt(Math.abs(target-output)),'Chênh lệch tổng')}
-   </div>`+
-   box('Tiến độ kế hoạch · EA','<progress style="width:100%;accent-color:#168761" max="'+Math.max(1,target)+'" value="'+output+'"></progress><p>'+fmt(output)+' / '+fmt(target)+' EA · '+new Set(rows.filter(r=>r.output).map(r=>r.line)).size+' line có sản lượng · '+new Set(rows.filter(r=>r.output).map(r=>r.model)).size+' model có sản lượng</p>')+
-   box('Doanh thu sản xuất · GMES', (missing.length===rows.length?'—':fmt(sum(rows.map(r=>r.revenue??0)))+' đ')+(missing.length?' · Tạm tính, thiếu giá '+fmt(sum(missing.map(r=>r.output)))+' EA':''))+
-   (snapshot.start!==snapshot.end?breakdown('date','Plan Date'):'')+
-   '<div class="autoGrid">'+breakdown('line','Master Line')+breakdown('model','Model')+'</div>'+
-   '<details '+(detail?'open':'')+'><summary>Đối chiếu theo PO · Line · Model</summary>'+table('Plan Date|PO|Master Line|Model|Kế hoạch|Thực tế|Còn lại',rows.map(r=>[short(r.date),esc(r.po),esc(r.line),esc(r.model),fmt(r.target),fmt(r.output),fmt(r.target-r.output)]))+'</details>')+
-   '<p class="sub">Lũy kế theo Plan Date, gồm cả PO chạy trước ngày. GMES chưa cung cấp phân bổ theo giờ, ca hoặc hiệu suất ST trong báo cáo này.</p>'
-  decorate()
- }
- async function refresh(reset=false){
-  clearTimeout(timer)
-  const id=++ticket
-  if(follow&&date.value!==nowDay()){date.value=nowDay();reset=true}
-  if(reset){snapshot=null;lastRead='';body.replaceChildren();line.replaceChildren();model.replaceChildren()}
-  if(!current()||!date.value||!date.validity.valid){button.disabled=false;status.textContent='Chọn ngày hợp lệ.';return}
-  status.textContent='Đang đọc Production Plan… '+lastRead
-  button.disabled=true
-  try{
-   const {auto}=await api(date.value,true,{report:'auto',scope:period.value})
-   if(!current()||ticket!==id)return
-   snapshot=auto
-   if(period.value==='document')date.value=auto.end
-   options(line,'line','Tất cả line');options(model,'model','Tất cả model')
-   paint()
-   lastRead='Đọc ERP lúc '+new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' (VN)'
-   status.textContent=lastRead+' · Tự cập nhật mỗi phút'
-  }catch{
-   if(current()&&ticket===id)status.textContent='Chưa đọc được Production Plan. '+(lastRead?'Đang giữ dữ liệu cũ. '+lastRead:'Thử chọn Plan Date hoặc bấm Cập nhật.')
-  }finally{
-   if(current()&&ticket===id){button.disabled=false;if(!document.hidden)timer=setTimeout(()=>refresh(),60000)}
-  }
+ function open(){
+  const host=document.createElement('section')
+  panel.replaceChildren(host)
+  stopAutoPlan=window.mountGmesOverview(host,api)
  }
  tabs.forEach((tab,i)=>tab.onclick=()=>{
-  if(focusPanel>=0)leavePanel()
+  if(tab.classList.contains('primary'))return
   tabs.forEach(b=>b.classList.toggle('primary',b===tab))
   panel.hidden=!!i;panel.nextElementSibling.hidden=!i
-  clearTimeout(timer);ticket++
-  if(!i)refresh()
+  if(i)stopAutoPlan()
+  else open()
  })
- date.onchange=()=>{follow=date.value===nowDay();refresh(true)}
- period.onchange=()=>{date.disabled=period.value==='document';follow=!date.disabled&&date.value===nowDay();refresh(true)}
- line.onchange=model.onchange=paint
- button.onclick=()=>refresh()
- const resume=()=>{clearTimeout(timer);if(current()&&!document.hidden&&!button.disabled)refresh()}
- document.addEventListener('visibilitychange',resume)
- stopAutoPlan=()=>{stopped=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);stopAutoPlan=()=>{}}
- refresh()
+ open()
 }
