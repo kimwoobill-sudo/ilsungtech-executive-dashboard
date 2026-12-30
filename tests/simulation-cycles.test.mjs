@@ -116,3 +116,36 @@ test('paid holiday counts CT once and never supplies a forecast reference',()=>{
  assert.equal(run(data,dates,day).holiday.total,105)
  assert.equal(run(data,dates,day).rows[1].ref,'2026-12-31')
 })
+
+test('January wage audit reconciles every weekly group and identifies W53 references',()=>{
+ const a='2027-01-01',b='2027-01-31'
+ const data={'2026-12-26':[0,0,171617772.73],'2026-12-28':[0,46304500,134081818.18],'2026-12-29':[191453984.4,45077500,126160454.55],'calendar2027-01':dates('2027-01-02',b).filter(d=>new Date(d).getUTCDay()).map(d=>+d.slice(-2)),'holiday2027-01-01':[150000000],'2027-01':[25,0,0,0,0,0,0,26000000,184800000,112000000]}
+ const block=(a,b)=>src.slice(src.indexOf('function '+a+'('),src.indexOf('function '+b+'('))
+ const run=new Function('data','dates','day','a','b',`
+ const sum=xs=>xs.reduce((a,b)=>a+b,0),short=d=>d,snapshot=null,last=()=>b,month='2027-01'
+ const wk=${src.split(',wk=')[1].split(',config=')[0]}
+ ${block('extraPay','manualPay')}
+ ${block('monthlyCosts','calendarForm')}
+ ${block('costsFor','dailyCosts')}
+ ${block('projectDays','splitEA')}
+ ${block('accountingPeriodCosts','weeklyTV')}
+ ${block('wageAudit','forecastAudit')}
+ const rows=projectDays(a,b,[],[]).map(r=>({...r,amount:0,qty:0}))
+ const ledgerRange=()=>({a,b,forecast:true}),ledger={rows,bases:new Map(rows.map(r=>[r.d,r.base]))}
+ const result=weekly()
+ return {...result,html:wageAudit(result.wageRows)}`)
+ const {wageRows,all,weeks,html}=run(data,dates,day,a,b)
+ assert.equal(wageRows.length,37)
+ const at=d=>wageRows.find(r=>r.d===d)
+ assert.deepEqual(at('2026-12-26').amounts,[null,null,[171617772.73,4480000]])
+ assert.equal(at('2026-12-30').source,'Theo 2026-12-29')
+ assert.deepEqual(at(a).amounts,[[150000000,0],[0,0],[0,0]])
+ assert.equal(at('2027-01-02').source,'Theo 2026-12-29')
+ assert.equal(at('2027-01-26').amounts[2],null)
+ for(const w of [...weeks,{start:'2026-12-26',end:b,v:all}]){
+  const subset=wageRows.filter(r=>r.d>=w.start&&r.d<=w.end)
+  for(let i=0;i<3;i++)assert.ok(Math.abs(subset.reduce((n,r)=>n+(r.amounts[i]?.reduce((x,y)=>x+y)??0),0)-w.v[8+i])<0.01)
+ }
+ assert.match(html,/661\.123\.636,38/)
+ assert.match(html,/52\.469\.500/)
+})

@@ -357,7 +357,7 @@ async function loadLedger(){
  if(page===1)draw()
  if(!$('screen').hidden&&slide===2)showTV()
 }
-function accountingPeriodCosts(a,b,start,end,bases=null){
+function accountingPeriodCosts(a,b,start,end,bases=null,audit=null){
  const accountingMonth=a.slice(0,7)
  const previousMonth=day(a,-1).slice(0,7)
  const tvStart=previousMonth+'-26',tvEnd=accountingMonth+'-25',mealStart=previousMonth+'-21',mealEnd=accountingMonth+'-20'
@@ -377,16 +377,28 @@ function accountingPeriodCosts(a,b,start,end,bases=null){
     for(const i of [0,1])extras[i]+=c.extras?.[i]??0
     cost[1]+=c.cost[1];cost[2]+=c.cost[2]
    }
+   let tvRef=null,tvPay=null,tvExtra=0
    if(tv){
     let wage=data[d]?.[2]??bases?.get(d)?.[2]
     if(bases&&d<a&&working(d)&&!Number.isFinite(wage)){
      const ref=previousWages.findLast(x=>x<d)
-     if(ref)wage=data[ref][2]
+     if(ref){wage=data[ref][2];tvRef=ref}
     }
     const extra=distributed(plan[9],d,tvDays)
+    tvPay=Number.isFinite(wage)?wage:working(d)?null:0
+    tvExtra=extra
     extras[2]+=extra
     salary[2]+=(wage??0)+extra
     if(working(d)&&!Number.isFinite(wage))gaps.add('Lương TV '+short(d))
+   }
+   if(audit&&(calendar||tv)){
+    const amounts=[0,1].map(i=>calendar?[c.salary[i]-(c.extras?.[i]??0),c.extras?.[i]??0]:null)
+    amounts.push(tv?[tvPay,tvExtra]:null)
+    const ref=tvRef||audit.refs.get(d)
+    const holiday=data['holiday'+d]
+    const source=data[d]?(holiday?'Lễ · Thực nhập':'Thực nhập'):holiday?'Lễ hưởng lương':!working(d)?'Ngày nghỉ':ref?'Theo '+short(ref):'Thiếu lương'
+    if(calendar&&working(d)&&!data[d]&&!bases?.get(d))for(const i of [0,1])amounts[i][0]=null
+    audit.rows.push({d,source,amounts})
    }
    if(meal){
     const mealValue=data['meal'+d]?.[0]??data['other'+d]?.[1]
@@ -429,12 +441,12 @@ function combineCosts(parts){
 function weekly(){
  const {a,b,forecast}=ledgerRange(),weeks=[]
  const cycleStart=day(a,-1).slice(0,7)+'-21'
- const cycleCosts=(start,end)=>accountingPeriodCosts(a,b,start,end,ledger.bases)
+ const payAudit=forecast?{refs:new Map(ledger.rows.map(r=>[r.d,r.ref])),rows:[]}:null
  const accountingRows=dates(cycleStart,b).map(d=>ledger.rows.find(r=>r.d===d)||{d,qty:0,amount:0})
  const adj=data['income'+month]||[0,1,0,1]
  function group(rows){
  const start=rows[0].d,end=rows.at(-1).d
- const c=cycleCosts(start,end)
+ const c=accountingPeriodCosts(a,b,start,end,ledger.bases,rows===accountingRows?payAudit:null)
  const q=Array(26).fill(null)
  q[0]=rows.filter(r=>r.d>=a&&working(r.d)).length
  q[2]=rows.every(x=>Number.isFinite(x.qty))?sum(rows.map(x=>x.qty)):null
@@ -464,7 +476,7 @@ function weekly(){
  }
  for(const w of weeks)Object.assign(w,group(w.rows))
  const total=group(accountingRows)
- return {weeks,all:total.v,b,costGaps:forecast?total.gaps:[],partial:total.missing||ledger.missing||ledger.priceGaps}
+ return {weeks,all:total.v,b,wageRows:payAudit?.rows,costGaps:forecast?total.gaps:[],partial:total.missing||ledger.missing||ledger.priceGaps}
 }
 function weeklyTV(){
  if(ledgerRange().a>ledgerRange().b)return 'Chưa có ngày sản xuất đã kết thúc.'
@@ -500,6 +512,30 @@ window.updateBreakEven=()=>{
 }
 const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
 const forecastRule='Ngày đã kết thúc dùng GMES. Ngày đang sản xuất dùng kế hoạch cả ngày, chuyển sang GMES khi sản lượng vượt kế hoạch. Doanh thu kế hoạch tính theo giá từng model. BCD trừ kế hoạch GMES cả tuần. Thiếu BCD dùng tuần đã chốt gần nhất trước tuần dự báo. Remain dùng ST × đơn giá tuần BCD, chia theo số ngày làm việc còn lại từng tháng.'
+function wageAudit(rows){
+ const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'—'
+ const groups=new Map()
+ for(const r of rows){
+  const w=wk(r.d)
+  if(!groups.has(w))groups.set(w,[])
+  groups.get(w).push(r)
+ }
+ function line(label,source,items,summary=false){
+  let total=0,missing=false
+  const cells=[0,1,2].map(i=>{
+   const pairs=items.map(r=>r.amounts[i]).filter(Boolean)
+   if(!pairs.length)return '<td>—</td>'
+   const base=sum(pairs.map(p=>p[0]??0)),extra=sum(pairs.map(p=>p[1]))
+   const gap=pairs.some(p=>p[0]==null)
+   total+=base+extra
+   missing||=gap
+   return '<td><b>'+money(base+extra)+(gap?' *':'')+'</b><small>'+money(gap&&!summary?null:base)+' + '+money(extra)+'</small></td>'
+  }).join('')
+  return '<tr'+(summary?' class="subtotal"':'')+'><th scope=row>'+label+'</th><td>'+source+'</td>'+cells+'<td>'+money(total)+(missing?' *':'')+'</td></tr>'
+ }
+ const body=Array.from(groups,([w,items])=>items.map(r=>line(short(r.d),r.source,[r])).join('')+line(w.slice(5),'Tổng tuần',items,true)).join('')
+ return '<details class=wageAudit><summary>Đối chiếu dự báo chi phí lương theo ngày</summary><p class=sub>VND · Mỗi ô ghi tổng, bên dưới là lương ngày + phát sinh phân bổ. CT và SV theo tháng, TV từ 26 tháng trước đến 25 tháng này. Dấu — ngoài kỳ, * thiếu lương. Tổng chỉ gồm CT, SV và TV.</p><div class=scroll><table><thead><tr><th>Ngày</th><th>Nguồn lương</th><th>Chính thức</th><th>Sinh viên</th><th>Thời vụ</th><th>Tổng 3 nhóm</th></tr></thead><tbody>'+body+line('Cả kỳ','Tổng tháng',rows,true)+'</tbody></table></div></details>'
+}
 function forecastAudit(rows){
  const fallback=rows.some(r=>!r.actual&&r.source?.qty>0&&!r.source.planned&&!r.source.bcdRate)
  const lines=rows.map(r=>{
@@ -521,7 +557,7 @@ if(ledger.error&&ledger.bases){
  return controls+'<p class=sub>'+ledger.error+'</p>'+box('Tổng chi phí'+(cost.missing?' · Tạm tính':''),cost.total==null?'—':money(cost.total))+forecastAudit(ledger.rows)
 }
 if(ledger.loading||ledger.error)return controls+'<p class=sub>'+(ledger.error||'Đang tổng hợp NextERP…')+'</p>'
-let {weeks,all,b,partial,costGaps}=weekly(),labels=['Ngày làm việc','','Sản lượng (EA)','Doanh thu sản xuất','Trừ tiền phế','','Chuyển từ tháng trước','Doanh thu điều chỉnh','Lương CT','Lương SV','Lương TV','Viettech','Lương người nước ngoài','Chi phí lương','Tiền ăn','Bảo hiểm','Chi phí cố định','','Tổng chi phí','Lãi chưa tính chuyển kỳ','Lợi nhuận gồm chuyển kỳ','Biên lợi nhuận','Doanh thu / EA','Chi phí / EA','Lãi / EA','Chi phí / Doanh thu']
+let {weeks,all,b,partial,costGaps,wageRows}=weekly(),labels=['Ngày làm việc','','Sản lượng (EA)','Doanh thu sản xuất','Trừ tiền phế','','Chuyển từ tháng trước','Doanh thu điều chỉnh','Lương CT','Lương SV','Lương TV','Viettech','Lương người nước ngoài','Chi phí lương','Tiền ăn','Bảo hiểm','Chi phí cố định','','Tổng chi phí','Lãi chưa tính chuyển kỳ','Lợi nhuận gồm chuyển kỳ','Biên lợi nhuận','Doanh thu / EA','Chi phí / EA','Lãi / EA','Chi phí / Doanh thu']
 function cell(x,i){if(x===0)return '-';if(x==null)return '—';let v=[21,25].includes(i)?dec(Math.abs(x))+'%':i<3||i>21||unit===1?fmt(Math.abs(x)):dec(Math.abs(x)/unit);if(v==='0'||v==='0%')return '-';return x<0?'<span style="color:#bc343d">('+v+')</span>':v}
 const order=[0,2,3,4,6,7,8,9,10,11,12,15,13,14,16,18,19,20,21,22,23,24,25]
 let rows=order.flatMap(i=>{
@@ -535,7 +571,7 @@ let rows=order.flatMap(i=>{
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
 const gapInfo=costGaps.length?'<details><summary>Chi phí chưa đủ dữ liệu ('+costGaps.length+')</summary><ul>'+costGaps.map(g=>'<li>'+esc(g)+'</li>').join('')+'</ul></details>':''
 if(costGaps.length)for(const i of [18,19,20,21])labels[i]+=' (tạm tính)'
-return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá GMES. Lợi nhuận tính theo doanh thu đã ghi nhận.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows)):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
+return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá GMES. Lợi nhuận tính theo doanh thu đã ghi nhận.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
 function showBoardTV(n){
  slide=(slide+n+3)%3

@@ -114,3 +114,15 @@ aside{overflow-y:auto}
 .payCalendar .dayChoices select{display:block;width:100%;min-width:0;padding:6px 2px;font-size:13px;margin-top:4px}
 .payCalendar [hidden]{display:none!important}
 .payCalendar [data-pay] input{display:block;width:100%;box-sizing:border-box}
+.wageAudit{margin:12px 0;min-width:0}
+.wageAudit .scroll{max-height:65vh;overflow:auto}
+.wageAudit table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wageAudit th,.wageAudit td{text-align:right;padding:10px}
+.wageAudit tbody th{background:#fff;color:#12325b;text-align:left;font-weight:500}
+.wageAudit tr>:nth-child(2){text-align:left}
+.wageAudit tr>:first-child{position:sticky;left:0}
+.wageAudit thead th{position:sticky;top:0;background:#0c2b56;color:white;z-index:1}
+.wageAudit thead th:first-child{z-index:2}
+.wageAudit small{display:block;color:#516682;margin-top:4px}
+.wageAudit .subtotal>*{background:#e2eefb;font-weight:700}
+.wageAudit tbody tr:last-child>*{background:#c2ebdb}

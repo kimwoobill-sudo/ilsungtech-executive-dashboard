@@ -11,6 +11,7 @@ Ngày D là ngày sản xuất hiện tại, đổi lúc 08:00 giờ Việt Nam.
 - Lương dự báo ưu tiên dữ liệu đã nhập. Khi thiếu, dùng mức ngày làm việc gần nhất đã nhập trước ngày đang tính, kể cả trong cùng tuần, không nhân theo sản lượng.
 - Lịch có ba loại ngày gồm đi làm, nghỉ và lễ hưởng lương. Ngày lễ nằm ngoài số ngày phân bổ và không làm mốc dự báo. Lương CT lễ do Quản trị nhập theo ngày, SV và TV mặc định 0. Nếu có bản ghi lương ngày thì dùng toàn bộ bản ghi đó thay dự toán lễ, kể cả số 0. Không cộng lại tiền lễ trong phát sinh tháng.
 - Bảng tuần hiển thị riêng lương ngày trước phát sinh và phát sinh phân bổ cho từng nhóm có phát sinh. Hai dòng chi tiết đã nằm trong tổng lương.
+- Đối chiếu dự báo chi phí lương theo ngày dùng cùng số liệu với bảng tuần. Hiển thị ngày tham chiếu, lương ngày và phát sinh phân bổ theo từng nhóm CT, SV, TV. Tổng ba nhóm chưa gồm Viettech, lương người nước ngoài và bảo hiểm.
 - Viettech tính trọn tuần ISO cho tháng có ít nhất 4 ngày lịch của tuần (tháng chứa thứ Năm). Chỉ phân bổ cho ngày làm việc thuộc tháng đó. Nếu không có ngày làm việc thì ghi toàn bộ vào thứ Năm. W53 năm 2026 thuộc tháng 12, tháng 01/2027 chỉ tính W01–W04. Giờ máy vẫn theo ngày thực tế.
 - Forecast lương TV áp dụng ngày làm việc gần nhất đã nhập trước ngày cần tính cả cho phần từ 26 đến cuối tháng trước. Không ghi đè số đã nhập, kể cả số 0.
 
