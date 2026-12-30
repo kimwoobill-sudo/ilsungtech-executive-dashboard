@@ -1,12 +1,11 @@
 const key=s=>String(s??'').trim().toUpperCase()
-export function nearestBCD(report,start,productionDay=new Date(Date.now()-3600000).toISOString().slice(0,10)){
- const current=new Date(Date.parse(productionDay)-((new Date(productionDay).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10)
- const distance=w=>Math.abs(Date.parse(w)-Date.parse(start))
- const confirmed=(report.weeks??[]).filter(w=>w.source==='confirm').map(w=>w.week_start)
-  .filter(w=>/^20\d\d-\d\d-\d\d$/.test(w))
- if(confirmed.includes(start))return start
- if(confirmed.includes(current))return current
- return confirmed.sort((a,b)=>distance(a)-distance(b)||a.localeCompare(b))[0]
+export function nearestBCD(report,start){
+ let latest
+ for(const {source,week_start} of report.weeks??[]){
+  if(source!=='confirm'||!/^20\d\d-\d\d-\d\d$/.test(week_start))continue
+  if(week_start<=start&&(!latest||week_start>latest))latest=week_start
+ }
+ return latest
 }
 export function factoryWeek(start,report,plans){
  const source=report?.selected

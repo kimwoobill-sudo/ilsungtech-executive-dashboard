@@ -114,9 +114,9 @@ function input(orders=[],qty=207249,st_unit=4,selected=start){
 const order=(planned_qty,custom_gmes_price,plan_date=start)=>({model,planned_qty,custom_gmes_price,plan_date,produced_qty:0})
 const work=d=>new Date(d).getUTCDay()!==0
 const projectWeek=raw=>allocate(raw,work,()=>null,()=>3400).days
-test('uploaded BCD only, nearest week wins with earlier tie, target dates keep GMES',()=>{
+test('uploaded BCD only, previous confirmed week wins, target dates keep GMES',()=>{
  const weeks=['2026-12-28','2026-12-14',start].map(week_start=>({week_start,source:week_start===start?'forecast':'confirm'}))
- const selected=nearestBCD({weeks},start,'2026-12-21')
+ const selected=nearestBCD({weeks},start)
  assert.equal(selected,'2026-12-14')
  const rows=projectWeek(input([],100,4,selected))
  assert.equal(rows[0].day,start)
@@ -208,10 +208,17 @@ test('W53 Confirm overrides W52 and December receives only Dec 28–31 from the 
  assert.equal(rows.reduce((n,r)=>n+r.qty,0),210)
 })
 
-test('target Confirm wins, then current production week even when another week is closer',()=>{
- const weeks=['2026-12-14','2026-12-21'].map(week_start=>({week_start,source:'confirm'}))
- assert.equal(nearestBCD({weeks},'2026-12-28','2026-12-16'),'2026-12-14')
- assert.equal(nearestBCD({weeks},'2026-12-21','2026-12-16'),'2026-12-21')
+test('January 2027 uses the last confirmed BCD through each target week across year boundaries',()=>{
+ const [w53,w1,w2,w3,w4]=['2026-12-28','2027-01-04','2027-01-11','2027-01-18','2027-01-25']
+ const weeks=[w1,w53].map(week_start=>({week_start,source:'confirm'}))
+ weeks.push({week_start:w2,source:'forecast'})
+ const sources=()=>[w53,w1,w2,w3,w4].map(d=>nearestBCD({weeks},d))
+ assert.deepEqual(sources(),[w53,w1,w1,w1,w1])
+ assert.equal(nearestBCD({weeks},'2026-12-21'),undefined)
+ weeks[2].source='confirm'
+ assert.deepEqual(sources(),[w53,w1,w2,w2,w2])
+ weeks.push({week_start:w4,source:'confirm'})
+ assert.deepEqual(sources(),[w53,w1,w2,w2,w4])
 })
 test('W53 daily BCD preserves the precise month assignment and explicit zero days',()=>{
  const selected='2026-12-28'

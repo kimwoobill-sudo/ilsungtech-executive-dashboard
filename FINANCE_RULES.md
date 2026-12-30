@@ -18,7 +18,8 @@ Ngày D là ngày sản xuất hiện tại, đổi lúc 08:00 giờ Việt Nam.
 
 ## Dự báo BCD
 
-- Lấy BCD xác nhận của IL SUNG TECH trên Vendor Demand Share. Ưu tiên tuyệt đối Confirm Plan của chính tuần đang tính. Chỉ khi chưa có BCD mới tham chiếu BCD tuần sản xuất hiện tại (giờ Việt Nam, chốt ngày lúc 08h). Nếu cả hai chưa có, dùng tuần đã chốt gần nhất, ưu tiên tuần trước khi cách đều. Giữ kế hoạch GMES của tuần đích.
+- Lấy Confirm Plan của IL SUNG TECH trên Vendor Demand Share cho chính tuần dự báo. Nếu chưa có, lấy tuần đã xác nhận gần nhất trước tuần dự báo, kể cả khi giao năm. Không lấy tuần sau hoặc ưu tiên tuần hiện tại. Nếu chưa có tuần phù hợp, để trống phần thiếu BCD. Giữ kế hoạch GMES của tuần đích.
+- Ví dụ tháng 01/2027, khi W53 và W01 đã chốt thì W02–W04 dùng BCD W01 (04/01). Khi W02 chốt, W03–W04 chuyển sang BCD W02 (11/01) nếu chưa có xác nhận riêng.
 - Phần còn lại bằng BCD cả tuần trừ kế hoạch GMES đã có, thấp nhất bằng 0. Chia Remain theo tỷ lệ số ngày làm việc chưa có kế hoạch của mỗi tháng trên cả tuần. Trong từng tháng phân bổ theo trọng số ngày BCD của model, chia đều nếu thiếu trọng số. Làm tròn lũy kế để bảo toàn EA. W53 từ 28/12/2026 đến 03/01/2027 chỉ tính 28–31/12 vào tháng 12. Nếu có 6 ngày làm việc và chưa có GMES, tỷ lệ tháng 12 là 4/6, tháng 1 là 2/6. Tính lại theo lịch thực tế khi có ngày nghỉ hoặc ngày đã lập kế hoạch. Trừ theo kế hoạch trước khi thay bằng thực tế.
 - Ngày sản xuất đã kết thúc dùng GMES. Ngày đang sản xuất dùng kế hoạch cả ngày đến khi sản lượng thực tế vượt kế hoạch. Ngày tương lai dùng kế hoạch hoặc phần BCD còn lại.
 - Chỉ với ngày đã lập kế hoạch GMES, giá ưu tiên theo dòng Production Plan, sau đó tra cùng model tại ngày gần nhất không sau ngày dự báo trong các tuần đã tải cùng năm. Nếu nhiều giá cùng ngày, tính bình quân theo EA có giá. Bỏ khoảng trắng và không phân biệt hoa thường, giữ riêng MAIN và SUB.

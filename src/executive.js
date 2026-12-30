@@ -1344,15 +1344,6 @@ async function fetchForecast(a,b,valid){
  }
  const rawWeeks=await Promise.all(probes.map(getWeek))
  if(!valid())return
- // Older production functions expose BCD rows but omit the weekly processing rate.
- const currentMonday=day(today,-((new Date(today).getUTCDay()+6)%7))
- if(rawWeeks.some(w=>!('bcdRate' in w)&&w.source!==w.days[0])){
-  const current=rawWeeks.find(w=>w.days[0]===currentMonday)??await getWeek(currentMonday)
-  if(!valid())return
-  if(current.source===currentMonday)for(const w of rawWeeks){
-   if(w.source!==w.days[0])Object.assign(w,{source:currentMonday,bcd:current.bcd,bcdRate:current.bcdRate})
-  }
- }
  const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
  const weeks=rawWeeks.map(raw=>dashboardWeek(raw,reference))
  const actual=planActuals(rawWeeks,a,actualThrough,today)
