@@ -62,3 +62,12 @@ test('reconnect after failure and defer while form is being edited',async()=>{
  await events.pageshow()
  assert.equal(ctx.data['2026-12'][0],9)
 })
+
+test('paid holiday amount and work calendar sync together',()=>{
+ const {sync}=setup()
+ const state=remote(1)
+ state.payload.cost['holiday2027-01-01']=[100]
+ state.payload.cost['calendar2027-01']=[2,4]
+ sync.start(state)
+ assert.equal(sync.read('cost')['holiday2027-01-01'][0],100)
+})

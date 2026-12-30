@@ -51,6 +51,7 @@ test('simulation assigns TV to 26–25 and meals to 21–20 without changing cal
  dependencies.ledger.bases=new Map(dates(a,b).map(d=>[d,[10,20,999]]))
  const withExtra=fn(...Object.values(dependencies))
  assert.equal(withExtra.all[10],1200)
+ assert.equal(withExtra.weeks.reduce((n,w)=>n+w.extras[2],0),300)
  assert.equal(withExtra.weeks.find(r=>r.w==='2026-W48').v[10],160)
  assert.equal(withExtra.weeks.find(r=>r.w==='2026-W52').v[10],200)
  const overview=new Function(...Object.keys(dependencies),src.slice(src.indexOf('function accountingPeriodCosts('),src.indexOf('function weekly(){'))+';return accountingCosts("2026-12-01","2026-12-31",ledger.bases)')
@@ -92,4 +93,26 @@ test('W53 belongs entirely to December and January TV carries forward across Dec
  assert.equal(run('2026-12-01','2026-12-31','2026-12-28','2026-12-31').salary[3],12345)
  delete data['2027-W02']
  assert.deepEqual(jan(bases).gaps,['Viettech 2027-W02'])
+})
+
+test('paid holiday counts CT once and never supplies a forecast reference',()=>{
+ const data={'2026-12-31':[191,45,126],'calendar2027-01':[2,4],'holiday2027-01-01':[100],'2027-01':[2,0,0,0,0,0,0,20,10,0]}
+ const block=(a,b)=>src.slice(src.indexOf('function '+a+'('),src.indexOf('function '+b+'('))
+ const run=new Function('data','dates','day',`
+ const sum=xs=>xs.reduce((a,b)=>a+b,0),short=d=>d,snapshot=null,wk=()=>'',last=()=>'2027-01-31'
+ ${block('extraPay','manualPay')}
+ ${block('monthlyCosts','calendarForm')}
+ ${block('costsFor','dailyCosts')}
+ ${block('projectDays','splitEA')}
+ const rows=projectDays('2027-01-01','2027-01-02',[],[])
+ const bases=new Map(rows.map(r=>[r.d,r.base]))
+ return {rows,holiday:costsFor(rows[0].d,rows[0].d,bases,true),next:costsFor(rows[1].d,rows[1].d,bases,true)}`)
+ const {rows,holiday,next}=run(data,dates,day)
+ assert.equal(rows[1].ref,'2026-12-31')
+ assert.deepEqual(holiday.salary,[100,0,0,0,0])
+ assert.deepEqual(next.salary.slice(0,3),[201,50,126])
+ assert.deepEqual(next.extras,[10,5])
+ data['2027-01-01']=[105,0,0]
+ assert.equal(run(data,dates,day).holiday.total,105)
+ assert.equal(run(data,dates,day).rows[1].ref,'2026-12-31')
 })

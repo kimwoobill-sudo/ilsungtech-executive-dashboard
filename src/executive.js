@@ -367,13 +367,14 @@ function accountingPeriodCosts(a,b,start,end,bases=null){
  const tvDays=dates(tvStart,tvEnd).filter(working),mealDays=dates(mealStart,mealEnd).filter(working)
  const cache=new Map()
  function cycleCosts(start,end){
-  const cost=[0,0,0,0],salary=[0,0,0,0,0],gaps=new Set()
+  const cost=[0,0,0,0],salary=[0,0,0,0,0],extras=[0,0,0],gaps=new Set()
   let recorded=false
   for(const d of dates(start,end)){
    if(!cache.has(d))cache.set(d,costsFor(d,d,bases,true))
    const c=cache.get(d),calendar=d>=a&&d<=b,tv=d>=tvStart&&d<=tvEnd,meal=d>=mealStart&&d<=mealEnd
    if(calendar){
     for(const i of [0,1,3,4])salary[i]+=c.salary[i]
+    for(const i of [0,1])extras[i]+=c.extras?.[i]??0
     cost[1]+=c.cost[1];cost[2]+=c.cost[2]
    }
    if(tv){
@@ -382,7 +383,9 @@ function accountingPeriodCosts(a,b,start,end,bases=null){
      const ref=previousWages.findLast(x=>x<d)
      if(ref)wage=data[ref][2]
     }
-    salary[2]+=(wage??0)+distributed(plan[9],d,tvDays)
+    const extra=distributed(plan[9],d,tvDays)
+    extras[2]+=extra
+    salary[2]+=(wage??0)+extra
     if(working(d)&&!Number.isFinite(wage))gaps.add('Lương TV '+short(d))
    }
    if(meal){
@@ -403,7 +406,7 @@ function accountingPeriodCosts(a,b,start,end,bases=null){
    if(c.total!=null&&(calendar||tv||meal))recorded=true
   }
   cost[0]=sum(salary)
-  return {cost,salary,total:recorded?sum(cost):null,missing:gaps.size,gaps:[...gaps]}
+  return {cost,salary,extras,total:recorded?sum(cost):null,missing:gaps.size,gaps:[...gaps]}
  }
  return cycleCosts(start,end)
 }
@@ -452,7 +455,7 @@ function weekly(){
  q[25]=q[7]?q[18]/q[7]*100:null
  }
  q[22]=q[2]?q[7]/q[2]:null
- return {start,end,v:q,missing:c.missing,gaps:c.gaps}
+ return {start,end,v:q,extras:c.extras,missing:c.missing,gaps:c.gaps}
  }
  for(const row of accountingRows){
  const w=wk(row.d)
@@ -523,6 +526,10 @@ function cell(x,i){if(x===0)return '-';if(x==null)return '—';let v=[21,25].inc
 const order=[0,2,3,4,6,7,8,9,10,11,12,15,13,14,16,18,19,20,21,22,23,24,25]
 let rows=order.flatMap(i=>{
  const row=[labels[i],...weeks.map(r=>cell(r.v[i],i)),cell(all[i],i)]
+ if(i>=8&&i<=10&&weeks.some(w=>w.extras[i-8])){
+  const parts=weeks.map(w=>w.extras[i-8]),total=sum(parts)
+  return [row,['↳ Lương ngày trước phát sinh',...weeks.map((w,j)=>cell(w.v[i]==null?null:w.v[i]-parts[j],i)),cell(all[i]==null?null:all[i]-total,i)],['↳ Phát sinh phân bổ',...parts.map(x=>cell(x,i)),cell(total,i)]]
+ }
  return [7,18,20].includes(i)?[row,['↳ Δ so với tuần trước',...weeks.map((r,j)=>j&&r.v[i]!=null&&weeks[j-1].v[i]!=null?cell(r.v[i]-weeks[j-1].v[i],i):'—'),'—']]:[row]
 })
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
@@ -680,22 +687,46 @@ function viettechDays(d){
 }
 function calendarForm(m){
  const list=dates(m+'-01',last(m+'-01'))
- const weeks=[...new Set(list.map(wk))]
- return '<form class=workCalendar onsubmit="event.preventDefault();saveCalendar(this)" onchange="countCalendar(this)">'+each(weeks,w=>'<div><b>'+w.slice(5)+'</b>'+each(list.filter(d=>wk(d)===w),d=>'<label><input type=checkbox value="'+Number(d.slice(-2))+'" '+(working(d)?'checked':'')+'><span>'+['CN','T2','T3','T4','T5','T6','T7'][new Date(d).getUTCDay()]+'<br>'+d.slice(-2)+'</span></label>')+'<b>'+list.filter(d=>wk(d)===w&&working(d)).length+'</b></div>')+'<button class=primary>Lưu lịch</button> <output>'+monthDays(m).length+' ngày</output></form>'
+ const rows=list.map(d=>{
+  const amount=data['holiday'+d]?.[0],type=amount!=null?'holiday':working(d)?'work':'off'
+  const label=['CN','T2','T3','T4','T5','T6','T7'][new Date(d).getUTCDay()]+' '+d.slice(-2)
+  return `<label data-date="${d}" data-kind="${type}">${label}<select aria-label="Lịch ${d}">${[['work','Đi làm'],['off','Nghỉ'],['holiday','Lễ hưởng lương']].map(([v,t])=>`<option value="${v}" ${v===type?'selected':''}>${t}</option>`).join('')}</select></label>`
+ }).join('')
+ const fields=list.map(d=>{
+  const amount=data['holiday'+d]?.[0],actual=data[d]?.[0]
+  return `<div data-pay="${d}" ${amount==null?'hidden':''}><label>Lương CT ngày lễ ${short(d)} (VND)<input type=number min=0 step=any required ${amount==null?'disabled':''} value="${amount??actual??''}"></label>${actual!=null?'<small>Đã nhập CT '+fmt(actual)+' đ. Web dùng số thực nhập thay cho dự toán lễ.</small>':''}</div>`
+ }).join('')
+ return `<form class=payCalendar data-month="${m}" onsubmit="event.preventDefault();saveCalendar(this)" onchange="countCalendar(this)"><div class=dayChoices>${rows}</div>${fields}<p class=sub>Ngày lễ không làm mốc dự báo. Không nhập trùng tiền lễ vào lương phát sinh tháng.</p><button class=primary>Lưu lịch</button> <output>${monthDays(m).length} ngày làm việc</output></form>`
 }
 function countCalendar(f){
- for(const row of f.querySelectorAll('div'))row.lastElementChild.textContent=row.querySelectorAll(':checked').length
- f.querySelector('output').textContent=f.querySelectorAll(':checked').length+' ngày · Chưa lưu'
+ for(const select of f.querySelectorAll('select')){
+  const row=select.parentElement
+  row.dataset.kind=select.value
+  const field=f.querySelector('[data-pay="'+row.dataset.date+'"]')
+  field.hidden=field.querySelector('input').disabled=select.value!=='holiday'
+ }
+ f.querySelector('output').textContent=f.querySelectorAll('[data-kind=work]').length+' ngày làm việc · Chưa lưu'
 }
 function saveCalendar(f){
- const days=Array.from(f.querySelectorAll(':checked'),x=>+x.value)
- if(!days.length){f.querySelector('output').textContent='Chọn ít nhất một ngày.';return}
- putPlan('calendar'+month,days)
+ const m=f.dataset.month,days=[],next={...data},out=f.querySelector('output')
+ for(const select of f.querySelectorAll('select')){
+  const d=select.parentElement.dataset.date
+  if(select.value==='work')days.push(+d.slice(-2))
+  if(select.value==='holiday'){
+   const amount=f.querySelector('[data-pay="'+d+'"] input').valueAsNumber
+   if(!Number.isFinite(amount)||amount<0){out.textContent='Kiểm tra lương lễ '+short(d);return}
+   next['holiday'+d]=[amount]
+  }else delete next['holiday'+d]
+ }
+ if(!days.length){out.textContent='Chọn ít nhất một ngày làm việc.';return}
+ next['calendar'+m]=days
+ saveLocal('cost',next)
+ data=next
  delete f.dataset.financeEdit
  resetOverview()
- document.querySelector('form[data-key="'+month+'"] input').value=days.length
+ document.querySelector('form[data-key="'+m+'"] input').value=days.length
  refreshRegister()
- f.querySelector('output').textContent='✓ Đã lưu '+days.length+' ngày'
+ out.textContent='✓ Đã lưu '+days.length+' ngày làm việc'
 }
 function allocation(d){
  return working(d)?1/monthDays(d.slice(0,7)).length:0
@@ -1409,17 +1440,18 @@ function forecastOverview(){
  return html
 }
 function costsFor(a,b,bases=null,accounting=false){
- const salary=[0,0,0,0,0],cost=[0,0,0,0]
+ const salary=[0,0,0,0,0],cost=[0,0,0,0],extras=[0,0]
  const gaps=new Set()
  let recorded=false
  for(const d of dates(a,b)){
- const m=d.slice(0,7),plan=monthlyCosts(m),agency=data[wk(d)]?.[0],base=bases?bases.get(d):data[d]
+ const m=d.slice(0,7),plan=monthlyCosts(m),agency=data[wk(d)]?.[0],base=data['holiday'+d]?(data[d]??[data['holiday'+d][0],0,0]):bases?bases.get(d):data[d]
  const other=data['meal'+d]?.[0]??data['other'+d]?.[1],work=working(d)
  const active=work||(bases&&!base)||snapshot?.days?.get(d)?.kpi?.output||snapshot?.cur?.daily?.some(x=>x.date===d&&x.amount)
  if(active&&![0,1,2].every(i=>Number.isFinite(base?.[i])))gaps.add('Lương '+short(d))
  const value=x=>{if(!Number.isFinite(x))return 0;recorded=true;return x}
  const schedule=monthDays(m)
- paid(d,[0,1,2].map(i=>value(base?.[i]))).forEach((x,i)=>{salary[i]+=x;if(x)recorded=true})
+ const raw=[0,1,2].map(i=>value(base?.[i]))
+ paid(d,raw).forEach((x,i)=>{salary[i]+=x;if(i<2)extras[i]+=x-raw[i];if(x)recorded=true})
  const agencyDays=accounting?viettechDays(d):weekDays(d)
  if(agencyDays.includes(d)){
  if(!Number.isFinite(agency))gaps.add('Viettech '+wk(d))
@@ -1441,7 +1473,7 @@ function costsFor(a,b,bases=null,accounting=false){
  }
  }
  cost[0]=sum(salary)
- return {cost,salary,gaps:[...gaps],missing:gaps.size,total:recorded?sum(cost):null}
+ return {cost,salary,extras,gaps:[...gaps],missing:gaps.size,total:recorded?sum(cost):null}
 }
 // Day and Week use actual work dates, including dates after the monthly cutoffs.
 function dailyCosts(d,bases=null){
@@ -1585,6 +1617,15 @@ function costRegister(){
  const labels=['Cố định gồm mua hàng','Lương người nước ngoài','Bảo hiểm','Suất ăn','Phát sinh CT','Phát sinh SV','Phát sinh TV','Kế hoạch chi phí','Lợi nhuận kế hoạch']
  const seen=new Set()
  for(const k of keys){
+ if(/^holiday20\d\d-\d\d-\d\d$/.test(k)){
+  const d=k.slice(7),amount=data[k][0]
+  if(!data[d]&&selected(d.slice(0,7))){
+   salary+=amount
+   daily.push([short(d)+' · Lễ',dong(amount),'0','0','<b>'+dong(amount)+'</b>','0','0','Lịch làm việc'])
+   csv.push([d,'Lương CT ngày lễ',amount,0,0,amount,0,0])
+  }
+  continue
+ }
  const v=data[k]
  if(/^20\d\d-\d\d-\d\d$/.test(k)&&selected(k.slice(0,7))){
  const hours=data['hours'+k]||[],amount=sum(v)

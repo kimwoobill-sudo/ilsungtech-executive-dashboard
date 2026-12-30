@@ -106,3 +106,11 @@ aside{overflow-y:auto}
  #analytics .analysisTabs button:nth-child(3){font-size:0}
  #analytics .analysisTabs button:nth-child(3)::after{content:'Sản xuất';font-size:13px}
 }
+
+.payCalendar .dayChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:12px 0}
+.payCalendar .dayChoices label{margin:0;padding:6px;border-radius:8px;background:#edf2f8;font-size:13px;color:#435675}
+.payCalendar [data-kind=work]{background:#def5eb!important;color:#07583f!important}
+.payCalendar [data-kind=holiday]{background:#ffebcb!important;color:#864006!important}
+.payCalendar .dayChoices select{display:block;width:100%;min-width:0;padding:6px 2px;font-size:13px;margin-top:4px}
+.payCalendar [hidden]{display:none!important}
+.payCalendar [data-pay] input{display:block;width:100%;box-sizing:border-box}
