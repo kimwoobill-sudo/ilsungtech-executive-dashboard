@@ -1,5 +1,5 @@
 
-const $=id=>document.getElementById(id),names=['Tổng quan','Revenue Simulation','Sản xuất','Chất lượng','Pending Loss','Nhân sự','Quản trị','ST model','Factory Action Center','Phân tích'],colors=['#123778','#5cbc80','#699aca','#16804e'],paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20h18M6 16V9m6 7V3m6 13v-5','M3 21V4h4v9l7-5v5l7-5v13z','M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 11l3 3 5-5','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21q0-6 8-6t8 6M17 4q6 4 0 8M19 15l3 5','M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4'],icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',fmt=n=>Math.round(n).toLocaleString('vi-VN'),dec=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2}),sum=a=>a.reduce((s,v)=>s+v,0),each=(a,f)=>a.map(f).join(''),seq=n=>Array.from({length:n},(_,i)=>i),title=t=>'<h2>'+t+'</h2>',table=(h,r)=>'<div class=scroll><table><tr>'+each(h.split('|'),v=>'<th>'+v+'</th>')+'</tr>'+each(r,row=>'<tr>'+each(row,v=>'<td>'+v+'</td>')+'</tr>')+'</table></div>',box=(t,s)=>'<article>'+title(t)+s+'</article>',dot=i=>'<i style="background:'+colors[i]+'"></i>',models=['M01 Block 3','M02','M03 Block 3','M04','M05 Block 3'],groups=['Chi phí lương','Chi phí cố định','Suất ăn'],wages=['Lương CT','Lương SV','Lương TV'],tabs=['Lũy kế tháng','Forecast tháng','Kế hoạch','Hôm nay','Hôm qua','Tùy chọn']
+const $=id=>document.getElementById(id),names=['Tổng quan','Revenue Simulation','Sản xuất','Chất lượng','Pending Loss','Nhân sự','Quản trị','ST model','Factory Action Center','Phân tích','Sản xuất (auto)'],colors=['#123778','#5cbc80','#699aca','#16804e'],paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 20h18M6 16V9m6 7V3m6 13v-5','M3 21V4h4v9l7-5v5l7-5v13z','M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 11l3 3 5-5','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21q0-6 8-6t8 6M17 4q6 4 0 8M19 15l3 5','M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4'],icon=i=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[i]+'"/></svg>',fmt=n=>Math.round(n).toLocaleString('vi-VN'),dec=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:2}),sum=a=>a.reduce((s,v)=>s+v,0),each=(a,f)=>a.map(f).join(''),seq=n=>Array.from({length:n},(_,i)=>i),title=t=>'<h2>'+t+'</h2>',table=(h,r)=>'<div class=scroll><table><tr>'+each(h.split('|'),v=>'<th>'+v+'</th>')+'</tr>'+each(r,row=>'<tr>'+each(row,v=>'<td>'+v+'</td>')+'</tr>')+'</table></div>',box=(t,s)=>'<article>'+title(t)+s+'</article>',dot=i=>'<i style="background:'+colors[i]+'"></i>',models=['M01 Block 3','M02','M03 Block 3','M04','M05 Block 3'],groups=['Chi phí lương','Chi phí cố định','Suất ăn'],wages=['Lương CT','Lương SV','Lương TV'],tabs=['Lũy kế tháng','Forecast tháng','Kế hoạch','Hôm nay','Hôm qua','Tùy chọn']
 let page=0,mode=0,start,end,date,week,month,data={}
 const day=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10),period=d=>day(d,+d.slice(-2)>=26?7:0).slice(0,7),wk=d=>{let t=day(d,4-(new Date(d).getUTCDay()||7)),y=t.slice(0,4);return y+'-W'+String(Math.ceil(((Date.parse(t)-Date.parse(y+'-01-01'))/86400000+1)/7)).padStart(2,'0')},config=m=>data[m]||[21,2630000000,17500000000,3700000000],pay=d=>data[d]||(working(d)?[165000000,8500000,79000000]:[0,0,0])
 function calc(a,b,pl=false){
@@ -19,13 +19,13 @@ if(!authorized)return
 if(page!==0&&document.body.classList.contains('tvBoard'))stopTV()
 today=nowDay()
 
-$('crumb').textContent=names[page];$('nav').innerHTML=each([0,9,8,1,2,3,4,5,...(admin?[6]:[])],i=>(i===0?'<p>ĐIỀU HÀNH</p>':i===6?'<p>THIẾT LẬP</p>':'')+'<button class="'+(page===i?'on':'')+'" onclick="go('+i+')">'+icon([0,1,2,3,1,4,5,5,3,2][i])+names[i]+'</button>')
+$('crumb').textContent=names[page];$('nav').innerHTML=each([0,9,8,1,2,10,3,4,5,...(admin?[6]:[])],i=>(i===0?'<p>ĐIỀU HÀNH</p>':i===6?'<p>THIẾT LẬP</p>':'')+'<button class="'+(page===i?'on':'')+'" onclick="go('+i+')">'+icon([0,1,2,3,1,4,5,5,3,2,2][i])+names[i]+'</button>')
 const nav=$('nav'),activeNav=nav.querySelector('.on')
 if(activeNav){
  activeNav.setAttribute('aria-current','page')
  if(window.matchMedia('(max-width:850px)').matches)nav.scrollLeft+=activeNav.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-activeNav.offsetWidth)/2
 }
-board.stop();stopAnalysis()
+stopAutoPlan();board.stop();stopAnalysis()
 document.body.classList.toggle('tower',page===0)
 drawSection()
 if(document.body.classList.contains('tvBoard'))showTV()
@@ -956,7 +956,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pop').open)leav
 
 // The approved layout is shared by the live dashboard and the explicitly marked simulator.
 let authorized=false, sample=false, realModels=[], userKey='', api, showProduction, sameHourGrowth, targetST=()=>65
-const routes=['overview','simulation','top','quality','pending','people','costs','standards','action','analysis']
+const routes=['overview','simulation','top','quality','pending','people','costs','standards','action','analysis','production-auto']
 const isSample=()=>([0,2,8].includes(page)&&sample)
 function readLocal(key,fallback){
  const synced=financeSync.read(key)
@@ -1009,7 +1009,7 @@ window.lockDashboard=()=>{
  financeSync.stop()
  refreshOperations=null;operationsDay=null;availableReports=[]
  authorized=false;admin=false;adminTab=0
- board.stop();stopAnalysis();document.body.classList.remove('tower')
+ stopAutoPlan();board.stop();stopAnalysis();document.body.classList.remove('tower')
  document.body.classList.add('locked')
  if(!$('screen').hidden)stopTV()
  if($('pop').open)$('pop').close()
@@ -1053,6 +1053,7 @@ function drawSection(){
  $('source').style.display=$('source').textContent?'':'none'
  const toggle=[0,8].includes(page)?'<div id=switches>'+(page===0&&!sim?'<button onclick="resetOverview();draw()">Cập nhật</button>':'')+'<button onclick="sample='+(!sim)+';if(mode===1||mode===2)mode=0;draw()">'+(sim?'Xem dữ liệu thực':'Xem mô phỏng')+'</button></div>':''
  const head='<div class=row><h1>'+['Tổng quan điều hành',...names.slice(1)][page]+'</h1>'+toggle+'</div>'
+ if(page===10){refreshOperations=null;mountAutoPlan(head);return}
  if(page===9){refreshOperations=null;mountAnalysis(head);return}
  if(page===0&&!board.details&&mode!==1&&mode!==2){
    board.mount(toggle)
@@ -1982,4 +1983,106 @@ function weeklyPlan(days){
  const plan=days.length&&days.every(r=>Number.isFinite(r.plan))?sum(days.map(r=>r.plan)):null
  const actual=days.map(weeklyActual).filter(Number.isFinite)
  return [plan,actual.length?sum(actual):null]
+}
+
+// GMES is cumulative by Plan Date, independent of manual shift reports.
+let stopAutoPlan=()=>{}
+function mountAutoPlan(head){
+ const root=$('app')
+ root.innerHTML=head+`<div id="tabs" style="flex-wrap:wrap">
+ <button class="primary">Tổng quan</button><button style="white-space:normal">Báo cáo sản lượng daily theo khung giờ</button></div>
+ <section id="autoPlan">
+ <div class="row"><label>Plan Date <input type="date" value="${nowDay()}"></label>
+ <select aria-label="Kỳ sản xuất"><option value="day">Ngày</option><option value="week">Từ đầu tuần</option><option value="month">Từ đầu tháng</option><option value="document">MFG-PP-2026-00602</option></select>
+ <button>Cập nhật</button></div>
+ <p class="sub" role="status"></p>
+ <div class="row"><select aria-label="Master Line"></select><select aria-label="Model"></select></div>
+ <div class="autoBody"></div></section>
+ <p hidden>Báo cáo theo khung giờ sẽ được bổ sung sau.</p>`
+ const panel=$('autoPlan'),tabs=root.querySelectorAll('#tabs button')
+ const [period,line,model]=panel.querySelectorAll('select'),date=panel.querySelector('input')
+ const status=panel.querySelector('p'),body=panel.querySelector('.autoBody'),button=panel.querySelector('button')
+ let snapshot,lastRead='',ticket=0,timer,follow=true,stopped=false
+ function current(){return !stopped&&!panel.hidden&&panel.isConnected}
+ function options(select,field,label){
+  const value=select.value
+  select.replaceChildren(new Option(label,''))
+  for(const v of [...new Set(snapshot.rows.map(r=>r[field]))].sort())select.add(new Option(v,v))
+  select.value=value
+  if(select.selectedIndex<0)select.selectedIndex=0
+ }
+ function paint(){
+  if(!snapshot)return
+  const rows=snapshot.rows.filter(r=>(!line.value||line.value===r.line)&&(!model.value||model.value===r.model))
+  const total=key=>sum(rows.map(r=>r[key]))
+  const target=total('target'),output=total('output'),missing=rows.filter(r=>r.revenue===null)
+  const plans=[...new Set(rows.map(r=>r.plan))]
+  const link=p=>'<a target="_blank" rel="noopener noreferrer" href="https://next.il-sungtech.com/desk/manufacturing/production-plan/'+encodeURIComponent(p)+'">'+esc(p)+'</a>'
+  const card=(name,value,note)=>'<article><b>'+name+'</b><strong>'+value+'</strong><small>'+note+'</small></article>'
+  function breakdown(field,label){
+   const groups=new Map()
+   for(const r of rows){
+    const g=groups.get(r[field])||{target:0,output:0}
+    g.target+=r.target;g.output+=r.output;groups.set(r[field],g)
+   }
+   const sorted=[...groups].sort((a,b)=>field==="date"?a[0].localeCompare(b[0]):b[1].output-a[1].output)
+   const max=Math.max(1,...sorted.map(([,v])=>v.output))
+   return box('Sản lượng theo '+label,table(label+'|Thực tế EA|Kế hoạch|Đạt',sorted.map(([key,v])=>[
+    field==='date'?short(key):esc(key),fmt(v.output)+'<div style="height:5px;border-radius:3px;background:#158765;width:'+100*v.output/max+'%"></div>',fmt(v.target),v.target?dec(v.output*100/v.target)+'%':'—'])))
+  }
+  const detail=body.querySelector('details')?.open
+  body.innerHTML='<p class="sub">GMES · Plan Date '+short(snapshot.start)+(snapshot.start===snapshot.end?'':' – '+short(snapshot.end))+' · '+plans.map(link).join(', ')+'</p>'+
+   (!rows.length?box('Sản lượng','Không có PO trong phạm vi đã chọn.'):`
+   <div class="autoCards">
+   ${card('Sản lượng · EA',fmt(output),rows.length+' dòng PO')}
+   ${card('Kế hoạch · EA',fmt(target),'Plan Q’ty')}
+   ${card('Hoàn thành',target?dec(output*100/target)+'%':'—','Theo sản lượng kế hoạch')}
+   ${card(output>target?'Vượt kế hoạch · EA':'Còn lại · EA',fmt(Math.abs(target-output)),'Chênh lệch tổng')}
+   </div>`+
+   box('Tiến độ kế hoạch · EA','<progress style="width:100%;accent-color:#168761" max="'+Math.max(1,target)+'" value="'+output+'"></progress><p>'+fmt(output)+' / '+fmt(target)+' EA · '+new Set(rows.filter(r=>r.output).map(r=>r.line)).size+' line có sản lượng · '+new Set(rows.filter(r=>r.output).map(r=>r.model)).size+' model có sản lượng</p>')+
+   box('Doanh thu sản xuất · GMES', (missing.length===rows.length?'—':fmt(sum(rows.map(r=>r.revenue??0)))+' đ')+(missing.length?' · Tạm tính, thiếu giá '+fmt(sum(missing.map(r=>r.output)))+' EA':''))+
+   (snapshot.start!==snapshot.end?breakdown('date','Plan Date'):'')+
+   '<div class="autoGrid">'+breakdown('line','Master Line')+breakdown('model','Model')+'</div>'+
+   '<details '+(detail?'open':'')+'><summary>Đối chiếu theo PO · Line · Model</summary>'+table('Plan Date|PO|Master Line|Model|Kế hoạch|Thực tế|Còn lại',rows.map(r=>[short(r.date),esc(r.po),esc(r.line),esc(r.model),fmt(r.target),fmt(r.output),fmt(r.target-r.output)]))+'</details>')+
+   '<p class="sub">Lũy kế theo Plan Date, gồm cả PO chạy trước ngày. GMES chưa cung cấp phân bổ theo giờ, ca hoặc hiệu suất ST trong báo cáo này.</p>'
+  decorate()
+ }
+ async function refresh(reset=false){
+  clearTimeout(timer)
+  const id=++ticket
+  if(follow&&date.value!==nowDay()){date.value=nowDay();reset=true}
+  if(reset){snapshot=null;lastRead='';body.replaceChildren();line.replaceChildren();model.replaceChildren()}
+  if(!current()||!date.value||!date.validity.valid){button.disabled=false;status.textContent='Chọn ngày hợp lệ.';return}
+  status.textContent='Đang đọc Production Plan… '+lastRead
+  button.disabled=true
+  try{
+   const {auto}=await api(date.value,true,{report:'auto',scope:period.value})
+   if(!current()||ticket!==id)return
+   snapshot=auto
+   if(period.value==='document')date.value=auto.end
+   options(line,'line','Tất cả line');options(model,'model','Tất cả model')
+   paint()
+   lastRead='Đọc ERP lúc '+new Date().toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})+' (VN)'
+   status.textContent=lastRead+' · Tự cập nhật mỗi phút'
+  }catch{
+   if(current()&&ticket===id)status.textContent='Chưa đọc được Production Plan. '+(lastRead?'Đang giữ dữ liệu cũ. '+lastRead:'Thử chọn Plan Date hoặc bấm Cập nhật.')
+  }finally{
+   if(current()&&ticket===id){button.disabled=false;if(!document.hidden)timer=setTimeout(()=>refresh(),60000)}
+  }
+ }
+ tabs.forEach((tab,i)=>tab.onclick=()=>{
+  if(focusPanel>=0)leavePanel()
+  tabs.forEach(b=>b.classList.toggle('primary',b===tab))
+  panel.hidden=!!i;panel.nextElementSibling.hidden=!i
+  clearTimeout(timer);ticket++
+  if(!i)refresh()
+ })
+ date.onchange=()=>{follow=date.value===nowDay();refresh(true)}
+ period.onchange=()=>{date.disabled=period.value==='document';follow=!date.disabled&&date.value===nowDay();refresh(true)}
+ line.onchange=model.onchange=paint
+ button.onclick=()=>refresh()
+ const resume=()=>{clearTimeout(timer);if(current()&&!document.hidden&&!button.disabled)refresh()}
+ document.addEventListener('visibilitychange',resume)
+ stopAutoPlan=()=>{stopped=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);stopAutoPlan=()=>{}}
+ refresh()
 }

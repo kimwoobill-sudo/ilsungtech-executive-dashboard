@@ -713,6 +713,7 @@ async function main(){
  }
  if(filter?.report==='revenue'){if(value.date!==day||!value.revenue)throw Error();return value}
  if(filter?.report==='line-confirm'){if(value.date!==day||!Number.isFinite(value.lineConfirm)||value.lineConfirm<0)throw Error();return value}
+ if(filter?.report==='auto'){if(value.date!==day||!Array.isArray(value.auto?.rows))throw Error('Invalid plan');return value}
  if(filter?.report==='forecast'){
  if(value.date!==day||!('forecast' in value))throw Error()
  return value

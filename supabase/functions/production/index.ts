@@ -1,3 +1,4 @@
+import {autoPlan} from './auto.mjs'
 import {nearestBCD,factoryWeek} from './forecast.mjs'
 import {operationsReader,reports,validDay} from './reader.mjs'
 const env=(key:string)=>Deno.env.get(key) || ''
@@ -21,6 +22,24 @@ Deno.serve(async req=>{
  const reader=operationsReader(env)
  const query=new URL(req.url).searchParams
  const report=query.get('report')||''
+ if(report==='auto'){
+  const readERP=async(path:string)=>{
+   const res=await fetch('https://next.il-sungtech.com/api/'+path,{headers:{Authorization:'token '+env('ERP_KEY')+':'+env('ERP_SECRET'),Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(14000)})
+   if(!res.ok)throw Error('Plan unavailable')
+   return res.json()
+  }
+  const documentId=query.get('scope')==='document'?'MFG-PP-2026-00602':''
+  let end=date
+  if(documentId){
+   const {data}=await readERP('resource/Production%20Plan/'+documentId+'?fields=%5B%22custom_gmes_plan_date%22%5D')
+   if(!validDay(data?.custom_gmes_plan_date||''))throw Error('Missing Plan Date')
+   end=data.custom_gmes_plan_date
+  }
+  const scope=query.get('scope')
+  const start=scope==='month'?end.slice(0,8)+'01':scope==='week'?new Date(Date.parse(end)-((new Date(end).getUTCDay()+6)%7)*86400000).toISOString().slice(0,10):end
+  const {message}=await readERP('method/ilsungtech_erp.api.production_plan_gmes.list_production_plan_rows?date_from='+start+'&date_to='+end+'&page_size=0')
+  return reply(200,{date,auto:autoPlan(message,start,end,documentId)})
+ }
  if(report==='line-confirm'){
   const plans=await Promise.all(['Day','Night'].map(async shift=>{
    const body=new URLSearchParams({from_date:date,to_date:date,shift,team:'All',lines:'[]',models:'[]',line_leader:'[]',shift_leader:'[]',scope:'overview'})
