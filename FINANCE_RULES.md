@@ -9,6 +9,8 @@ Ngày D là ngày sản xuất hiện tại, đổi lúc 08:00 giờ Việt Nam.
 - Tổng quan Ngày và Tuần dùng chi phí theo ngày làm việc. Mỗi ngày trong tuần phải khớp khi mở riêng ngày đó. Ghi nhận lương thời vụ cả sau ngày 25 và suất ăn cả sau ngày 20. Với dữ liệu suất ăn nhập theo ngày, nếu thiếu sau ngày 20 thì dùng ngày làm việc có số liệu gần nhất trong kỳ suất ăn và ghi ngày tham chiếu.
 - Lũy kế tháng và Forecast tháng dùng kỳ kế toán. CT và SV theo tháng dương lịch, thời vụ từ ngày 26 tháng trước đến hết 25 tháng này, suất ăn từ ngày 21 tháng trước đến hết 20 tháng này. Áp dụng lịch làm việc Quản trị. Bảo hiểm chỉ cộng một lần.
 - Lương dự báo ưu tiên dữ liệu đã nhập. Khi thiếu, dùng mức ngày làm việc gần nhất đã nhập trước ngày đang tính, kể cả trong cùng tuần, không nhân theo sản lượng.
+- Viettech tính trọn tuần ISO cho tháng có ít nhất 4 ngày lịch của tuần (tháng chứa thứ Năm). Chỉ phân bổ cho ngày làm việc thuộc tháng đó. Nếu không có ngày làm việc thì ghi toàn bộ vào thứ Năm. W53 năm 2026 thuộc tháng 12, tháng 01/2027 chỉ tính W01–W04. Giờ máy vẫn theo ngày thực tế.
+- Forecast lương TV áp dụng ngày làm việc gần nhất đã nhập trước ngày cần tính cả cho phần từ 26 đến cuối tháng trước. Không ghi đè số đã nhập, kể cả số 0.
 
 ## Doanh thu và lợi nhuận
 

@@ -64,3 +64,32 @@ test('simulation assigns TV to 26–25 and meals to 21–20 without changing cal
  assert.equal(overviewCosts.cost[3],partial.all[14])
  for(const i of [7,8,9,10,13,14,15,16,18,20])assert.equal(result.weeks.reduce((n,r)=>n+r.v[i],0),result.all[i])
 })
+
+test('W53 belongs entirely to December and January TV carries forward across December gaps only in forecast',()=>{
+ const data={'2026-12-25':[1,2,30],'2026-12-29':[1,2,40],'2026-12':[27,100,0,0,50,60,70],'2027-01':[26,100,0,0,50,60,70]}
+ for(const w of ['01','02','03','04'])data['2027-W'+w]=[101]
+ const block=(a,b)=>src.slice(src.indexOf('function '+a+'('),src.indexOf('function '+b+'('))
+ const run=new Function('data','dates','day',`
+ const sum=xs=>xs.reduce((a,b)=>a+b,0),short=d=>d,paid=(d,v)=>v,snapshot=null
+ const last=d=>day(d.slice(0,8)+'01',new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate()-1)
+ const wk=${src.split(',wk=')[1].split(',config=')[0]}
+ ${block('monthlyCosts','calendarForm')}
+ ${block('costsFor','dailyCosts')}
+ ${block('accountingPeriodCosts','accountingCosts')}
+ return accountingPeriodCosts`)(data,dates,day)
+ const jan=bases=>run('2027-01-01','2027-01-31','2026-12-21','2027-01-31',bases)
+ const bases=new Map(dates('2027-01-01','2027-01-31').map(d=>[d,new Date(d).getUTCDay()?[1,2,40]:[0,0,0]]))
+ const result=jan(bases)
+ assert.deepEqual(result.gaps,[])
+ assert.equal(result.salary[3],404)
+ assert.equal(result.salary[2],30*2+40*3+40*21)
+ assert.equal(result.salary[4],50)
+ assert.equal(result.cost[1],100)
+ assert.equal(result.cost[2],60)
+ assert.ok(jan(null).gaps.includes('Lương TV 2026-12-31'))
+ data['2026-W53']=[12345]
+ assert.equal(jan(bases).salary[3],404)
+ assert.equal(run('2026-12-01','2026-12-31','2026-12-28','2026-12-31').salary[3],12345)
+ delete data['2027-W02']
+ assert.deepEqual(jan(bases).gaps,['Viettech 2027-W02'])
+})

@@ -362,22 +362,28 @@ function accountingPeriodCosts(a,b,start,end,bases=null){
  const previousMonth=day(a,-1).slice(0,7)
  const tvStart=previousMonth+'-26',tvEnd=accountingMonth+'-25',mealStart=previousMonth+'-21',mealEnd=accountingMonth+'-20'
  const plan=monthlyCosts(accountingMonth)
+ // Forecast rows start on the 1st, but the temporary wage cycle starts on the 26th.
+ const previousWages=bases?Object.keys(data).filter(d=>/^20\d\d-\d\d-\d\d$/.test(d)&&d<a&&working(d)&&Number.isFinite(data[d]?.[2])).sort():[]
  const tvDays=dates(tvStart,tvEnd).filter(working),mealDays=dates(mealStart,mealEnd).filter(working)
  const cache=new Map()
  function cycleCosts(start,end){
   const cost=[0,0,0,0],salary=[0,0,0,0,0],gaps=new Set()
   let recorded=false
   for(const d of dates(start,end)){
-   if(!cache.has(d))cache.set(d,costsFor(d,d,bases))
+   if(!cache.has(d))cache.set(d,costsFor(d,d,bases,true))
    const c=cache.get(d),calendar=d>=a&&d<=b,tv=d>=tvStart&&d<=tvEnd,meal=d>=mealStart&&d<=mealEnd
    if(calendar){
     for(const i of [0,1,3,4])salary[i]+=c.salary[i]
     cost[1]+=c.cost[1];cost[2]+=c.cost[2]
    }
    if(tv){
-    const base=data[d]??bases?.get(d)
-    salary[2]+=(base?.[2]??0)+distributed(plan[9],d,tvDays)
-    if(working(d)&&!Number.isFinite(base?.[2]))gaps.add('Lương TV '+short(d))
+    let wage=data[d]?.[2]??bases?.get(d)?.[2]
+    if(bases&&d<a&&working(d)&&!Number.isFinite(wage)){
+     const ref=previousWages.findLast(x=>x<d)
+     if(ref)wage=data[ref][2]
+    }
+    salary[2]+=(wage??0)+distributed(plan[9],d,tvDays)
+    if(working(d)&&!Number.isFinite(wage))gaps.add('Lương TV '+short(d))
    }
    if(meal){
     const mealValue=data['meal'+d]?.[0]??data['other'+d]?.[1]
@@ -666,6 +672,12 @@ function weekDays(d){
  const mon=day(d,1-(new Date(d).getUTCDay()||7))
  return dates(mon,day(mon,6)).filter(working)
 }
+// ISO Thursday belongs to the month containing at least four calendar days.
+function viettechDays(d){
+ const thu=day(d,4-(new Date(d).getUTCDay()||7))
+ const days=weekDays(d).filter(x=>x.slice(0,7)===thu.slice(0,7))
+ return days.length?days:[thu]
+}
 function calendarForm(m){
  const list=dates(m+'-01',last(m+'-01'))
  const weeks=[...new Set(list.map(wk))]
@@ -692,7 +704,7 @@ function entry(){
 
  return '<article><div id=register>'+costRegister().html+'</div></article><br>'+upload()+'<p class=sub id=msg>Đơn vị VND · Lưu trên trình duyệt này.</p><div class=grid>'+
  box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+' · Kỳ TV '+period(date)+'</p>'+paySummary(date)+'<button onclick="manualPay(date)">Nhập tay lương và giờ công</button>')+
- box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech','Số máy auto','Giờ chạy mỗi máy/ngày'],data[week]||[''])+'<p class=sub>Giờ auto = số máy × giờ mỗi ngày làm việc. Nhập 0 nếu không chạy máy. Chi phí phân bổ theo lịch làm việc của tuần.</p>')+
+ box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech','Số máy auto','Giờ chạy mỗi máy/ngày'],data[week]||[''])+'<p class=sub>Giờ auto = số máy × giờ mỗi ngày làm việc. Nhập 0 nếu không chạy máy. Chi phí tuần được tính trọn cho tháng có ít nhất 4 ngày lịch trong tuần.</p>')+
  box('Lịch làm việc',picker('month','month',month)+'<p class=sub>Mặc định T2–T7. Chọn các ngày làm việc để phân bổ chi phí tháng và Viettech.</p>'+calendarForm(month))+box('Thiết lập tháng · '+month,'<p class=sub>Số ngày phân bổ lấy từ lịch đã lưu.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm','Chi phí suất ăn cả tháng','Lương chính thức phát sinh','Lương sinh viên phát sinh','Lương thời vụ phát sinh'],monthlyCosts(month)))+'</div>'
 }
 
@@ -1396,7 +1408,7 @@ function forecastOverview(){
  html+='<div class=grid>'+box('Doanh thu dự báo',info)+box('Chi phí dự báo','<p>Ngày thiếu lương CT/SV/TV dùng mức của ngày làm việc gần nhất đã nhập trước đó, kể cả cùng tuần. Mức lương giữ nguyên theo ngày, không điều chỉnh theo sản lượng.</p>'+costsInfo+(cost==null?'Chưa nhập chi phí':costChart(costs.cost,[],rev)))+'</div>'
  return html
 }
-function costsFor(a,b,bases=null){
+function costsFor(a,b,bases=null,accounting=false){
  const salary=[0,0,0,0,0],cost=[0,0,0,0]
  const gaps=new Set()
  let recorded=false
@@ -1408,9 +1420,12 @@ function costsFor(a,b,bases=null){
  const value=x=>{if(!Number.isFinite(x))return 0;recorded=true;return x}
  const schedule=monthDays(m)
  paid(d,[0,1,2].map(i=>value(base?.[i]))).forEach((x,i)=>{salary[i]+=x;if(x)recorded=true})
- if(work){
+ const agencyDays=accounting?viettechDays(d):weekDays(d)
+ if(agencyDays.includes(d)){
  if(!Number.isFinite(agency))gaps.add('Viettech '+wk(d))
- salary[3]+=distributed(value(agency),d,weekDays(d))
+ salary[3]+=distributed(value(agency),d,agencyDays)
+ }
+ if(work){
  const monthly=(i,label)=>{
  if(!Number.isFinite(plan[i]))gaps.add(label+' '+m)
  return distributed(value(plan[i]),d,schedule)
@@ -1579,7 +1594,7 @@ function costRegister(){
  }
  if(/^20\d\d-W\d\d$/.test(k)){
  const jan=k.slice(0,4)+'-01-04',mon=day(jan,1-(new Date(jan).getUTCDay()||7)+7*(+k.slice(-2)-1))
- const work=weekDays(mon),n=work.filter(d=>selected(d.slice(0,7))).length
+ const work=viettechDays(mon),n=work.filter(d=>selected(d.slice(0,7))).length
  if(!n)continue
  const amount=sum(work.filter(d=>selected(d.slice(0,7))).map(d=>distributed(v[0],d,work)))
  agency+=amount
@@ -1608,7 +1623,7 @@ function costRegister(){
  const section=(name,h,rows)=>'<h3>'+name+' · '+rows.length+'</h3>'+(rows.length?table(h,rows):'<p class=sub>Chưa có dữ liệu trong kỳ.</p>')
  const summary=[['Tổng đã nhập',salary+fixed+agency],['Lương ngày',salary],['Viettech',agency],['Chi phí tháng và suất ăn cũ',fixed]]
  const html='<div class=row><h2>Đối soát chi phí · VND</h2><div><select aria-label="Kỳ đối soát" onchange="auditMonth=this.value;refreshRegister()"><option value="">Tất cả các tháng</option>'+each([...new Set([...months,today.slice(0,7),auditMonth])].filter(Boolean).sort().reverse(),m=>'<option '+(m===auditMonth?'selected':'')+'>'+m+'</option>')+'</select> <button onclick="exportCosts()">Tải CSV</button> <button onclick="document.getElementById(&quot;payfile&quot;).closest(&quot;article&quot;).scrollIntoView()">Nhập liệu ↓</button></div></div>'+
- '<div class=amounts>'+each(summary,([name,n])=>'<div>'+name+'<b>'+dong(n)+'</b></div>')+'</div><p class=sub>Tổng các khoản đã lưu trên trình duyệt này, chưa phân bổ theo ngày. Không cộng kế hoạch. Tuần giao tháng tính theo số ngày làm việc thuộc tháng chọn.</p>'+
+ '<div class=amounts>'+each(summary,([name,n])=>'<div>'+name+'<b>'+dong(n)+'</b></div>')+'</div><p class=sub>Tổng các khoản đã lưu trên trình duyệt này, chưa phân bổ theo ngày. Không cộng kế hoạch. Viettech tính trọn tuần cho tháng chứa thứ Năm.</p>'+
  (missing.length?'<p style="color:#ad5300">Ngày trong tuần chưa có lương · '+missing.map(d=>short(d).slice(0,5)).join(', ')+'</p>':'')+
  section('Lương và giờ công','Ngày|CT|SV|TV|Tổng lương|Giờ thường|Giờ OT|',daily)+
  section('Viettech','Tuần|Kỳ|Cả tuần|Máy auto|Giờ/máy/ngày|Số ngày|Trong kỳ|',weekly)+
