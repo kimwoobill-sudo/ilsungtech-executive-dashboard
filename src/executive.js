@@ -546,6 +546,13 @@ function forecastAudit(rows){
  })
  return (fallback?'<p class=sub>Chưa nhận được đơn giá tuần BCD. Phần còn lại dùng đơn giá năm trong Quản trị nếu có.</p>':'')+'<details><summary>Đối chiếu dự báo theo ngày</summary><p class=sub>'+forecastRule+'</p><div class=scroll>'+table('Ngày|Nguồn|Giá kế hoạch|Kế hoạch EA|Kế hoạch VND|EA sử dụng|Doanh thu sản xuất VND',lines)+'</div></details>'
 }
+function outgoingCarry(all){
+ const next=day(last(month+'-01'),1).slice(0,7)
+ const amount=data['income'+next]?.[0]
+ if(simMode!=='forecast'||!Number.isFinite(amount)||amount<=0)return ''
+ const profit=Number.isFinite(all[20])?money(all[20])+' − '+money(amount)+' = '+money(all[20]-amount):'—'
+ return '<p class=sub>Dự kiến chuyển tháng sau '+money(amount)+' · Tháng '+next.slice(5)+'/'+next.slice(0,4)+' · Lợi nhuận dự kiến sau chuyển kỳ '+profit+'</p>'
+}
 function report(){
 data=readLocal('cost',data)
 const controls='<div class=row>'+picker('month','month',month)+'<div id=tabs>'+each(['Lũy kế thực tế','Forecast tháng'],(t,i)=>'<button class="'+((simMode==='forecast')===!!i?'primary':'')+'" onclick="simMode=this.value;draw()" value="'+(i?'forecast':'actual')+'">'+t+'</button>')+'</div><button onclick="ledger=null;draw()">Cập nhật</button><button onclick="unit=unit===1?1000000:1;draw()">Đơn vị · '+(unit===1?'VND':'Triệu VND')+' ⇄</button></div>'
@@ -571,7 +578,7 @@ let rows=order.flatMap(i=>{
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
 const gapInfo=costGaps.length?'<details><summary>Chi phí chưa đủ dữ liệu ('+costGaps.length+')</summary><ul>'+costGaps.map(g=>'<li>'+esc(g)+'</li>').join('')+'</ul></details>':''
 if(costGaps.length)for(const i of [18,19,20,21])labels[i]+=' (tạm tính)'
-return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá GMES. Lợi nhuận tính theo doanh thu đã ghi nhận.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
+return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá GMES. Lợi nhuận tính theo doanh thu đã ghi nhận.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
 function showBoardTV(n){
  slide=(slide+n+3)%3

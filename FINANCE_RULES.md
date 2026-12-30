@@ -56,3 +56,5 @@ node --test tests/{finance-sync,forecast,simulation-cycles,calendar,labor,tower}
 ### Thực tế trong Forecast
 - Cộng Production Q’ty (produced_qty) và Doanh thu sản xuất (prod_revenue) theo Plan Date của Production Plan. Giữ PO Completed và TECO kể cả khi kế hoạch bằng 0. Loại chứng từ hủy. Dòng thiếu giá vẫn tính EA và báo thiếu giá.
 - Chỉ tính ngày thuộc kỳ đã chọn. Ngày đã kết thúc không có sản lượng ghi nhận 0. Ngày đang chạy giữ quy tắc so sánh với kế hoạch. Không thay bằng Actual Production theo ca.
+
+- Dưới KPI Forecast tháng, nếu tháng kế tiếp có doanh thu chuyển từ tháng trước thì hiển thị khoản dự kiến chuyển tháng sau và lợi nhuận dự kiến sau khi trừ khoản này. Đây là thông tin đối chiếu bổ sung, không trừ lại vào KPI hoặc bảng tuần. Áp dụng cả giao năm, hiển thị số âm khi chuyển kỳ lớn hơn lợi nhuận.
