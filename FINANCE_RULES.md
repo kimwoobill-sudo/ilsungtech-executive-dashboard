@@ -64,3 +64,5 @@ Lũy kế tháng lấy sản lượng đã làm của các PO có Plan Date tron
 
 ## Đính chính nguồn lũy kế tháng
 Tổng quan Tháng và Lũy kế thực tế dùng get_revenue_report, cùng chốt D−1. Forecast dùng chính doanh thu này cho các ngày đã chốt, cộng kế hoạch của ngày hiện tại và ngày còn lại. Không thay doanh thu đã ghi nhận bằng số produced_qty/prod_revenue của danh sách Production Plan. Quy tắc này thay thế phần chuyển nguồn lũy kế sang danh sách Production Plan nêu trước đó.
+
+- Quản trị lưu ca đi ngày theo tuần ISO. Ca còn lại đi đêm. Lịch áp dụng từ tuần được chọn đến tuần có thiết lập tiếp theo, giữ lịch sử giao năm. Tuần chưa có lịch trước đó mặc định A ngày và C đêm. Không tự đảo ca sau hai tuần nếu chưa lưu lịch mới.

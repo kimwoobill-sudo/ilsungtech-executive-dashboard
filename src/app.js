@@ -110,7 +110,8 @@ function render(data,old,read,valid,onShift,view=manualView){
  const goal=auto?window.monthST(data.date.slice(0,7)):null
  const unavailable='Chưa có lịch sử biến động GMES theo ca và giờ.'
  const scope=data.shift||'All'
- let hourlyShift=scope==='Day'?'A':scope==='Night'?'C':'All'
+ const dayTeam=window.dayTeam?.(data.date)||'A',nightTeam=dayTeam==='A'?'C':'A'
+ let hourlyShift=scope==='Day'?dayTeam:scope==='Night'?nightTeam:'All'
  const {kpi:k,rows,hours,date:d}=data,p=old?.kpi,prev=old?.date||previous(d)
  status.textContent=k?'':'Chưa có dữ liệu'
  const cards=add(out,'div','','cards')
@@ -157,7 +158,7 @@ function render(data,old,read,valid,onShift,view=manualView){
   const plan=await read(d,true,{report:'line-confirm'})
   const shifts=plan.lineConfirmByShift
   if(!shifts||![shifts.A,shifts.C].every(n=>Number.isFinite(n)&&n>=0)||Math.abs(shifts.A+shifts.C-plan.lineConfirm)>.001)throw Error('Missing shift plans')
-  dailyPlan=shifts;target=scope==='Day'?shifts.A:scope==='Night'?shifts.C:plan.lineConfirm
+  dailyPlan=shifts;target=scope==='Day'?shifts[dayTeam]:scope==='Night'?shifts[nightTeam]:plan.lineConfirm
  }catch{}
  if(!valid())return
  loading.remove()
@@ -377,7 +378,7 @@ function render(data,old,read,valid,onShift,view=manualView){
   const button=add(switches,'button',title)
   if(auto&&id!=='All'){button.disabled=true;button.title=unavailable}
   button.value=id
-  button.onclick=()=>{if(onShift){onShift(id==='A'?'Day':id==='C'?'Night':'All');return}hourlyShift=id;paintHours()}
+  button.onclick=()=>{if(onShift){onShift(id===dayTeam?'Day':id===nightTeam?'Night':'All');return}hourlyShift=id;paintHours()}
  }
  let chartHours=hours
  function paintHours(){
@@ -544,7 +545,7 @@ function render(data,old,read,valid,onShift,view=manualView){
  if(field==='line'){
   const names=new Set([...a,...b].map(x=>x.line))
   for(const shift of ['A','C']){
-   if(scope!=='All'&&(scope==='Day'?'A':'C')!==shift)continue
+   if(scope!=='All'&&(scope==='Day'?dayTeam:nightTeam)!==shift)continue
    if(shift==='C'&&cutoff<12)continue
    if(![data,old].every(day=>day.hours.some(r=>rank(r.label)<=cutoff&&(rank(r.label)<12?'A':'C')===shift))){
     gaps.push('Ca '+shift+': Thiếu dữ liệu so sánh')

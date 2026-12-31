@@ -779,11 +779,25 @@ function saveCalendar(f){
 function allocation(d){
  return working(d)?1/monthDays(d.slice(0,7)).length:0
 }
+window.dayTeam=d=>{
+ const keys=Object.keys(data).filter(k=>/^shift20\d\d-W\d\d$/.test(k)&&k.slice(5)<=wk(d)).sort()
+ return keys.length?(data[keys.at(-1)][0]===1?'C':'A'):'A'
+}
+window.saveShiftWeek=f=>{
+ putPlan('shift'+week,[+f.querySelector('select').value])
+ resetOverview()
+ f.querySelector('output').textContent='Đã lưu lịch ca'
+}
+function shiftWeekForm(){
+ const jan=week.slice(0,4)+'-01-04',mon=day(jan,1-(new Date(jan).getUTCDay()||7)+7*(+week.slice(-2)-1))
+ const team=window.dayTeam(mon)
+ return box('Lịch ca theo tuần',picker('week','week',week)+'<form onsubmit="event.preventDefault();saveShiftWeek(this)"><label>Ca làm ngày<select><option value=0 '+(team==='A'?'selected':'')+'>Ca A ngày · Ca C đêm</option><option value=1 '+(team==='C'?'selected':'')+'>Ca C ngày · Ca A đêm</option></select></label><button>Lưu lịch ca</button><output></output></form><p class=sub>Áp dụng từ tuần chọn đến khi có thiết lập mới. Chọn từng tuần đổi ca để giữ đúng lịch sử.</p>')
+}
 function entry(){
 
  return '<article><div id=register>'+costRegister().html+'</div></article><br>'+upload()+'<p class=sub id=msg>Đơn vị VND · Lưu trên trình duyệt này.</p><div class=grid>'+
  box('Lương hằng ngày',picker('date','date',date)+'<p class=tag>Kỳ CT & SV '+date.slice(0,7)+' · Kỳ TV '+period(date)+'</p>'+paySummary(date)+'<button onclick="manualPay(date)">Nhập tay lương và giờ công</button>')+
- box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech','Số máy auto','Giờ chạy mỗi máy/ngày'],data[week]||[''])+'<p class=sub>Giờ auto = số máy × giờ mỗi ngày làm việc. Nhập 0 nếu không chạy máy. Chi phí tuần được tính trọn cho tháng có ít nhất 4 ngày lịch trong tuần.</p>')+
+ shiftWeekForm()+box('Viettech theo tuần',picker('week','week',week)+form(week,['Tổng chi phí Viettech','Số máy auto','Giờ chạy mỗi máy/ngày'],data[week]||[''])+'<p class=sub>Giờ auto = số máy × giờ mỗi ngày làm việc. Nhập 0 nếu không chạy máy. Chi phí tuần được tính trọn cho tháng có ít nhất 4 ngày lịch trong tuần.</p>')+
  box('Lịch làm việc',picker('month','month',month)+'<p class=sub>Mặc định T2–T7. Chọn các ngày làm việc để phân bổ chi phí tháng và Viettech.</p>'+calendarForm(month))+box('Thiết lập tháng · '+month,'<p class=sub>Số ngày phân bổ lấy từ lịch đã lưu.</p>'+form(month,['Số ngày làm việc để phân bổ','Chi phí cố định (đã gồm mua hàng)','Kế hoạch chi phí','Lợi nhuận kế hoạch','Lương người nước ngoài','Bảo hiểm','Chi phí suất ăn cả tháng','Lương chính thức phát sinh','Lương sinh viên phát sinh','Lương thời vụ phát sinh'],monthlyCosts(month)))+'</div>'
 }
 
