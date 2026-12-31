@@ -374,7 +374,7 @@ function render(data,old,read,valid,onShift,view=manualView){
  }
  const switches=add(m,'div','','key')
  const chart=add(m,'div','')
- for(const [id,title] of [['All','2 ca'],['A','Ca A'],['C','Ca C']]){
+ for(const [id,title] of [['All','2 ca'],['A','Ca A · '+(dayTeam==='A'?'Ngày':'Đêm')],['C','Ca C · '+(dayTeam==='C'?'Ngày':'Đêm')]]){
   const button=add(switches,'button',title)
   if(auto&&id!=='All'){button.disabled=true;button.title=unavailable}
   button.value=id
@@ -390,16 +390,17 @@ function render(data,old,read,valid,onShift,view=manualView){
   chart.replaceChildren()
   if(auto){add(chart,'small',unavailable);return}
   const legend=key(chart)
-  add(legend,'span',hourlyShift==='A'?'08h → 20h':hourlyShift==='C'?'20h → 08h':'08h → 08h hôm sau')
-  const selected=r=>hourlyShift==='All'||(rank(r.label)<12?'A':'C')===hourlyShift
-  const a=cum(chartHours.filter(selected)),b=cum((old?.hours||[]).filter(selected))
+  add(legend,'span',hourlyShift===dayTeam?'08h → 20h':hourlyShift===nightTeam?'20h → 08h':'08h → 08h hôm sau')
+  const teamAt=(date,label)=>{const team=window.dayTeam?.(date)||'A';return rank(label)<12?team:team==='A'?'C':'A'}
+  const selected=r=>hourlyShift==='All'||teamAt(d,r.label)===hourlyShift
+  const a=cum(chartHours.filter(selected)),b=cum((old?.hours||[]).filter(r=>hourlyShift==='All'||teamAt(prev,r.label)===hourlyShift))
   const actualLabels=[...a.keys()],common=actualLabels.filter(l=>b.has(l)).at(-1)
   // Retain meal slots even when ERP omits hours without output.
-  const start=hourlyShift==='C'?12:0
+  const start=hourlyShift===nightTeam?12:0
   const byHour=new Map(actualLabels.map(l=>[rank(l),l]))
   const ls=actualLabels.length?Array.from({length:rank(actualLabels.at(-1))-start+1},(_,i)=>
    byHour.get(start+i)??String((start+i+8)%24).padStart(2,'0')+(actualLabels[0].includes(':')?':00':'h')):[]
-  const goals=dailyPlan?hourlyGoals(dailyPlan,ls,hourlyShift,scheduledMinutes):[]
+  const goals=dailyPlan?hourlyGoals({A:dailyPlan[dayTeam],C:dailyPlan[nightTeam]},ls,hourlyShift==='All'?'All':hourlyShift===dayTeam?'A':'C',scheduledMinutes):[]
   if(goals.length)add(legend,'strong','┄ Line Confirm · Ca A '+qty(dailyPlan.A)+' · Ca C '+qty(dailyPlan.C)+' EA · phân bổ theo phút làm việc').style.color='#ac5500'
   else add(legend,'span','Chưa có Line Confirm riêng từng ca.')
   plot(chart,ls.map(hourEnd),[ls.map(i=>a.get(i)),ls.map(i=>b.get(i))],'',goals)
@@ -546,8 +547,8 @@ function render(data,old,read,valid,onShift,view=manualView){
   const names=new Set([...a,...b].map(x=>x.line))
   for(const shift of ['A','C']){
    if(scope!=='All'&&(scope==='Day'?dayTeam:nightTeam)!==shift)continue
-   if(shift==='C'&&cutoff<12)continue
-   if(![data,old].every(day=>day.hours.some(r=>rank(r.label)<=cutoff&&(rank(r.label)<12?'A':'C')===shift))){
+   if(shift===nightTeam&&cutoff<12)continue
+   if(![data,old].every(day=>day.hours.some(r=>rank(r.label)<=cutoff&&(rank(r.label)<12?(window.dayTeam?.(day.date)||'A'):((window.dayTeam?.(day.date)||'A')==='A'?'C':'A'))===shift))){
     gaps.push('Ca '+shift+': Thiếu dữ liệu so sánh')
     continue
    }
@@ -555,7 +556,7 @@ function render(data,old,read,valid,onShift,view=manualView){
    for(const name of names){
     const amount=day=>(memo.get(JSON.stringify([day.date,field,name]))||[]).reduce((n,r)=>{
      const t=rank(r.label)
-     return n+(t<=cutoff&&(t<12?'A':'C')===shift?r.output:0)
+     return n+(t<=cutoff&&(t<12?(window.dayTeam?.(day.date)||'A'):((window.dayTeam?.(day.date)||'A')==='A'?'C':'A'))===shift?r.output:0)
     },0)
     const lost=amount(old)-amount(data)
     if(lost>0)losses.push({name,lost})
