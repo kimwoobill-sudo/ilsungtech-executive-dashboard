@@ -57,10 +57,10 @@ Giá trị ERP_OQC_METHOD cho bộ đọc gốc là `ilsungtech_erp.il_sung_tech
 - Ưu tiên target do ERP trả cho ngày nếu tổng trùng. Nếu thiếu, tính mục tiêu có trọng số theo Output khi mọi dòng có sản lượng đều có mục tiêu hợp lệ. Tạm tính tỷ lệ Scrap bằng 100 × scrap / Output. Cần xác nhận hai quy tắc này và cấu trúc previous.by_line, previous.by_model với máy chủ thực.
 - Không lưu JSON doanh nghiệp trong Git. Ảnh review và các test dùng số liệu giả lập. Kiểm tra với ngày có cả ca, dòng không khớp và ngày thiếu mục tiêu trước khi phát hành.
 
-## Quy tắc Forecast tháng đã đính chính
+## Quy tắc Forecast tháng đã chốt
 
-Forecast tháng lấy lũy kế thực tế đã chốt đến D−1 từ cùng luồng với Lũy kế thực tế, cộng kế hoạch từ hôm nay đến cuối tháng theo Plan Date. Ngày đang sản xuất dùng kế hoạch cả ngày một lần, không cộng thêm sản lượng đang làm. Ngày tương lai chưa có kế hoạch giữ quy tắc dự báo BCD hiện có. Tháng đã kết thúc dùng toàn bộ thực tế, tháng tương lai dùng toàn bộ kế hoạch/dự báo.
+Forecast tháng dùng sản lượng và doanh thu kế hoạch toàn tháng theo Plan Date. Không thay các ngày đã qua bằng thực tế GMES hoặc produced_qty/prod_revenue. Ngày không có Production Plan tính 0, không cộng thêm BCD vào doanh thu Forecast tháng. Lũy kế thực tế giữ rule D−1 hiện tại.
 
-Doanh thu điều chỉnh cộng chuyển từ tháng trước và trừ phế một lần theo thiết lập hiện tại. Không thay phần thực tế đã chốt bằng tổng produced_qty/prod_revenue của Production Plan. Lũy kế thực tế giữ rule D−1 hiện có.
+Doanh thu điều chỉnh bằng doanh thu kế hoạch toàn tháng cộng chuyển từ tháng trước, trừ tiền phế, mỗi khoản một lần theo cấu hình hiện có. Không ghi cứng số tiền điều chỉnh vào mã nguồn.
 
-Ví dụ kiểm tra ngày 31/12/2026, doanh thu nguồn GMES đến 30/12 là 14.417.873.201,42 VND và doanh thu kế hoạch 31/12 là 606.471.040 VND. Tổng trước điều chỉnh là 15.024.344.241,42 VND. Đây là số tại thời điểm truy vấn, có thể thay đổi khi nguồn cập nhật.
+Đối chiếu tháng 12/2026 gồm 1.894 dòng, 951.602 chiếc, doanh thu kế hoạch 14.936.911.077 VND. Với chuyển kỳ 154.773.000 VND và phế 60.000.000 VND, kết quả là 15.031.684.077 VND.

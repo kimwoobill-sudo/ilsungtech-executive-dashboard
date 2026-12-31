@@ -266,35 +266,35 @@ test('W53 updates the reference only from the date of a new wage entry',()=>{
 })
 
 
-test('monthly forecast combines the closed actual ledger with full remaining daily plans',async()=>{
+
+test('monthly forecast uses all daily plans and applies carry and scrap once',async()=>{
  const days=['2026-12-30','2026-12-31']
- const raw={bcd:[],orders:[],days}
- const calls=[]
- const actualRevenueRows=async(a,b)=>{
-  calls.push([a,b])
-  return {rows:[{d:days[0],qty:900000,amount:14510000000}],missing:306}
- }
- const make=new Function('api','dates','day','today','planPrices','dashboardWeek','projectDays','forecastRows','actualRevenueRows',
+ const raw={bcd:[{qty:999999}],orders:[],days}
+ const make=new Function('api','dates','day','today','planPrices','dashboardWeek','projectDays','forecastRows',
  src.slice(src.indexOf('function planActuals('),src.indexOf('async function loadForecast('))+';return fetchForecast')
  const blend=new Function(src.slice(src.indexOf('function forecastRows('),src.indexOf('async function loadLedger('))+';return forecastRows')()
- const project=()=>days.map(d=>({d,source:{qty:37777,amount:606471040}}))
- const fetch=make(async()=>({forecast:raw}),()=>days,(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),'2026-12-31',()=>new Map(),x=>x,project,blend,actualRevenueRows)
+ const project=()=>[
+  {d:days[0],source:{qty:913825,amount:14330440037}},
+  {d:days[1],source:{qty:37777,amount:606471040}}
+ ]
+ const api=async(d,f,filter)=>{
+  assert.equal(filter.report,'forecast')
+  return {forecast:raw}
+ }
+ const fetch=make(api,()=>days,(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),'2026-12-31',()=>new Map(),r=>{assert.deepEqual(r.bcd,[]);return r},project,blend)
  const fc=await fetch('2026-12-01','2026-12-31',()=>true)
  const rows=blend(project(),fc)
- assert.deepEqual(calls,[['2026-12-01','2026-12-30']])
- assert.equal(rows[0].amount,14510000000)
- assert.equal(rows[1].amount,606471040)
- assert.equal(rows.reduce((s,r)=>s+r.amount,0),15116471040)
- assert.equal(fc.missing,306)
- assert.equal(rows[1].actual,false)
+ const total=rows.reduce((s,r)=>s+r.amount,0)
+ assert.equal(total,14936911077)
+ assert.equal(total+154773000-60000000,15031684077)
+ assert.ok(rows.every(r=>!r.actual))
 })
 
-test('remaining forecast uses full plan once even when current output exceeds plan',()=>{
+test('monthly plan does not substitute produced output for past, current or future plans',()=>{
  const blend=new Function(src.slice(src.indexOf('function forecastRows('),src.indexOf('async function loadLedger('))+';return forecastRows')()
  const days=['2026-12-30','2026-12-31','2027-01-01']
  const actual=new Map(days.map(d=>[d,{qty:2000,amount:99999999}]))
  const rows=blend(days.map(d=>({d,source:{qty:960,amount:17256960}})),{planMonth:true,productionDay:days[1],actual})
- assert.deepEqual(rows.map(r=>r.qty),[2000,960,960])
- assert.deepEqual(rows.map(r=>r.amount),[99999999,17256960,17256960])
- assert.deepEqual(rows.map(r=>r.actual),[true,false,false])
+ assert.deepEqual(rows.map(r=>r.qty),[960,960,960])
+ assert.deepEqual(rows.map(r=>r.amount),[17256960,17256960,17256960])
 })
