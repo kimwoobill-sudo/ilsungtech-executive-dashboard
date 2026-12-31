@@ -58,3 +58,6 @@ node --test tests/{finance-sync,forecast,simulation-cycles,calendar,labor,tower}
 - Chỉ tính ngày thuộc kỳ đã chọn. Ngày đã kết thúc không có sản lượng ghi nhận 0. Ngày đang chạy giữ quy tắc so sánh với kế hoạch. Không thay bằng Actual Production theo ca.
 
 - Dưới KPI Forecast tháng, nếu tháng kế tiếp có doanh thu chuyển từ tháng trước thì hiển thị khoản dự kiến chuyển tháng sau và lợi nhuận dự kiến sau khi trừ khoản này. Đây là thông tin đối chiếu bổ sung, không trừ lại vào KPI hoặc bảng tuần. Áp dụng cả giao năm, hiển thị số âm khi chuyển kỳ lớn hơn lợi nhuận.
+
+## Cập nhật phạm vi tháng theo Plan Date
+Lũy kế tháng lấy sản lượng đã làm của các PO có Plan Date trong tháng, bao gồm prebuild cho ngày kế hoạch cuối tháng. Forecast giữ toàn bộ kế hoạch chưa hoàn thành trong tháng, kể cả ngày kế hoạch đã qua. Sản lượng vượt kế hoạch giữ theo từng PO. Loại PO có Plan Date tháng sau khỏi tháng hiện tại. Báo cáo doanh thu Ngày tiếp tục dùng ngày thực sản xuất.

@@ -39,7 +39,7 @@ export function factoryWeek(start,report,plans){
   }
   if(r.planned_qty===0)continue
   if(!Number.isSafeInteger(r.planned_qty)||r.planned_qty<0)throw Error('Invalid plan')
-  orders.push({day:r.plan_date,model:key(r.model)||key(r.item_code),qty:r.planned_qty,price:r.custom_gmes_price})
+  orders.push({day:r.plan_date,model:key(r.model)||key(r.item_code),qty:Math.max(r.planned_qty,qty),price:r.custom_gmes_price})
  }
  const price=report?.current?.price
  return {days,source,bcd,orders,actuals,bcdRate:Number.isFinite(price)&&price>0?price:null}
