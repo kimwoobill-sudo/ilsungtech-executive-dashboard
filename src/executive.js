@@ -329,6 +329,13 @@ function forecastRows(days,fc){
   return {...row,qty:planned??null,amount,actual:false}
  })
 }
+async function planRevenueRows(a,b,valid){
+ const fc=await fetchForecast(a,b,valid)
+ if(!valid())return
+ const rows=forecastRows(projectDays(a,b,fc.weeks,fc.outputs,fc.actual),fc)
+ if(rows.some(r=>!Number.isFinite(r.qty)||!Number.isFinite(r.amount)))throw Error('Chi tiết kế hoạch chưa hợp lệ.')
+ return {rows,missing:rows.reduce((n,r)=>n+(r.source?.missingQty||0),0)}
+}
 async function loadLedger(){
  const {a,b,forecast,key}=ledgerRange()
  if(ledger?.key===key)return
@@ -350,7 +357,7 @@ async function loadLedger(){
  state.missing=fc.missing
  state.bases=new Map(state.rows.map(r=>[r.d,r.base]))
  }else{
- const actual=await actualRevenueRows(a,b,()=>ledger===state)
+ const actual=await planRevenueRows(a,b,()=>ledger===state)
  if(state!==ledger)return
  state.rows=actual.rows;state.missing=actual.missing
  }
@@ -514,7 +521,7 @@ window.updateBreakEven=()=>{
  plot.innerHTML='<svg viewBox="0 0 740 285" style="width:100%"><path d="M45 '+y(0)+' L685 '+y(max)+'" fill="none" stroke="#19846e" stroke-width="3"/><path d="M45 '+y(f)+' L685 '+y(f+v*max)+'" fill="none" stroke="#d95551" stroke-width="3"/><path d="M'+x(bep)+' 235 V'+y(bep)+'" stroke="#18364b" stroke-dasharray="5 4"/><circle cx="'+x(bep)+'" cy="'+y(bep)+'" r="5"/><text x="'+x(bep)+'" y="'+(y(bep)-12)+'" text-anchor="middle">BEP '+dec(bep)+' tỷ</text><text x="45" y="255">0</text><text x="650" y="255">'+dec(max)+'</text><text x="280" y="278">Doanh thu (tỷ VND/tháng)</text><text x="50" y="22" fill="#19846e">Doanh thu</text><text x="180" y="22" fill="#d95551">Tổng chi phí</text></svg><strong>Doanh thu hòa vốn '+dec(bep)+' tỷ VND/tháng</strong>'
 }
 const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
-const forecastRule='Forecast tháng dùng sản lượng và doanh thu kế hoạch toàn tháng theo Plan Date. Ngày không có Production Plan tính 0, không cộng BCD hoặc thay bằng doanh thu đã sản xuất. Doanh thu điều chỉnh = doanh thu kế hoạch + chuyển từ tháng trước − tiền phế. Lũy kế thực tế giữ quy tắc D−1 hiện tại.'
+const forecastRule='Forecast tháng dùng sản lượng và doanh thu kế hoạch toàn tháng theo Plan Date. Ngày không có Production Plan tính 0, không cộng BCD hoặc thay bằng doanh thu đã sản xuất. Doanh thu điều chỉnh = doanh thu kế hoạch + chuyển từ tháng trước − tiền phế. Lũy kế tháng dùng cùng nguồn kế hoạch đến D−1. Chi phí giữ quy tắc hiện tại.'
 function wageAudit(rows){
  const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'—'
  const groups=new Map()
@@ -558,7 +565,7 @@ function outgoingCarry(all){
 }
 function report(){
 data=readLocal('cost',data)
-const controls='<div class=row>'+picker('month','month',month)+'<div id=tabs>'+each(['Lũy kế thực tế','Forecast tháng'],(t,i)=>'<button class="'+((simMode==='forecast')===!!i?'primary':'')+'" onclick="simMode=this.value;draw()" value="'+(i?'forecast':'actual')+'">'+t+'</button>')+'</div><button onclick="ledger=null;draw()">Cập nhật</button><button onclick="unit=unit===1?1000000:1;draw()">Đơn vị · '+(unit===1?'VND':'Triệu VND')+' ⇄</button></div>'
+const controls='<div class=row>'+picker('month','month',month)+'<div id=tabs>'+each(['Lũy kế kế hoạch','Forecast tháng'],(t,i)=>'<button class="'+((simMode==='forecast')===!!i?'primary':'')+'" onclick="simMode=this.value;draw()" value="'+(i?'forecast':'actual')+'">'+t+'</button>')+'</div><button onclick="ledger=null;draw()">Cập nhật</button><button onclick="unit=unit===1?1000000:1;draw()">Đơn vị · '+(unit===1?'VND':'Triệu VND')+' ⇄</button></div>'
 if(month+'-01'>today&&simMode==='actual')return controls+'<p>Chưa đến kỳ.</p>'
 if(ledgerRange().b<ledgerRange().a)return controls+'<p>Tháng này chưa có ngày sản xuất đã kết thúc (D−1).</p>'
 loadLedger()
@@ -581,7 +588,7 @@ let rows=order.flatMap(i=>{
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
 const gapInfo=costGaps.length?'<details><summary>Chi phí chưa đủ dữ liệu ('+costGaps.length+')</summary><ul>'+costGaps.map(g=>'<li>'+esc(g)+'</li>').join('')+'</ul></details>':''
 if(costGaps.length)for(const i of [18,19,20,21])labels[i]+=' (tạm tính)'
-return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá GMES. Lợi nhuận tính theo doanh thu đã ghi nhận.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
+return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá kế hoạch. Lợi nhuận tạm tính theo phần đã có giá.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
 function showBoardTV(n){
  slide=(slide+n+3)%3

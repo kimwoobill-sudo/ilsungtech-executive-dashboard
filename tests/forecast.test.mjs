@@ -298,3 +298,22 @@ test('monthly plan does not substitute produced output for past, current or futu
  assert.deepEqual(rows.map(r=>r.qty),[960,960,960])
  assert.deepEqual(rows.map(r=>r.amount),[17256960,17256960,17256960])
 })
+
+test('month to date uses the same plans through D-1 without forecast wage bases',async()=>{
+ const rows=[{d:'2026-12-30',qty:913825,amount:14330440037,source:{missingQty:0}}]
+ const requests=[]
+ const read=new Function('fetchForecast','projectDays','forecastRows',
+ src.slice(src.indexOf('async function planRevenueRows('),src.indexOf('async function loadLedger('))+';return planRevenueRows')(
+ async(a,b)=>{requests.push([a,b]);return {weeks:[],outputs:{},actual:new Map()}},
+ ()=>rows,x=>x)
+ const result=await read('2026-12-01','2026-12-30',()=>true)
+ assert.deepEqual(requests,[['2026-12-01','2026-12-30']])
+ assert.equal(result.rows[0].amount,14936911077-606471040)
+ assert.equal(result.rows[0].amount+154773000-60000000,14425213037)
+ assert.equal(result.bases,undefined)
+ assert.equal(result.missing,0)
+ const loader=src.slice(src.indexOf('async function loadLedger('),src.indexOf('function accountingPeriodCosts('))
+ const actualBranch=loader.slice(loader.indexOf(' }else{'))
+ assert.match(actualBranch,/planRevenueRows/)
+ assert.doesNotMatch(actualBranch,/state.bases=/)
+})

@@ -59,8 +59,10 @@ Giá trị ERP_OQC_METHOD cho bộ đọc gốc là `ilsungtech_erp.il_sung_tech
 
 ## Quy tắc Forecast tháng đã chốt
 
-Forecast tháng dùng sản lượng và doanh thu kế hoạch toàn tháng theo Plan Date. Không thay các ngày đã qua bằng thực tế GMES hoặc produced_qty/prod_revenue. Ngày không có Production Plan tính 0, không cộng thêm BCD vào doanh thu Forecast tháng. Lũy kế thực tế giữ rule D−1 hiện tại.
+Forecast tháng dùng sản lượng và doanh thu kế hoạch toàn tháng theo Plan Date. Không thay các ngày đã qua bằng thực tế GMES hoặc produced_qty/prod_revenue. Ngày không có Production Plan tính 0, không cộng thêm BCD vào doanh thu Forecast tháng. Lũy kế tháng dùng cùng nguồn doanh thu kế hoạch từ đầu tháng đến D−1. Chi phí lũy kế giữ nguyên cách tính hiện tại, không dùng ước tính lương của Forecast.
 
 Doanh thu điều chỉnh bằng doanh thu kế hoạch toàn tháng cộng chuyển từ tháng trước, trừ tiền phế, mỗi khoản một lần theo cấu hình hiện có. Không ghi cứng số tiền điều chỉnh vào mã nguồn.
 
 Đối chiếu tháng 12/2026 gồm 1.894 dòng, 951.602 chiếc, doanh thu kế hoạch 14.936.911.077 VND. Với chuyển kỳ 154.773.000 VND và phế 60.000.000 VND, kết quả là 15.031.684.077 VND.
+
+Đối chiếu ngày 31/12/2026, kế hoạch 01–30/12 là 14.330.440.037 VND. Cộng chuyển kỳ 154.773.000 VND và trừ phế 60.000.000 VND, doanh thu lũy kế điều chỉnh là 14.425.213.037 VND. Forecast cả tháng là 15.031.684.077 VND. Chênh doanh thu đúng kế hoạch ngày 31/12 là 606.471.040 VND.
