@@ -247,7 +247,7 @@ test('missing production fields cannot silently become zero',()=>{
 test('forecast reads only Production Plan actuals within selected dates, including past zeros',()=>{
  const read=new Function(src.slice(src.indexOf('function planActuals('),src.indexOf('async function fetchForecast('))+';return planActuals')()
  const w=input([{...order(6,10),produced_qty:4,prod_revenue:40}])
- assert.deepEqual([...read([w],'2026-12-22','2026-12-23','2026-12-23')],[['2026-12-22',{qty:0,amount:0,missing:0}]])
+ assert.deepEqual([...read([w],'2026-12-22','2026-12-23','2026-12-23')],[['2026-12-22',{qty:0,amount:0,missing:0}],['2026-12-23',{qty:0,amount:0,missing:0}]])
  assert.throws(()=>read([{days:w.days}]),/Production Plan/)
 })
 
@@ -278,4 +278,14 @@ test('monthly forecast keeps Production Plan output without GMES overwrite',asyn
  const result=await fetch(days[0],days.at(-1),()=>true)
  assert.equal(result.actual.get(days[0]).qty,31308)
  assert.equal(result.actual.get(days[0]).amount,506872210)
+})
+
+test('monthly forecast sums only produced amounts for today, future and zero rows',()=>{
+ const blend=new Function(src.slice(src.indexOf('function forecastRows('),src.indexOf('async function loadLedger('))+';return forecastRows')()
+ const days=['2026-12-30','2026-12-31','2027-01-01']
+ const actual=new Map(days.map((d,i)=>[d,{qty:i===1?787:0,amount:i===1?14136191:0}]))
+ const rows=blend(days.map(d=>({d,qty:960,source:{qty:960,amount:17256960}})),{planMonth:true,productionDay:days[1],actual})
+ assert.deepEqual(rows.map(r=>r.qty),[0,787,0])
+ assert.deepEqual(rows.map(r=>r.amount),[0,14136191,0])
+ assert.ok(rows.every(r=>r.actual))
 })

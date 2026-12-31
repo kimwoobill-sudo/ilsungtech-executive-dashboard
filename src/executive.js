@@ -318,11 +318,7 @@ function forecastRows(days,fc){
   const actual=fc.actual?.get(row.d),plan=row.source
   const planned=plan?.qty??(row.offDay?0:null)
   const current=row.d===fc.productionDay
-  if(fc.planMonth){
-   if(actual&&row.d<fc.productionDay)return {...row,...actual,actual:true}
-   if(actual&&actual.qty>0&&(planned==null||actual.qty>=planned))return {...row,...actual,actual:true}
-   return {...row,qty:planned??null,amount:planned===0?0:plan?.amount??null,actual:false}
-  }
+  if(fc.planMonth)return actual?{...row,...actual,actual:true}:{...row,qty:null,amount:null,actual:true}
   if(actual&&(!fc.productionDay||row.d<fc.productionDay||current&&(planned==null||actual.qty>planned))){
    return {...row,...actual,actual:true}
   }
@@ -516,7 +512,7 @@ window.updateBreakEven=()=>{
  plot.innerHTML='<svg viewBox="0 0 740 285" style="width:100%"><path d="M45 '+y(0)+' L685 '+y(max)+'" fill="none" stroke="#19846e" stroke-width="3"/><path d="M45 '+y(f)+' L685 '+y(f+v*max)+'" fill="none" stroke="#d95551" stroke-width="3"/><path d="M'+x(bep)+' 235 V'+y(bep)+'" stroke="#18364b" stroke-dasharray="5 4"/><circle cx="'+x(bep)+'" cy="'+y(bep)+'" r="5"/><text x="'+x(bep)+'" y="'+(y(bep)-12)+'" text-anchor="middle">BEP '+dec(bep)+' tỷ</text><text x="45" y="255">0</text><text x="650" y="255">'+dec(max)+'</text><text x="280" y="278">Doanh thu (tỷ VND/tháng)</text><text x="50" y="22" fill="#19846e">Doanh thu</text><text x="180" y="22" fill="#d95551">Tổng chi phí</text></svg><strong>Doanh thu hòa vốn '+dec(bep)+' tỷ VND/tháng</strong>'
 }
 const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
-const forecastRule='Tháng theo Plan Date. Forecast gồm sản lượng đã làm và phần kế hoạch còn lại, kể cả ngày kế hoạch đã qua. ' + 'Sản lượng và doanh thu đã làm lấy produced_qty và prod_revenue của Production Plan, cộng theo Plan Date trong tháng. Ngày đang sản xuất dùng kế hoạch cả ngày, chuyển sang thực tế khi sản lượng vượt kế hoạch. Doanh thu kế hoạch tính theo giá từng model. BCD trừ kế hoạch GMES cả tuần. Thiếu BCD dùng tuần đã chốt gần nhất trước tuần dự báo. Remain dùng ST × đơn giá tuần BCD, chia theo số ngày làm việc còn lại từng tháng.'
+const forecastRule='Forecast tháng cộng produced_qty và prod_revenue của Production Plan theo Plan Date trong tháng, kể cả giá trị 0. Không thay số đã làm bằng kế hoạch cả ngày hoặc dự báo BCD. Lũy kế thực tế giữ quy tắc hiện tại. Doanh thu điều chỉnh = doanh thu sản xuất + chuyển từ tháng trước − tiền phế.'
 function wageAudit(rows){
  const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'—'
  const groups=new Map()
@@ -1433,7 +1429,7 @@ function planActuals(rawWeeks,a,through,today){
   if(!Array.isArray(week.actuals)||week.actuals.length!==7)throw Error('Thiếu dữ liệu Production Plan.')
   for(const [i,{day:d,qty,amount,missing}] of week.actuals.entries()){
    if(d!==week.days[i]||![qty,amount,missing].every(n=>Number.isFinite(n)&&n>=0))throw Error('Production Plan không hợp lệ.')
-   if(d>=a&&d<=through&&(d<today||qty>0))actual.set(d,{qty,amount,missing})
+   if(d>=a&&d<=through)actual.set(d,{qty,amount,missing})
   }
  }
  return actual
