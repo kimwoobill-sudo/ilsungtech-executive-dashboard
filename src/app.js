@@ -1,7 +1,7 @@
 import {planReader,finalST,modelKey} from './auto-production.mjs'
 import {lossAlerts,oqcAlerts,recentLosses} from './action-alerts.mjs'
 import {previousPlannedDay} from './comparison.mjs'
-import {hourEnd,scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
+import {lineConfirmTeams,hourEnd,scheduledMinutes,hourlyGoals,productionProgress,rank,cumulative as cum,previousPeriod,priorOutput,byST,validTarget} from './production.mjs'
 window.previousPlannedDay=previousPlannedDay
 import {createClient} from '@supabase/supabase-js'
 import {mountOperationsLive} from './operations-live.mjs'
@@ -158,7 +158,7 @@ function render(data,old,read,valid,onShift,view=manualView){
   const plan=await read(d,true,{report:'line-confirm'})
   const shifts=plan.lineConfirmByShift
   if(!shifts||![shifts.A,shifts.C].every(n=>Number.isFinite(n)&&n>=0)||Math.abs(shifts.A+shifts.C-plan.lineConfirm)>.001)throw Error('Missing shift plans')
-  dailyPlan=shifts;target=scope==='Day'?shifts[dayTeam]:scope==='Night'?shifts[nightTeam]:plan.lineConfirm
+  dailyPlan=lineConfirmTeams(shifts,dayTeam);target=scope==='Day'?dailyPlan[dayTeam]:scope==='Night'?dailyPlan[nightTeam]:plan.lineConfirm
  }catch{}
  if(!valid())return
  loading.remove()

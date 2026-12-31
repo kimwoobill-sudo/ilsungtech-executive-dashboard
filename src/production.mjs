@@ -129,3 +129,11 @@ export const scheduledMinutes=Object.freeze(shiftMinutes(
   '08:00-10:00,10:10-12:00,13:00-15:00,15:10-18:00,18:30-20:00',
   '20:00-22:00,22:10-00:00,01:00-03:00,03:10-06:00,06:30-08:00'
 ))
+
+
+// The existing API names Day as A and Night as C. Resolve physical crews by date.
+export function lineConfirmTeams(shifts,dayTeam){
+ if(!['A','C'].includes(dayTeam)||![shifts?.A,shifts?.C].every(n=>Number.isFinite(n)&&n>=0))throw Error('Invalid shift plans')
+ const nightTeam=dayTeam==='A'?'C':'A'
+ return {[dayTeam]:shifts.A,[nightTeam]:shifts.C}
+}
