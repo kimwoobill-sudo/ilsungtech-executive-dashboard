@@ -66,3 +66,5 @@ Doanh thu điều chỉnh bằng doanh thu kế hoạch toàn tháng cộng chuy
 Đối chiếu tháng 12/2026 gồm 1.894 dòng, 951.602 chiếc, doanh thu kế hoạch 14.936.911.077 VND. Với chuyển kỳ 154.773.000 VND và phế 60.000.000 VND, kết quả là 15.031.684.077 VND.
 
 Đối chiếu ngày 31/12/2026, kế hoạch 01–30/12 là 14.330.440.037 VND. Cộng chuyển kỳ 154.773.000 VND và trừ phế 60.000.000 VND, doanh thu lũy kế điều chỉnh là 14.425.213.037 VND. Forecast cả tháng là 15.031.684.077 VND. Chênh doanh thu đúng kế hoạch ngày 31/12 là 606.471.040 VND.
+
+Tổng quan khi chọn Tháng cũng dùng doanh thu kế hoạch theo Plan Date đến D−1, giống Lũy kế kế hoạch. Phần tài chính theo ngày/tuần/quý/năm/tùy chọn giữ nguồn hiện tại. Chi phí và các chỉ số sản xuất vẫn giữ cách tính và nguồn hiện tại.

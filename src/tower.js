@@ -135,7 +135,7 @@ const board=(()=>{
   <button id="installApp">Cài ứng dụng</button>
 </div></details></div>
   ${periodIndex===4?rangeForm():''}
-  <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':'GMES & dữ liệu đã nhập'} · VND${byWorkDate&&!demo?' · Chi phí theo ngày làm việc':''}</div>
+  <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':periodIndex===2?'Kế hoạch theo Plan Date & dữ liệu đã nhập':'GMES & dữ liệu đã nhập'} · VND${byWorkDate&&!demo?' · Chi phí theo ngày làm việc':''}</div>
   <div class="tkpis">${each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],t=>'<div>'+t+'<strong>…</strong></div>')}</div>
   <div class="tgrid"><section id="twarn"><h2>Cảnh báo quản trị</h2><div aria-live="polite"></div></section>
   ${each(titles,(t,i)=>`<article data-index="${i}"><h2><span>0${i+1}</span>${t}</h2><button aria-label="Chi tiết ${t}" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><div class="plot">Đang tải…</div><div class="tnote"></div></article>`)}</div>`
@@ -177,8 +177,8 @@ const board=(()=>{
   async function finance(){
    if(!demo)for(const ds of months){
     if(!valid())return
-    const r=await reportRange(ds[0],ds.at(-1),id).catch(()=>null)
-    if(!r){warn('api','Không đọc được doanh thu GMES.',red);break}
+    const r=await (periodIndex===2?reportPlanRange:reportRange)(ds[0],ds.at(-1),id).catch(()=>null)
+    if(!r){warn('api',periodIndex===2?'Không đọc được doanh thu kế hoạch.':'Không đọc được doanh thu GMES.',red);break}
     reports.push(r)
    }
    if(!valid())return
@@ -201,7 +201,7 @@ const board=(()=>{
     if(x<0||i===3&&x!=null&&x<20)el.style.color=red
    })
    if(missing){
-    const message=number(missing)+' EA thiếu giá GMES'
+    const message=number(missing)+(periodIndex===2?' EA thiếu giá kế hoạch':' EA thiếu giá GMES')
     root.querySelector('.tdate').append(' · Tạm tính · '+message)
     warn('price',message+'. '+(p==null?'Chưa đủ dữ liệu tính lợi nhuận.':'Lợi nhuận tạm tính theo doanh thu đã ghi nhận.'),red)
    }

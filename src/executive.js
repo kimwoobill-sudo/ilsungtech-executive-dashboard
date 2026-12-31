@@ -1202,6 +1202,12 @@ function applyRange(f){
  start=a;end=b;draw()
 }
 function dates(a,b){return seq(index(b)-index(a)+1).map(i=>day(a,i))}
+async function reportPlanRange(a,b,id){
+ const result=await planRevenueRows(a,b,()=>id===revision)
+ if(id!==revision||!result)return null
+ return {amount:sum(result.rows.map(r=>r.amount)),qty:sum(result.rows.map(r=>r.qty)),
+ missing:result.missing,daily:result.rows.map(r=>({date:r.d,amount:r.amount}))}
+}
 async function reportRange(a,b,id){
  const reports=[],rangeDays=dates(a,b)
  const monthly=a===first(b)&&a!==b

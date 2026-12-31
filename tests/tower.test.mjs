@@ -122,7 +122,7 @@ test('Day and Week include meals after 20 and actual TV after 25 without carryin
 
 test('25/12 keeps cost breakdown and provisional margin with partially priced GMES revenue',async()=>{
  const d='2026-12-25',days=[d],notes=[]
- const ctx={days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
+ const ctx={periodIndex:0,days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
   reportRange:async()=>({amount:617700000,missing:12,daily:[{date:d,amount:617700000}]}),
   viewCosts:()=>({total:575970000,cost:[400000000,100000000,45970000,30000000]}),
   sum:xs=>xs.reduce((a,b)=>a+b,0),finite:Number.isFinite,ratio:(p,v)=>100*p/v,
@@ -152,5 +152,24 @@ test('month closes at D-1 while Day, Week, past dates and full forecast retain t
   const past=day(first(d),-1)
   assert.equal(range(day,last,d,past.slice(0,7),'actual').b,past)
   assert.equal(period(past,2)[1],past)
+ }
+})
+
+test('month selection uses plan revenue while day selection keeps GMES',async()=>{
+ for(const periodIndex of [0,2]){
+  const days=['2026-12-30']
+  const calls=[]
+  const ctx={periodIndex,days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
+   reportRange:async()=>{calls.push('gmes');return {amount:200,daily:[{date:days[0],amount:200}],missing:0}},
+   reportPlanRange:async()=>{calls.push('plan');return {amount:100,daily:[{date:days[0],amount:100}],missing:0}},
+   viewCosts:()=>({total:50,cost:[10,20,10,10]}),sum:xs=>xs.reduce((a,b)=>a+b,0),
+   finite:Number.isFinite,ratio:(p,v)=>100*p/v,revenueFor:(a,b,v)=>({total:v}),
+   warn:()=>{},red:'red',number:String,money:String,root:{querySelectorAll:()=>[],querySelector:()=>({append:()=>{}})}}
+  const body=source.slice(source.indexOf('async function finance()'),source.indexOf('  const monthlyPoints='))
+  const run=new Function(...Object.keys(ctx),body+';return financial')
+  const result=await run(...Object.values(ctx))
+  assert.deepEqual(calls,[periodIndex===2?'plan':'gmes'])
+  assert.equal(result.total.c,50)
+  assert.equal(result.total.p,periodIndex===2?50:150)
  }
 })

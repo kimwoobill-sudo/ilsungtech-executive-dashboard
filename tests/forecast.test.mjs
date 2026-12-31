@@ -317,3 +317,14 @@ test('month to date uses the same plans through D-1 without forecast wage bases'
  assert.match(actualBranch,/planRevenueRows/)
  assert.doesNotMatch(actualBranch,/state.bases=/)
 })
+
+test('overview monthly finance shares planned revenue and discards stale replies',async()=>{
+ const make=new Function('planRevenueRows','revision','sum',
+ src.slice(src.indexOf('async function reportPlanRange('),src.indexOf('async function reportRange('))+';return reportPlanRange')
+ const sum=a=>a.reduce((s,x)=>s+x,0)
+ const read=make(async()=>({rows:[{d:'2026-12-30',qty:913825,amount:14330440037}],missing:0}),4,sum)
+ const r=await read('2026-12-01','2026-12-30',4)
+ assert.equal(r.amount+154773000-60000000,14425213037)
+ assert.equal(r.daily[0].amount,r.amount)
+ assert.equal(await read('2026-12-01','2026-12-30',3),null)
+})
