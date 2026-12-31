@@ -273,7 +273,7 @@ test('monthly forecast keeps Production Plan output without GMES overwrite',asyn
   return {forecast:raw}
  }
  const make=new Function('api','dates','day','today','planPrices','dashboardWeek','projectDays','forecastRows',
- src.slice(src.indexOf('function planActuals('),src.indexOf('async function loadForecast(')))+';return fetchForecast')
+ src.slice(src.indexOf('function planActuals('),src.indexOf('async function loadForecast('))+';return fetchForecast')
  const fetch=make(api,()=>days,(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),'2026-12-31',()=>new Map(),x=>x,()=>[],()=>[])
  const result=await fetch(days[0],days.at(-1),()=>true)
  assert.equal(result.actual.get(days[0]).qty,31308)
