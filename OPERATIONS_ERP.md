@@ -56,3 +56,11 @@ Giá trị ERP_OQC_METHOD cho bộ đọc gốc là `ilsungtech_erp.il_sung_tech
 - Chỉ so sánh previous khi previous_from và previous_to đúng ngày trước. Chỉ tính tỷ lệ theo nhóm khi nhóm có ng và out. hourly dùng key, ng, out. trend dùng key theo ngày, has, ng, out, scrap. Không coi 14 ngày là lũy kế nếu thiếu ngày từ đầu tháng.
 - Ưu tiên target do ERP trả cho ngày nếu tổng trùng. Nếu thiếu, tính mục tiêu có trọng số theo Output khi mọi dòng có sản lượng đều có mục tiêu hợp lệ. Tạm tính tỷ lệ Scrap bằng 100 × scrap / Output. Cần xác nhận hai quy tắc này và cấu trúc previous.by_line, previous.by_model với máy chủ thực.
 - Không lưu JSON doanh nghiệp trong Git. Ảnh review và các test dùng số liệu giả lập. Kiểm tra với ngày có cả ca, dòng không khớp và ngày thiếu mục tiêu trước khi phát hành.
+
+## Quy tắc Forecast tháng đã đính chính
+
+Forecast tháng lấy lũy kế thực tế đã chốt đến D−1 từ cùng luồng với Lũy kế thực tế, cộng kế hoạch từ hôm nay đến cuối tháng theo Plan Date. Ngày đang sản xuất dùng kế hoạch cả ngày một lần, không cộng thêm sản lượng đang làm. Ngày tương lai chưa có kế hoạch giữ quy tắc dự báo BCD hiện có. Tháng đã kết thúc dùng toàn bộ thực tế, tháng tương lai dùng toàn bộ kế hoạch/dự báo.
+
+Doanh thu điều chỉnh cộng chuyển từ tháng trước và trừ phế một lần theo thiết lập hiện tại. Không thay phần thực tế đã chốt bằng tổng produced_qty/prod_revenue của Production Plan. Lũy kế thực tế giữ rule D−1 hiện có.
+
+Ví dụ kiểm tra ngày 31/12/2026, doanh thu nguồn GMES đến 30/12 là 14.417.873.201,42 VND và doanh thu kế hoạch 31/12 là 606.471.040 VND. Tổng trước điều chỉnh là 15.024.344.241,42 VND. Đây là số tại thời điểm truy vấn, có thể thay đổi khi nguồn cập nhật.

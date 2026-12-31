@@ -318,7 +318,10 @@ function forecastRows(days,fc){
   const actual=fc.actual?.get(row.d),plan=row.source
   const planned=plan?.qty??(row.offDay?0:null)
   const current=row.d===fc.productionDay
-  if(fc.planMonth)return actual?{...row,...actual,actual:true}:{...row,qty:null,amount:null,actual:true}
+  if(fc.planMonth){
+   if(row.d<fc.productionDay)return actual?{...row,...actual,actual:true}:{...row,qty:null,amount:null,actual:true}
+   return {...row,qty:planned??null,amount:planned===0?0:plan?.amount??null,actual:false}
+  }
   if(actual&&(!fc.productionDay||row.d<fc.productionDay||current&&(planned==null||actual.qty>planned))){
    return {...row,...actual,actual:true}
   }
@@ -512,7 +515,7 @@ window.updateBreakEven=()=>{
  plot.innerHTML='<svg viewBox="0 0 740 285" style="width:100%"><path d="M45 '+y(0)+' L685 '+y(max)+'" fill="none" stroke="#19846e" stroke-width="3"/><path d="M45 '+y(f)+' L685 '+y(f+v*max)+'" fill="none" stroke="#d95551" stroke-width="3"/><path d="M'+x(bep)+' 235 V'+y(bep)+'" stroke="#18364b" stroke-dasharray="5 4"/><circle cx="'+x(bep)+'" cy="'+y(bep)+'" r="5"/><text x="'+x(bep)+'" y="'+(y(bep)-12)+'" text-anchor="middle">BEP '+dec(bep)+' tỷ</text><text x="45" y="255">0</text><text x="650" y="255">'+dec(max)+'</text><text x="280" y="278">Doanh thu (tỷ VND/tháng)</text><text x="50" y="22" fill="#19846e">Doanh thu</text><text x="180" y="22" fill="#d95551">Tổng chi phí</text></svg><strong>Doanh thu hòa vốn '+dec(bep)+' tỷ VND/tháng</strong>'
 }
 const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
-const forecastRule='Forecast tháng cộng produced_qty và prod_revenue của Production Plan theo Plan Date trong tháng, kể cả giá trị 0. Không thay số đã làm bằng kế hoạch cả ngày hoặc dự báo BCD. Lũy kế thực tế giữ quy tắc hiện tại. Doanh thu điều chỉnh = doanh thu sản xuất + chuyển từ tháng trước − tiền phế.'
+const forecastRule='Forecast tháng = lũy kế thực tế đã chốt đến D−1 + doanh thu kế hoạch từ hôm nay đến cuối tháng. Phần đã chốt dùng cùng nguồn và quy tắc với Lũy kế thực tế. Phần còn lại lấy kế hoạch theo Plan Date, không cộng thêm sản lượng đang làm trong ngày. Ngày chưa có kế hoạch dùng dự báo BCD theo quy tắc hiện tại. Doanh thu điều chỉnh cộng chuyển kỳ và trừ phế một lần.'
 function wageAudit(rows){
  const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'—'
  const groups=new Map()
@@ -541,7 +544,7 @@ function forecastAudit(rows){
  const fallback=rows.some(r=>!r.actual&&r.source?.qty>0&&!r.source.planned&&!r.source.bcdRate)
  const lines=rows.map(r=>{
   const p=r.source
-  const source=r.actual?'Production Plan · Plan Date':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
+  const source=r.actual?'Thực tế GMES · Chốt D−1':!p?'Ngày nghỉ':p.planned?'Kế hoạch GMES':p.source?'BCD '+short(p.source):'—'
   const prices=!p?.qty?'—':p.missingQty?'Thiếu giá '+fmt(p.missingQty)+' EA':p.bcdRate?'ST × '+fmt(p.bcdRate)+' đ/phút (BCD)':p.planPriceQty===p.qty?'Production Plan':p.planPriceQty?'GMES + ST':'ST × đơn giá Quản trị'
   return [short(r.d),source,prices+(p?.referenceQty?" · Giá cùng model "+fmt(p.referenceQty)+" EA":""),p?fmt(p.qty):'—',p&&Number.isFinite(p.amount)?fmt(p.amount):'—',Number.isFinite(r.qty)?fmt(r.qty):'—',Number.isFinite(r.amount)?fmt(r.amount):'—']
  })
@@ -1450,11 +1453,14 @@ async function fetchForecast(a,b,valid){
  if(!valid())return
  const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
  const weeks=rawWeeks.map(raw=>dashboardWeek(raw,reference))
- const actual=planActuals(rawWeeks,a,actualThrough,today)
+ const closed=[b,day(today,-1)].sort()[0]
+ const booked=closed>=a?await actualRevenueRows(a,closed,valid):{rows:[],missing:0}
+ if(!valid())return
+ const actual=new Map(booked.rows.map(r=>[r.d,{...r,missing:0}]))
  const outputs=Object.fromEntries([...actual].map(([d,r])=>[d,r.qty]))
  const fc={weeks,outputs,actual,actualThrough,productionDay:today,planMonth:true}
  const rows=forecastRows(projectDays(a,b,weeks,outputs,actual),fc)
- fc.missing=rows.reduce((n,r)=>n+(r.actual?r.missing:0),0)
+ fc.missing=booked.missing
  return fc
 }
 async function loadForecast(a,b){
