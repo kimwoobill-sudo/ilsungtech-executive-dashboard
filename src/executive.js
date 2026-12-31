@@ -1173,6 +1173,12 @@ function dates(a,b){return seq(index(b)-index(a)+1).map(i=>day(a,i))}
 async function reportRange(a,b,id){
  const reports=[],rangeDays=dates(a,b)
  const monthly=a===first(b)&&a!==b
+ if(monthly){
+  const result=await actualRevenueRows(a,b,()=>id===revision)
+  if(!result)return null
+  const rows=result.rows.filter(r=>r.d<=b)
+  return {amount:sum(rows.map(r=>r.amount)),qty:sum(rows.map(r=>r.qty)),missing:sum(rows.map(r=>r.missing??0)),amounts:new Map(),daily:rows.map(r=>({date:r.d,amount:r.amount}))}
+ }
  const slots=monthly?[b]:rangeDays
  let cursor=0
  async function worker(){
