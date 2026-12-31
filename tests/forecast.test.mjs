@@ -264,3 +264,18 @@ test('W53 updates the reference only from the date of a new wage entry',()=>{
  assert.deepEqual(rows().map(r=>r.ref),[days[0],days[0],days[2],days[2]])
  assert.deepEqual(rows().at(-1).base,[0,0,0])
 })
+
+test('monthly forecast keeps Production Plan output without GMES overwrite',async()=>{
+ const days=['2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06','2026-12-07']
+ const raw={bcd:[],orders:[],days,actuals:days.map(day=>({day,qty:31308,amount:506872210,missing:0}))}
+ const api=async(d,force,filter)=>{
+  assert.equal(filter.report,'forecast','forecast must not request GMES revenue')
+  return {forecast:raw}
+ }
+ const make=new Function('api','dates','day','today','planPrices','dashboardWeek','projectDays','forecastRows',
+ src.slice(src.indexOf('function planActuals('),src.indexOf('async function loadForecast(')))+';return fetchForecast')
+ const fetch=make(api,()=>days,(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),'2026-12-31',()=>new Map(),x=>x,()=>[],()=>[])
+ const result=await fetch(days[0],days.at(-1),()=>true)
+ assert.equal(result.actual.get(days[0]).qty,31308)
+ assert.equal(result.actual.get(days[0]).amount,506872210)
+})
