@@ -137,6 +137,7 @@ const board=(()=>{
   ${periodIndex===4?rangeForm():''}
   <div class="tdate">${range(a,b)} · ${demo?'Mô phỏng':periodIndex===2?'Kế hoạch theo Plan Date & dữ liệu đã nhập':'GMES & dữ liệu đã nhập'} · VND${byWorkDate&&!demo?' · Chi phí theo ngày làm việc':''}</div>
   <div class="tkpis">${each(['Doanh thu','Chi phí','Lợi nhuận','Biên lợi nhuận'],t=>'<div>'+t+'<strong>…</strong></div>')}</div>
+  <div id="tprebuild" aria-live="polite"></div>
   <div class="tgrid"><section id="twarn"><h2>Cảnh báo quản trị</h2><div aria-live="polite"></div></section>
   ${each(titles,(t,i)=>`<article data-index="${i}"><h2><span>0${i+1}</span>${t}</h2><button aria-label="Chi tiết ${t}" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button><div class="plot">Đang tải…</div><div class="tnote"></div></article>`)}</div>`
   root.querySelectorAll('.tperiod button').forEach(el=>el.onclick=()=>{
@@ -217,6 +218,13 @@ const board=(()=>{
    return {total,rows:detailOK?buckets.map(amounts):[],missing}
   }
   const financial=finance()
+  if(periodIndex===2&&!demo){
+   const target=root.querySelector('#tprebuild')
+   target.innerHTML=prebuildHTML(null)
+   readPrebuild(a,b,valid).then(result=>{if(valid())target.innerHTML=prebuildHTML(result)})
+    .catch(()=>{if(valid())target.innerHTML=prebuildHTML({error:true})})
+  }
+
   const monthlyPoints=multiMonth
   const points=buckets.map(ds=>ds.at(-1))
   const closingLabel=monthlyPoints?labels.at(-1):short(b).slice(0,5)

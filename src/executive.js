@@ -329,6 +329,26 @@ function forecastRows(days,fc){
   return {...row,qty:planned??null,amount,actual:false}
  })
 }
+function prebuildValues(plan,actual,missing=0){
+ if(!Number.isFinite(plan)||!Number.isFinite(actual)||plan<0||actual<0)throw Error('Invalid prebuild revenue')
+ return {plan,actual,extra:Math.max(0,actual-plan),missing}
+}
+async function readPrebuild(a,b,valid){
+ const through=[b,day(today,-1)].sort()[0]
+ if(through<a)return {empty:true}
+ const [plans,response]=await Promise.all([planRevenueRows(a,through,valid),api(through,true,{report:'revenue',period:'month'})])
+ if(!valid())return null
+ const r=response?.revenue
+ return {...prebuildValues(sum(plans.rows.map(x=>x.amount)),r?.amount,(plans.missing||0)+(r?.missing||0)),a,b:through}
+}
+function prebuildHTML(state,forecast=false){
+ const note='Phần vượt kế hoạch là tiềm năng prebuild, chưa xác nhận đủ điều kiện xuất. Chưa cộng vào doanh thu và lợi nhuận chính.'+
+ (forecast?' Có thể đã nằm trong kế hoạch các ngày còn lại. Cần đối chiếu PO để xác định phần xuất thêm ngoài Forecast.':'')
+ if(!state)return '<article><b>Prebuild · Vượt kế hoạch đến D−1</b><p>Đang đối chiếu doanh thu…</p></article>'
+ if(state.error)return '<article><b>Prebuild · Vượt kế hoạch đến D−1</b><p>Chưa đọc đủ dữ liệu để đối chiếu.</p></article>'
+ if(state.empty)return '<article><b>Prebuild · Vượt kế hoạch đến D−1</b><p>Chưa có ngày đã chốt.</p></article>'
+ return '<article><b>Prebuild · Vượt kế hoạch đến D−1'+(state.missing?' · Tạm tính':'')+'</b><strong>'+money(state.extra)+'</strong><p>'+range(state.a,state.b)+' · Kế hoạch '+money(state.plan)+' · Thực tế GMES '+money(state.actual)+'</p><p>'+note+' So sánh trước chuyển kỳ và tiền phế.'+(state.missing?' Còn EA thiếu giá nên chênh lệch chưa đầy đủ.':'')+'</p></article>'
+}
 async function planRevenueRows(a,b,valid){
  const fc=await fetchForecast(a,b,valid)
  if(!valid())return
@@ -340,6 +360,16 @@ async function loadLedger(){
  const {a,b,forecast,key}=ledgerRange()
  if(ledger?.key===key)return
  const state=ledger={key,loading:true}
+ readPrebuild(a,b,()=>ledger===state).then(result=>{
+  if(ledger!==state)return
+  state.prebuild=result
+  if(!state.loading&&page===1)draw()
+ }).catch(()=>{
+  if(ledger!==state)return
+  state.prebuild={error:true}
+  if(!state.loading&&page===1)draw()
+ })
+
  try{
  if(forecast){
  const fc=await fetchForecast(a,b,()=>ledger===state)
@@ -588,7 +618,7 @@ let rows=order.flatMap(i=>{
 let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).slice(0,5)+'–'+short(r.end).slice(0,5)).join('|')+'|Tổng tháng',rows).replace(/<tr><td>(Doanh thu điều chỉnh|Chi phí lương|Tổng chi phí|Lợi nhuận gồm chuyển kỳ|↳)/g,'<tr class="subtotal"><td>$1')
 const gapInfo=costGaps.length?'<details><summary>Chi phí chưa đủ dữ liệu ('+costGaps.length+')</summary><ul>'+costGaps.map(g=>'<li>'+esc(g)+'</li>').join('')+'</ul></details>':''
 if(costGaps.length)for(const i of [18,19,20,21])labels[i]+=' (tạm tính)'
-return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá kế hoạch. Lợi nhuận tạm tính theo phần đã có giá.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
+return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá kế hoạch. Lợi nhuận tạm tính theo phần đã có giá.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+prebuildHTML(ledger.prebuild,simMode==='forecast')+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
 function showBoardTV(n){
  slide=(slide+n+3)%3

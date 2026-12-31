@@ -68,3 +68,9 @@ Doanh thu điều chỉnh bằng doanh thu kế hoạch toàn tháng cộng chuy
 Đối chiếu ngày 31/12/2026, kế hoạch 01–30/12 là 14.330.440.037 VND. Cộng chuyển kỳ 154.773.000 VND và trừ phế 60.000.000 VND, doanh thu lũy kế điều chỉnh là 14.425.213.037 VND. Forecast cả tháng là 15.031.684.077 VND. Chênh doanh thu đúng kế hoạch ngày 31/12 là 606.471.040 VND.
 
 Tổng quan khi chọn Tháng cũng dùng doanh thu kế hoạch theo Plan Date đến D−1, giống Lũy kế kế hoạch. Phần tài chính theo ngày/tuần/quý/năm/tùy chọn giữ nguồn hiện tại. Chi phí và các chỉ số sản xuất vẫn giữ cách tính và nguồn hiện tại.
+
+## Prebuild tiềm năng
+
+Tổng quan Tháng, Lũy kế kế hoạch và Forecast tháng hiển thị riêng phần vượt kế hoạch đến D−1. Cùng khoảng ngày từ đầu tháng đến ngày chốt, lấy max(0, doanh thu thực tế GMES − doanh thu kế hoạch), trước chuyển kỳ và tiền phế. Khi thiếu giá ghi Tạm tính, khi lỗi nguồn ghi chưa đủ dữ liệu thay vì 0.
+
+Không tự cộng chỉ tiêu này vào doanh thu, lợi nhuận hoặc Forecast. Chưa xác nhận tồn kho, chất lượng, hàng đã xuất hay khách hàng nhận sớm. Forecast cảnh báo phần prebuild có thể đã nằm trong kế hoạch những ngày còn lại. Cần đối chiếu PO để xác định phần xuất thêm ngoài Forecast.

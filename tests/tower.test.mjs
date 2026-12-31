@@ -159,7 +159,7 @@ test('month selection uses plan revenue while day selection keeps GMES',async()=
  for(const periodIndex of [0,2]){
   const days=['2026-12-30']
   const calls=[]
-  const ctx={periodIndex,days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
+  const ctx={a:days[0],b:days[0],prebuildHTML:()=>'',readPrebuild:async()=>({empty:true}),periodIndex,days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
    reportRange:async()=>{calls.push('gmes');return {amount:200,daily:[{date:days[0],amount:200}],missing:0}},
    reportPlanRange:async()=>{calls.push('plan');return {amount:100,daily:[{date:days[0],amount:100}],missing:0}},
    viewCosts:()=>({total:50,cost:[10,20,10,10]}),sum:xs=>xs.reduce((a,b)=>a+b,0),
