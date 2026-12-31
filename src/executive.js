@@ -280,14 +280,26 @@ function ledgerRange(){
  return {a,b,forecast,key:[a,b,simMode,today].join(':')}
 }
 async function actualRevenueRows(a,b,valid,report=null){
- const monthEnd=last(a)
- const probes=[...new Set(dates(a,monthEnd).map(d=>day(d,-((new Date(d).getUTCDay()+6)%7))))]
- const weeks=await Promise.all(probes.map(d=>api(d,true,{report:'forecast'}).then(r=>r.forecast)))
+ const r=report??(await api(b,true,{report:'revenue',period:'month'})).revenue
  if(!valid())return
- const actual=planActuals(weeks,a,monthEnd,day(monthEnd,1))
- const rows=dates(a,monthEnd).map(d=>({d,...actual.get(d),actual:true}))
- return {rows,missing:sum(rows.map(r=>r.missing??0))}
-
+ if(!Number.isFinite(r?.amount)||!Array.isArray(r.daily))throw Error('Chi tiết GMES chưa hợp lệ.')
+ const amounts=new Map(b===a?[[a,r.amount]]:r.daily.map(x=>[x.date,x.amount]))
+ const reconcile=Math.abs(sum([...amounts.values()])-r.amount)>1
+ const rows=dates(a,b).map(d=>({d,amount:amounts.get(d)??0,qty:0,actual:true,hasAmount:amounts.has(d)}))
+ const queue=rows.filter(x=>reconcile||amounts.has(x.d))
+ async function worker(){
+  while(queue.length&&valid()){
+   const row=queue.shift(),result=await api(row.d,false,{report:'revenue',period:'day'}).catch(()=>null)
+   if(!valid())return
+   row.qty=result?.revenue?.qty??null
+   row.available=Number.isFinite(row.qty)&&Number.isFinite(result?.revenue?.amount)&&(amounts.has(row.d)||row.qty>0)
+   if(reconcile)row.amount=result?.revenue?.amount??NaN
+  }
+ }
+ await Promise.all([worker(),worker(),worker()])
+ if(!valid())return
+ if(!(Math.abs(sum(rows.map(x=>x.amount))-r.amount)<=1))throw Error('Chi tiết GMES chưa khớp tổng tháng. Vui lòng cập nhật lại.')
+ return {rows,missing:r.missing}
 }
 function legacyRows(days,fc){
  let projectedQty=0
@@ -307,6 +319,7 @@ function forecastRows(days,fc){
   const planned=plan?.qty??(row.offDay?0:null)
   const current=row.d===fc.productionDay
   if(fc.planMonth){
+   if(actual&&row.d<fc.productionDay)return {...row,...actual,actual:true}
    if(actual&&actual.qty>0&&(planned==null||actual.qty>=planned))return {...row,...actual,actual:true}
    return {...row,qty:planned??null,amount:planned===0?0:plan?.amount??null,actual:false}
   }
@@ -1173,12 +1186,6 @@ function dates(a,b){return seq(index(b)-index(a)+1).map(i=>day(a,i))}
 async function reportRange(a,b,id){
  const reports=[],rangeDays=dates(a,b)
  const monthly=a===first(b)&&a!==b
- if(monthly){
-  const result=await actualRevenueRows(a,b,()=>id===revision)
-  if(!result)return null
-  const rows=result.rows.filter(r=>r.d<=b)
-  return {amount:sum(rows.map(r=>r.amount)),qty:sum(rows.map(r=>r.qty)),missing:sum(rows.map(r=>r.missing??0)),amounts:new Map(),daily:rows.map(r=>({date:r.d,amount:r.amount}))}
- }
  const slots=monthly?[b]:rangeDays
  let cursor=0
  async function worker(){
@@ -1434,6 +1441,12 @@ async function fetchForecast(a,b,valid){
  const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
  const weeks=rawWeeks.map(raw=>dashboardWeek(raw,reference))
  const actual=planActuals(rawWeeks,a,actualThrough,today)
+ const closed=[b,day(today,-1)].sort()[0]
+ if(closed>=a){
+  const booked=await actualRevenueRows(a,closed,valid)
+  if(!valid())return
+  for(const r of booked.rows)actual.set(r.d,{qty:r.qty,amount:r.amount,missing:0})
+ }
  const outputs=Object.fromEntries([...actual].map(([d,r])=>[d,r.qty]))
  const fc={weeks,outputs,actual,actualThrough,productionDay:today,planMonth:true}
  const rows=forecastRows(projectDays(a,b,weeks,outputs,actual),fc)

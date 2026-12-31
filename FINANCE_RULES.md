@@ -61,3 +61,6 @@ node --test tests/{finance-sync,forecast,simulation-cycles,calendar,labor,tower}
 
 ## Cập nhật phạm vi tháng theo Plan Date
 Lũy kế tháng lấy sản lượng đã làm của các PO có Plan Date trong tháng, bao gồm prebuild cho ngày kế hoạch cuối tháng. Forecast giữ toàn bộ kế hoạch chưa hoàn thành trong tháng, kể cả ngày kế hoạch đã qua. Sản lượng vượt kế hoạch giữ theo từng PO. Loại PO có Plan Date tháng sau khỏi tháng hiện tại. Báo cáo doanh thu Ngày tiếp tục dùng ngày thực sản xuất.
+
+## Đính chính nguồn lũy kế tháng
+Tổng quan Tháng và Lũy kế thực tế dùng get_revenue_report, cùng chốt D−1. Forecast dùng chính doanh thu này cho các ngày đã chốt, cộng kế hoạch của ngày hiện tại và ngày còn lại. Không thay doanh thu đã ghi nhận bằng số produced_qty/prod_revenue của danh sách Production Plan. Quy tắc này thay thế phần chuyển nguồn lũy kế sang danh sách Production Plan nêu trước đó.
