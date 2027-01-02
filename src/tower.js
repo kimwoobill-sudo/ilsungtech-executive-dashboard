@@ -320,7 +320,7 @@ const board=(()=>{
      const [pay,fixed,insurance,meal]=costs.cost
      const amounts=[pay+insurance,meal,fixed,p],shares=amounts.map(x=>ratio(x,v))
      const values=shares.map(x=>Math.max(0,x))
-     return {type:'doughnut',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,amounts,shares,center:number(m)+'%',note:(result.missing?'Tạm tính · '+number(result.missing)+' EA thiếu giá GMES · ':'')+(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
+     return {type:'doughnut',warning:result.missing||costs.missing?'Tạm tính':'',labels:['Lương & BH','Suất ăn','Chi phí cố định','Lợi nhuận'],values,amounts,shares,center:number(m)+'%',note:(result.missing?'Tạm tính · '+number(result.missing)+' EA thiếu giá GMES · ':'')+(costs.missing?'Tạm tính theo chi phí đã ghi nhận · ':'')+(p<0?'Chi phí vượt doanh thu · Lợi nhuận âm':'% doanh thu')}
 
     }
     if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
@@ -348,7 +348,7 @@ const board=(()=>{
       })
      }
     }
-    return {type:'line',labels:forecastLabels,note:(provisional?'Tạm tính · Thiếu giá · ':'')+(forecast.some(finite)?'% · Dự báo theo kế hoạch sản lượng':'% · Chưa có dự báo cho kỳ này'),sets:[series('Thực tế',rows.map(r=>r.m)),series('Dự báo',forecast),target(future.length,20)]}
+    return {type:'line',labels:forecastLabels,warning:provisional?'Tạm tính · Thiếu giá':'',note:(provisional?'Tạm tính · Thiếu giá · ':'')+(forecast.some(finite)?'% · Dự báo theo kế hoạch sản lượng':'% · Chưa có dự báo cho kỳ này'),sets:[series('Thực tế',rows.map(r=>r.m)),series('Dự báo',forecast),target(future.length,20)]}
    }
    if(i===2||i===3){
     const values=[]
@@ -375,7 +375,7 @@ const board=(()=>{
     const sets=(i===2?['Kế hoạch','Thực tế']:['Ca A','Ca C','Total']).map((name,k)=>series(name,values.map(v=>v[k]??null),[blue,green,'#7456c7'][k]))
     if(i===3)sets.push(target(points.length,goals[0]))
     const missingTeam=i===3&&sets.slice(0,2).some(s=>!s.values.some(finite))
-    return {type:i===2?'bar':'line',labels,sets,note:scope+(i===2?' · EA':byWeek?' · ST% bình quân các ngày có dữ liệu':' · ST%')+(missingTeam?' · Thiếu mã ca hoặc ST từ ERP':'')}
+    return {type:i===2?'bar':'line',labels,sets,warning:i===3?(missingTeam?'Thiếu mã ca hoặc ST từ ERP':''):undefined,note:scope+(i===2?' · EA':byWeek?' · ST% bình quân các ngày có dữ liệu':' · ST%')+(missingTeam?' · Thiếu mã ca hoặc ST từ ERP':'')}
    }
    if(i===4){
     if(!demo&&!operations.supports(availableReports,'manpower'))return {note:'Máy chủ chưa bật báo cáo nhân lực.'}
@@ -438,7 +438,8 @@ const board=(()=>{
     const model=loading=>{
      const values=buckets.map((ds,j)=>demo ? .8-j*.04+.2*Math.sin(j*1.4) : ds.every(ready)?ds.length===1?history.get(ds[0])?.rate??oqcRate([history.get(ds[0])]):oqcRate(ds.map(d=>history.get(d))):null)
      const known=values.filter(finite).length
-     return {type:'line',oqc:true,labels,loading,note:scope+' · % lỗi OQC trên sản lượng'+(loading?' · Đang bổ sung lịch sử ('+known+'/'+buckets.length+' kỳ)':'')+(known<buckets.length&&!loading?' · Thiếu dữ liệu '+(buckets.length-known)+' kỳ':''),sets:[series('Lỗi OQC',values)]}
+     const warning=loading?'Đang bổ sung lịch sử ('+known+'/'+buckets.length+' kỳ)':known<buckets.length?'Thiếu dữ liệu '+(buckets.length-known)+' kỳ':''
+     return {type:'line',oqc:true,labels,loading,warning,note:scope+' · % lỗi OQC trên sản lượng'+(warning?' · '+warning:''),sets:[series('Lỗi OQC',values)]}
     }
     if(monthlyPoints){
      const values=Array(buckets.length).fill(null);let cursor=0
@@ -449,7 +450,7 @@ const board=(()=>{
       }
      }
      await Promise.all([worker(),worker()])
-     return {type:'line',oqc:true,labels,note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+     return {type:'line',oqc:true,labels,warning:'',note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
     }
     if(demo||[...needed].every(ready))return model(false)
     const initial=model(true)
@@ -484,7 +485,7 @@ const board=(()=>{
     demo?{rework:120,vendor:100,unplan:80}:pending.savingParts)
    const note='Pending Loss hiện tại · Lũy kế tháng đến '+short(pending?.date||pendingDate)+(demo?' · triệu VND':' · USD')+
     (!detailed&&loss.saving?' · '+savingNote(pending):'')
-   return {water:true,labels:lossLabels,note,sets:[series('Loss',values,values.map(([from,to],j)=>!j||j===values.length-1?'#347ea4':to>from?red:teal))]}
+   return {water:true,labels:lossLabels,note,warning:!detailed&&loss.saving?savingNote(pending):"",sets:[series('Loss',values,values.map(([from,to],j)=>!j||j===values.length-1?'#347ea4':to>from?red:teal))]}
   }
   observer=new IntersectionObserver(entries=>{
    for(const entry of entries)if(entry.isIntersecting){
@@ -512,7 +513,7 @@ const board=(()=>{
    if(sets.length)el.querySelector('.tnote').textContent=note
    btn.hidden=true;return
   }
-  el.querySelector('.tnote').textContent=stacked?model.warning:note
+  el.querySelector('.tnote').textContent=model.warning??note
   const weekly=labels.every(label=>/^(?:\d{4}-)?W\d{1,2}(?: · \d{2}\/\d{2})?$/.test(label))
   const datasets=pie?[{data:values,backgroundColor:values.length===5?['#337fa5','#83b9aa',red,'#a1aaba',teal]:[blue,green,'#a1aaba',teal],borderWidth:0}]:sets.map(({name,values,color},i)=>({
    label:name,data:values,backgroundColor:color||palette[i],borderColor:color||palette[i],

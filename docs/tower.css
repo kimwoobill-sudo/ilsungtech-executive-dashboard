@@ -219,3 +219,4 @@ body.tvTask main{
  #tprebuild article{gap:4px 12px;padding:8px 12px}
  #tprebuild article span{order:1}
 }
+.tgrid .tnote:empty{display:none}
