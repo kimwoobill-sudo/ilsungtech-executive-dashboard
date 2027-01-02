@@ -17,6 +17,11 @@ const {chromium}=require('playwright-core')
   const cards=p.locator('#tower .tgrid article')
   await cards.nth(5).scrollIntoViewIfNeeded()
   await p.waitForFunction(()=>[...document.querySelectorAll('#tower .tgrid article')].slice(0,6).every(el=>window.Chart?.getChart(el.querySelector('canvas'))))
+  const target=await cards.nth(5).locator('canvas').evaluate(el=>{
+   const ds=Chart.getChart(el).data.datasets[1]
+   return [ds.label,ds.type,ds.borderDash,ds.data]
+  })
+  assert.deepEqual(target,['Mục tiêu','line',[7,4],Array(5).fill(.3)])
   const axes=await cards.evaluateAll(els=>els.slice(0,6).map(el=>Chart.getChart(el.querySelector('canvas')).scales.x.ticks.map(t=>t.label)))
   for(const axis of axes){
    assert.equal(axis.length,5)

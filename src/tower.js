@@ -425,6 +425,11 @@ const board=(()=>{
    }
    if(i===5){
     const q=await quality
+    // A week crossing months uses the target on its closing date.
+    const oqcSeries=values=>[
+     series('Lỗi OQC',values),
+     series('Mục tiêu',buckets.map(ds=>demo?goals[1]:window.oqcTarget(ds.at(-1))),orange)
+    ]
     const needed=new Set(buckets.flat()),countedDates=new Set(buckets.filter(ds=>ds.length>1).flat()),history=new Map()
     const counted=row=>finite(row?.ng??row?.defective)&&finite(row?.output??row?.inspected)
     const merge=report=>{
@@ -439,7 +444,7 @@ const board=(()=>{
      const values=buckets.map((ds,j)=>demo ? .8-j*.04+.2*Math.sin(j*1.4) : ds.every(ready)?ds.length===1?history.get(ds[0])?.rate??oqcRate([history.get(ds[0])]):oqcRate(ds.map(d=>history.get(d))):null)
      const known=values.filter(finite).length
      const warning=loading?'Đang bổ sung lịch sử ('+known+'/'+buckets.length+' kỳ)':known<buckets.length?'Thiếu dữ liệu '+(buckets.length-known)+' kỳ':''
-     return {type:'line',oqc:true,labels,loading,warning,note:scope+' · % lỗi OQC trên sản lượng'+(warning?' · '+warning:''),sets:[series('Lỗi OQC',values)]}
+     return {type:'line',oqc:true,labels,loading,warning,note:scope+' · % lỗi OQC trên sản lượng'+(warning?' · '+warning:''),sets:oqcSeries(values)}
     }
     if(monthlyPoints){
      const values=Array(buckets.length).fill(null);let cursor=0
@@ -450,7 +455,7 @@ const board=(()=>{
       }
      }
      await Promise.all([worker(),worker()])
-     return {type:'line',oqc:true,labels,warning:'',note:scope+' · % lỗi OQC trên sản lượng',sets:[series('Lỗi OQC',values)]}
+     return {type:'line',oqc:true,labels,warning:'',note:scope+' · % lỗi OQC trên sản lượng',sets:oqcSeries(values)}
     }
     if(demo||[...needed].every(ready))return model(false)
     const initial=model(true)
@@ -517,7 +522,8 @@ const board=(()=>{
   const weekly=labels.every(label=>/^(?:\d{4}-)?W\d{1,2}(?: · \d{2}\/\d{2})?$/.test(label))
   const datasets=pie?[{data:values,backgroundColor:values.length===5?['#337fa5','#83b9aa',red,'#a1aaba',teal]:[blue,green,'#a1aaba',teal],borderWidth:0}]:sets.map(({name,values,color},i)=>({
    label:name,data:values,backgroundColor:color||palette[i],borderColor:color||palette[i],
-   borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3
+   borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3,
+   ...(model.oqc&&i===1?{type:'line',borderWidth:2,borderDash:[7,4],pointRadius:0}: {})
   }))
   function show(container){
    container.innerHTML='<canvas role="img"></canvas>'
@@ -535,7 +541,7 @@ const board=(()=>{
       const label=this.getLabelForValue(v)
       return this.width/labels.length<50?({'Vendor Support':'Vendor','Unplan Samsung':'Unplan','Điều chỉnh':'Đ.chỉnh','Dùng tồn dương':['Tồn','dương']}[label]||label.split(' ')):label.split(' ')
      }}:{}),font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar'||!!model.oqc,ticks,grid:{color:'#edf1f4'},display:!water}},
-     plugins:{legend:{display:!water&&!pie,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+money(model.amounts[ctx.dataIndex])+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)}}}
+     plugins:{legend:{display:!water&&!pie,position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:7,boxHeight:7,padding:12}},tooltip:{callbacks:{footer:items=>{if(!stacked)return '';const j=items[0].dataIndex;return 'Tổng '+number(model.totals[j])+' · Ngắn hạn '+(model.shares[j]==null?'—':number(model.shares[j])+'%')},label:ctx=>pie?ctx.label+' · '+money(model.amounts[ctx.dataIndex])+' · '+number(ctx.raw)+'%':water?lossNumber(ctx.raw[1]-ctx.raw[0]):ctx.dataset.label+' · '+number(ctx.raw)+(model.oqc?'%':'')}}}
     },plugins:[{id:'figures',afterDatasetsDraw(chart){
      if(!pie&&!water&&!stacked&&!single)return
      const ctx=chart.ctx
@@ -558,7 +564,12 @@ const board=(()=>{
       })
      }else if(single&&!pie&&!water){
       ctx.font='bold 12px Arial'
-      datasets.forEach((ds,k)=>{const point=chart.getDatasetMeta(k).data[0],v=ds.data[0];if(!finite(v)||!point||!chart.isDatasetVisible(k))return;ctx.fillStyle=ds.backgroundColor;ctx.fillText(number(v)+(model.oqc||requestedType==='line'?'%':''),point.x,Math.min(point.y,point.base??point.y)-8)})
+      if(model.oqc&&chart.isDatasetVisible(1)){
+       const y=chart.scales.y.getPixelForValue(datasets[1].data[0])
+       ctx.save();ctx.strokeStyle=orange;ctx.lineWidth=2;ctx.setLineDash([7,4])
+       ctx.beginPath();ctx.moveTo(chart.chartArea.left,y);ctx.lineTo(chart.chartArea.right,y);ctx.stroke();ctx.restore()
+      }
+      datasets.forEach((ds,k)=>{if(model.oqc&&k===1)return;const point=chart.getDatasetMeta(k).data[0],v=ds.data[0];if(!finite(v)||!point||!chart.isDatasetVisible(k))return;ctx.fillStyle=ds.backgroundColor;ctx.fillText(number(v)+(model.oqc||requestedType==='line'?'%':''),point.x,Math.min(point.y,point.base??point.y)-8)})
      }else if(pie){
       const {x,y,innerRadius}=bars[0]
       // The detail table provides all values when a slice is too small for a badge.
