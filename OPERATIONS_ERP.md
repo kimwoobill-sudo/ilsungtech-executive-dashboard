@@ -74,3 +74,7 @@ Tổng quan khi chọn Tháng cũng dùng doanh thu kế hoạch theo Plan Date 
 Tổng quan Tháng, Lũy kế kế hoạch và Forecast tháng hiển thị riêng phần vượt kế hoạch đến D−1. Cùng khoảng ngày từ đầu tháng đến ngày chốt, lấy max(0, doanh thu thực tế GMES − doanh thu kế hoạch), trước chuyển kỳ và tiền phế. Khi thiếu giá ghi Tạm tính, khi lỗi nguồn ghi chưa đủ dữ liệu thay vì 0.
 
 Không tự cộng chỉ tiêu này vào doanh thu, lợi nhuận hoặc Forecast. Chưa xác nhận tồn kho, chất lượng, hàng đã xuất hay khách hàng nhận sớm. Forecast cảnh báo phần prebuild có thể đã nằm trong kế hoạch những ngày còn lại. Cần đối chiếu PO để xác định phần xuất thêm ngoài Forecast.
+
+## Trình chiếu Tổng quan
+
+Trình chiếu Tổng quan dùng một màn hình cố định gồm KPI, Prebuild, 8 biểu đồ và cảnh báo quản trị. Bố cục 3 cột × 3 hàng cho biểu đồ/cảnh báo tự co theo chiều cao viewport. Không luân phiên 3 slide. Nút Thoát phục hồi bố cục thông thường. Các task khác giữ trình chiếu hiện tại. Kiểm tra Chromium ở 1366×768 và 1920×1080, gồm Prebuild và canvas của cả 8 biểu đồ, không cuộn trang.

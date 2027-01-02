@@ -123,3 +123,30 @@ body.tvTask main{display:block;margin:0;padding:12px 2vw}
 .tkpis>div strong,.tkpis>div:nth-child(2) strong,.tkpis>div:nth-child(n+3) strong{color:white}
 .tvBoard .tkpis>div{padding:10px 14px}
 .tvBoard .tkpis strong{font-size:clamp(26px,2vw,42px)}
+
+/* Overview TV keeps every dashboard card visible in a single viewport. */
+body.tvBoard{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+.tvBoard #screen{flex:0 0 auto;padding:6px 12px;flex-wrap:nowrap}
+.tvBoard #tvTitle{font-size:clamp(14px,1.1vw,22px);white-space:nowrap}
+.tvBoard #tvPeriod{font-size:clamp(10px,.8vw,16px)}
+body.tvBoard main{flex:1;min-height:0;padding:6px 10px;overflow:hidden}
+.tvBoard #tower{height:100%;display:flex;flex-direction:column;gap:6px;min-height:0}
+.tvBoard .tkpis{flex:0 0 auto;margin:0;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr));font-size:clamp(11px,1vw,18px)}
+.tvBoard .tkpis>div{padding:6px 10px}
+.tvBoard .tkpis strong{margin:2px 0 0;font-size:clamp(20px,1.8vw,34px)}
+.tvBoard #tprebuild:empty{display:none}
+.tvBoard #tprebuild{flex:0 0 auto}
+.tvBoard #tprebuild article{padding:6px 10px;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tvBoard #tprebuild article>b{font-size:clamp(10px,.8vw,15px)}
+.tvBoard #tprebuild strong{font-size:clamp(16px,1.3vw,24px);margin:0}
+.tvBoard #tprebuild p{font-size:clamp(9px,.65vw,12px);margin:0}
+.tvBoard .tgrid{flex:1;min-height:0;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+.tvBoard .tgrid article,.tvBoard #twarn{min-height:0;padding:6px 8px;display:flex;flex-direction:column;overflow:hidden}
+.tvBoard .tgrid h2{flex:0 0 auto;min-height:0;margin:0 0 3px;font-size:clamp(10px,.85vw,17px);line-height:1.15}
+.tvBoard .plot{flex:1;min-height:0;height:auto;position:relative}
+.tvBoard .plot canvas{max-height:100%;max-width:100%}
+.tvBoard .tnote{flex:0 0 auto;font-size:clamp(8px,.6vw,12px);line-height:1.15;margin:2px 0 0}
+.tvBoard #twarn{grid-column:auto;order:1;font-size:clamp(9px,.7vw,14px)}
+.tvBoard #twarn div{display:block;overflow:auto;min-height:0}
+.tvBoard #twarn p{margin:2px 0;padding:0}
+.tvBoard #app{height:100%;min-height:0}

@@ -620,19 +620,15 @@ const gapInfo=costGaps.length?'<details><summary>Chi phí chưa đủ dữ liệ
 if(costGaps.length)for(const i of [18,19,20,21])labels[i]+=' (tạm tính)'
 return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá kế hoạch. Lợi nhuận tạm tính theo phần đã có giá.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+prebuildHTML(ledger.prebuild,simMode==='forecast')+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
 let slide=0,playing=true,rotation
-function showBoardTV(n){
- slide=(slide+n+3)%3
- const titles=['Tài chính và sản lượng','Hiệu suất, nhân lực và OQC','Vật tư và cơ cấu chi phí']
+function showBoardTV(){
+ clearTimeout(rotation)
  const screen=$('screen')
  if(!screen.querySelector('#tvTitle')){
-  screen.innerHTML='<b id="tvTitle"></b><span id="tvPeriod"></span><div><button aria-label="Trang trước" onclick="showTV(-1)">‹</button> <button id="tvPlay" onclick="playing=!playing;showTV()"></button> <button aria-label="Trang sau" onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div>'
+  screen.innerHTML='<b id="tvTitle"></b><span id="tvPeriod"></span><div><button onclick="stopTV()">Thoát</button></div>'
  }
- $('tvTitle').textContent='IL-SUNG TECH · '+titles[slide]+' · '+(slide+1)+'/3'
+ $('tvTitle').textContent='IL-SUNG TECH · Tổng quan'
  $('tvPeriod').textContent=$('tower').querySelector('.tdate').textContent
- $('tvPlay').textContent=playing?'Tạm dừng':'Phát'
- $('tower').querySelectorAll('[data-index]').forEach(el=>el.hidden=Math.floor(Number(el.dataset.index)/3)!==slide)
- clearTimeout(rotation)
- if(playing)rotation=setTimeout(()=>showTV(1),15000)
+ $('tower').querySelectorAll('[data-index]').forEach(el=>el.hidden=false)
 }
 function showTV(n=0){
 if(document.body.classList.contains('tvBoard'))return showBoardTV(n)
