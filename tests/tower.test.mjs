@@ -159,7 +159,7 @@ test('month selection uses plan revenue while day selection keeps GMES',async()=
  for(const periodIndex of [0,2]){
   const days=['2026-12-30']
   const calls=[]
-  const ctx={a:days[0],b:days[0],prebuildHTML:()=>'',readPrebuild:async()=>({empty:true}),periodIndex,days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
+  const ctx={groups:ds=>[ds],a:days[0],b:days[0],prebuildHTML:()=>'',readPrebuild:async()=>({empty:true}),periodIndex,days,months:[days],buckets:[days],reports:[],demo:false,valid:()=>true,id:1,
    reportRange:async()=>{calls.push('gmes');return {amount:200,daily:[{date:days[0],amount:200}],missing:0}},
    reportPlanRange:async()=>{calls.push('plan');return {amount:100,daily:[{date:days[0],amount:100}],missing:0}},
    viewCosts:()=>({total:50,cost:[10,20,10,10]}),sum:xs=>xs.reduce((a,b)=>a+b,0),
@@ -168,8 +168,24 @@ test('month selection uses plan revenue while day selection keeps GMES',async()=
   const body=source.slice(source.indexOf('async function finance()'),source.indexOf('  const monthlyPoints='))
   const run=new Function(...Object.keys(ctx),body+';return financial')
   const result=await run(...Object.values(ctx))
-  assert.deepEqual(calls,[periodIndex===2?'plan':'gmes'])
+  assert.ok(calls.every(x=>x===(periodIndex===2?'plan':'gmes')))
   assert.equal(result.total.c,50)
   assert.equal(result.total.p,periodIndex===2?50:150)
  }
+})
+
+
+test('monthly chart keeps five recent ISO weeks and advances without future weeks',()=>{
+ const dates=(a,b)=>Array.from({length:(Date.parse(b)-Date.parse(a))/86400000+1},(_,i)=>new Date(Date.parse(a)+i*86400000).toISOString().slice(0,10))
+ const day=(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10)
+ const read=new Function('day','dates',source.slice(source.indexOf(' function recentWeeks('),source.indexOf(' function groups('))+';return recentWeeks')(day,dates)
+ const early=read('2027-01-01')
+ assert.equal(early.length,5)
+ assert.equal(early[0][0],'2026-11-30')
+ assert.equal(early.at(-1)[0],'2026-12-28')
+ assert.equal(early.at(-1).at(-1),'2027-01-01')
+ const later=read('2027-01-15')
+ assert.equal(later[0][0],'2026-12-14')
+ assert.equal(later.at(-1)[0],'2027-01-11')
+ assert.ok(later.flat().every(d=>d<='2027-01-15'))
 })

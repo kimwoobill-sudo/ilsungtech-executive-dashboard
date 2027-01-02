@@ -78,3 +78,9 @@ Không tự cộng chỉ tiêu này vào doanh thu, lợi nhuận hoặc Forecas
 ## Trình chiếu Tổng quan
 
 Trình chiếu Tổng quan dùng một màn hình cố định gồm KPI, Prebuild, 8 biểu đồ và cảnh báo quản trị. Bố cục 3 cột × 3 hàng cho biểu đồ/cảnh báo tự co theo chiều cao viewport. Không luân phiên 3 slide. Nút Thoát phục hồi bố cục thông thường. Các task khác giữ trình chiếu hiện tại. Kiểm tra Chromium ở 1366×768 và 1920×1080, gồm Prebuild và canvas của cả 8 biểu đồ, không cuộn trang.
+
+## Biểu đồ Tổng quan tháng theo 5 tuần gần nhất
+
+Khi chọn Tháng, biểu đồ dùng 5 tuần ISO liên tiếp gần nhất kết thúc ở D−1 của kỳ chọn, thay vì các tuần tương lai trong tháng. Tuần hiện tại chỉ lấy các ngày đã chốt. Khi qua tuần mới, bỏ tuần cũ nhất. Nhãn có năm ISO và ngày đầu tuần để phân biệt W53/W01. KPI và Prebuild vẫn tính trong tháng đang chọn.
+
+Tài chính từng tuần đọc kế hoạch riêng, chia truy vấn khi qua ranh giới tháng. Chi phí tuần giữ công thức hiện tại. Các biểu đồ sản xuất, ST, nhân lực và OQC dùng cùng các mốc tuần. Nếu ERP thiếu dữ liệu, giữ giá trị thiếu, không tự gán 0. Cửa sổ lịch hiện tại cố định 5 tuần, chưa tìm lùi xa hơn để thay thế một tuần hoàn toàn thiếu dữ liệu ERP.

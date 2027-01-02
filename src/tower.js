@@ -32,6 +32,13 @@ const board=(()=>{
   const limit=i===2?day(today,-1):today
   return [a,until>limit?limit:until]
  }
+ function recentWeeks(end,count=5){
+  const monday=day(end,-((new Date(end).getUTCDay()+6)%7))
+  return Array.from({length:count},(_,i)=>{
+   const start=day(monday,-7*(count-1-i))
+   return dates(start,i===count-1?end:day(start,6))
+  })
+ }
  function groups(ds,key){
   const map=new Map()
   for(const d of ds){
@@ -171,8 +178,8 @@ const board=(()=>{
   const months=groups(days,d=>d.slice(0,7))
   const multiMonth=[3,5].includes(periodIndex)
   const byWeek=!multiMonth&&(days.length>9||periodIndex===2)
-  const buckets=multiMonth?months:byWeek?groups(days,wk):days.map(d=>[d])
-  const label=ds=>multiMonth?'T'+Number(ds[0].slice(5,7)):byWeek?wk(ds[0]).slice(5):short(ds[0]).slice(0,5)
+  const buckets=periodIndex===2?recentWeeks(b):multiMonth?months:byWeek?groups(days,wk):days.map(d=>[d])
+  const label=ds=>periodIndex===2?wk(ds[0])+' · '+short(ds[0]).slice(0,5):multiMonth?'T'+Number(ds[0].slice(5,7)):byWeek?wk(ds[0]).slice(5):short(ds[0]).slice(0,5)
   const labels=buckets.map(label)
   const reports=[]
   async function finance(){
@@ -215,7 +222,18 @@ const board=(()=>{
    if(m!=null&&m<20)warn('margin','Biên lợi nhuận '+number(m)+'% dưới mục tiêu 20%.',red)
    warn('loading')
    const detailOK=demo||buckets===months||reports.every(r=>Math.abs(sum(r.daily.map(x=>x.amount))-r.amount)<1)
-   return {total,rows:detailOK?buckets.map(amounts):[],missing}
+   let rows=detailOK?buckets.map(amounts):[]
+   if(periodIndex===2)rows=await Promise.all(buckets.map(async ds=>{
+    if(!valid())return {v:null,c:null,p:null,m:null}
+    const from=ds[0],to=ds.at(-1)
+    const reports=demo?null:await Promise.all(groups(ds,d=>d.slice(0,7)).map(part=>reportPlanRange(part[0],part.at(-1),id).catch(()=>null)))
+    const base=demo?sum(ds.map(liveRev)):reports.every(Boolean)?sum(reports.map(r=>r.amount)):null
+    const v=demo?base:revenueFor(from,to,base).total
+    const costs=demo?calc(from,to):viewCosts(from,to)
+    const c=demo?sum(costs.cost):costs.total,p=finite(v)&&finite(c)?v-c:null
+    return {v,c,p,m:ratio(p,v),costs}
+   }))
+   return {total,rows,missing}
   }
   const financial=finance()
   if(periodIndex===2&&!demo){
@@ -307,16 +325,17 @@ const board=(()=>{
     }
     if(!rows.length)return {note:'Chưa có dữ liệu chi tiết khớp với tổng kỳ.'}
     if(i===0)return {labels,note:result.missing?'Triệu VND · Tạm tính theo doanh thu đã ghi nhận':'Triệu VND',sets:['v','c','p'].map((key,j)=>series(['Doanh thu','Chi phí','Lợi nhuận'][j],rows.map(r=>r[key]==null?null:r[key]/1e6)))}
-    const horizon=periodIndex===2?last(b):b
+    const horizon=b
     const future=horizon>b?groups(dates(a,horizon),wk):buckets
     const forecastLabels=future===buckets?labels:future.map(ds=>wk(ds[0]).slice(5))
     let provisional=!!result.missing
     let forecast=future.map((r,j)=>demo?16+6*(j+1)/future.length:null)
     if(!demo&&!monthlyPoints&&months.length===1&&Object.keys(data).some(k=>/^20\d\d-\d\d-\d\d$/.test(k))){
-     const fc=await fetchForecast(a,future.at(-1).at(-1),valid).catch(()=>null)
+     const forecastStart=periodIndex===2?buckets[0][0]:a
+     const fc=await fetchForecast(forecastStart,future.at(-1).at(-1),valid).catch(()=>null)
      if(!valid())return
      if(fc){
-      const plan=forecastRows(projectDays(a,future.at(-1).at(-1),fc.weeks,fc.outputs,fc.actual),fc)
+      const plan=forecastRows(projectDays(forecastStart,future.at(-1).at(-1),fc.weeks,fc.outputs,fc.actual),fc)
       provisional ||= !!fc.missing||plan.some(r=>!r.actual&&r.source?.missingQty)
       const bases=new Map(plan.map(r=>[r.d,r.base]))
       forecast=future.map(ds=>{
