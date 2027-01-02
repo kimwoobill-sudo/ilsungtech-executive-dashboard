@@ -87,7 +87,7 @@ Tài chính từng tuần đọc kế hoạch riêng, chia truy vấn khi qua ra
 
 ## BCD tương lai trong Forecast — quy tắc hiện hành
 
-Forecast giữ Production Plan của ngày đã chốt. Từ hôm nay đến cuối tháng, ngày có Production Plan dùng kế hoạch đã nhập, phần chưa lên kế hoạch dùng BCD. Tuần có BCD (Confirm hoặc Forecast) dùng đúng tuần đó; tuần chưa có lấy tuần dữ liệu gần nhất, nếu khoảng cách bằng nhau chọn tuần trước. Trừ Production Plan toàn tuần khỏi BCD để tránh cộng trùng. BCD có EA thập phân được làm tròn lũy kế theo model, giữ tổng tuần bằng tổng EA làm tròn.
+Forecast giữ Production Plan của ngày đã chốt. Từ hôm nay đến cuối tháng, ngày có Production Plan dùng kế hoạch đã nhập, phần chưa lên kế hoạch dùng BCD. Tuần có Confirm dùng đúng tuần đó. Nếu chưa chốt, dùng Confirm gần nhất trước tuần đích, bỏ qua Forecast và tuần sau. Nhân tổng EA nguồn với số ngày làm việc tuần đích chia cho số ngày làm việc tuần nguồn theo lịch Quản trị, giữ ST và đơn giá nguồn. Trừ Production Plan toàn tuần khỏi BCD để tránh cộng trùng. BCD có EA thập phân được làm tròn lũy kế theo model, giữ tổng tuần bằng tổng EA làm tròn.
 
 Lũy kế kế hoạch, Tổng quan tháng và Prebuild vẫn đọc Production Plan đến D−1, không bổ sung BCD vào số đã chốt. Chi phí giữ nguyên.
 

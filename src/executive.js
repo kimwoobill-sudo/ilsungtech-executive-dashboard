@@ -1383,7 +1383,7 @@ function bcdWeek({days,source,bcd,orders,bcdRate},working,standard,rate,referenc
   if(Number.isFinite(price)&&price>0)row.planPriceQty+=qty
   else{
    const m=models.get(model)
-   const st=m?.complete?m.minutes/m.qty:standard(model,row.day)
+   const st=m?.complete?m.minutes/(m.sourceQty??m.qty):standard(model,row.day)
    const year=row.day.slice(0,4)
    const useBCD=!row.planned&&Number.isFinite(bcdRate)&&bcdRate>0
    const unit=useBCD?bcdRate:rate(year)
@@ -1409,6 +1409,20 @@ function bcdWeek({days,source,bcd,orders,bcdRate},working,standard,rate,referenc
   })
   for(const r of rows)r.amount=Math.round(r.amount)
   return {days:rows,source}
+ }
+ // Scale the full source week before deducting target GMES orders.
+ if(source&&source!==days[0]){
+  const sourceDays=days.filter((_,i)=>working(new Date(Date.parse(source)+i*86400000).toISOString().slice(0,10))).length
+  const targetDays=days.filter(working).length
+  if(!sourceDays)source=null
+  let total=0,assigned=0
+  for(const m of list){
+   total+=m.qty
+   const scaled=sourceDays?Math.round(total*targetDays/sourceDays):0
+   m.sourceQty=m.qty
+   m.qty=scaled-assigned
+   assigned=scaled
+  }
  }
  const remain=Math.max(0,list.reduce((n,m)=>n+m.qty,0)-orders.reduce((n,r)=>n+r.qty,0))
  // Unmatched or overbooked models still consume the factory's weekly quota.

@@ -114,10 +114,10 @@ function input(orders=[],qty=207249,st_unit=4,selected=start){
 const order=(planned_qty,custom_gmes_price,plan_date=start)=>({model,planned_qty,custom_gmes_price,plan_date,produced_qty:0})
 const work=d=>new Date(d).getUTCDay()!==0
 const projectWeek=raw=>allocate(raw,work,()=>null,()=>3400).days
-test('target week BCD wins, including forecast uploads, target dates keep GMES',()=>{
+test('unconfirmed forecast does not override previous confirmed BCD',()=>{
  const weeks=['2026-12-28','2026-12-14',start].map(week_start=>({week_start,source:week_start===start?'forecast':'confirm'}))
  const selected=nearestBCD({weeks},start)
- assert.equal(selected,start)
+ assert.equal(selected,'2026-12-14')
  const rows=projectWeek(input([],100,4,selected))
  assert.equal(rows[0].day,start)
  assert.equal(rows[0].qty,100)
@@ -208,13 +208,13 @@ test('W53 Confirm overrides W52 and December receives only Dec 28–31 from the 
  assert.equal(rows.reduce((n,r)=>n+r.qty,0),210)
 })
 
-test('January uses each uploaded week and nearest available fallback across years',()=>{
+test('January uses only confirmed weeks at or before target',()=>{
  const [w53,w1,w2,w3,w4]=['2026-12-28','2027-01-04','2027-01-11','2027-01-18','2027-01-25']
  const weeks=[w1,w53].map(week_start=>({week_start,source:'confirm'}))
  weeks.push({week_start:w2,source:'forecast'})
  const sources=()=>[w53,w1,w2,w3,w4].map(d=>nearestBCD({weeks},d))
- assert.deepEqual(sources(),[w53,w1,w2,w2,w2])
- assert.equal(nearestBCD({weeks},'2026-12-21'),w53)
+ assert.deepEqual(sources(),[w53,w1,w1,w1,w1])
+ assert.equal(nearestBCD({weeks},'2026-12-21'),undefined)
  weeks[2].source='confirm'
  assert.deepEqual(sources(),[w53,w1,w2,w2,w2])
  weeks.push({week_start:w4,source:'confirm'})
@@ -350,4 +350,21 @@ test('future BCD is retained while closed days and plan-only reads stay isolated
  assert.equal(fc.weeks[0].days[1].qty,100)
  const plan=await fetch(days[0],days.at(-1),()=>true,false)
  assert.ok(plan.weeks[0].days.every(r=>r.qty===10))
+})
+
+test('January fallback scales by calendar before deducting target plans',()=>{
+ const selected='2027-01-04',target='2027-01-11'
+ const forecast=(off=[],orders=[])=>{
+  const raw=factoryWeek(target,{selected,current:{price:3400},detail:{rows:[{vendor,model,qty:232019,st_unit:4}]}},{rows:orders})
+  return allocate(raw,d=>work(d)&&!off.includes(d),()=>null,()=>null).days
+ }
+ const total=rows=>rows.reduce((n,r)=>n+r.qty,0)
+ assert.equal(total(forecast()),232019)
+ assert.equal(total(forecast([target])),193349)
+ assert.equal(total(forecast([selected])),278423)
+ const rows=forecast(['2027-01-12'],[order(30000,13600,target)])
+ assert.equal(rows[0].qty,30000)
+ assert.equal(rows[1].qty,0)
+ assert.equal(total(rows),193349)
+ assert.equal(rows.reduce((n,r)=>n+r.amount,0),193349*13600)
 })

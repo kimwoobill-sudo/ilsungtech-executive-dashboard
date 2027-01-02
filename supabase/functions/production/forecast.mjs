@@ -1,9 +1,9 @@
 const key=s=>String(s??'').trim().toUpperCase()
 export function nearestBCD(report,start){
  return (report.weeks??[])
-  .filter(r=>['confirm','forecast'].includes(r.source)&&/^20\d\d-\d\d-\d\d$/.test(r.week_start))
+  .filter(r=>r.source==='confirm'&&r.week_start<=start&&/^20\d\d-\d\d-\d\d$/.test(r.week_start))
   .map(r=>r.week_start)
-  .sort((a,b)=>Math.abs(Date.parse(a)-Date.parse(start))-Math.abs(Date.parse(b)-Date.parse(start))||a.localeCompare(b))[0]
+  .sort().at(-1)
 }
 export function factoryWeek(start,report,plans){
  const source=report?.selected
