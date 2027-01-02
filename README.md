@@ -20,7 +20,7 @@ esbuild src/operations.js --minify-whitespace --outfile=docs/operations.js
 esbuild src/executive.js --minify-whitespace --outfile=docs/executive.js
 esbuild src/sync.js --minify-whitespace --outfile=docs/sync.js
 esbuild src/tower.js --minify-whitespace --outfile=docs/tower.js
-esbuild src/app.js --bundle --minify --outfile=docs/app.js
+esbuild src/app.js --bundle --minify --outfile=docs/assets/app.js
 node --test tests/*.mjs
 ```
 
@@ -64,7 +64,7 @@ npm install --prefix /workspace/dashboard-tools --cache /workspace/.npm-cache --
 cp -a docs/. /workspace/dashboard-build/
 /workspace/dashboard-tools/node_modules/.bin/esbuild src/operations.js --minify-whitespace --outfile=/workspace/dashboard-build/operations.js
 /workspace/dashboard-tools/node_modules/.bin/esbuild src/executive.js --minify-whitespace --outfile=/workspace/dashboard-build/executive.js
-NODE_PATH=/workspace/dashboard-tools/node_modules /workspace/dashboard-tools/node_modules/.bin/esbuild src/app.js --bundle --minify --outfile=/workspace/dashboard-build/app.js
+NODE_PATH=/workspace/dashboard-tools/node_modules /workspace/dashboard-tools/node_modules/.bin/esbuild src/app.js --bundle --minify --outfile=/workspace/dashboard-build/assets/app.js
 node --test tests/*.mjs
 ```
 

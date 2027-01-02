@@ -14,6 +14,7 @@ export async function renderHR(root,data,day,read,valid,ui){
    scroll.className='scroll'
    scroll.append(wrap)
    wrap.style.minWidth=(labels.length*34+55)+'px'
+   wrap.style.height='320px'
    requestAnimationFrame(()=>{scroll.scrollLeft=scroll.scrollWidth})
   }
   const canvas=add(wrap,'canvas')
@@ -29,7 +30,7 @@ export async function renderHR(root,data,day,read,valid,ui){
     const bar=c.getDatasetMeta(k).data[i]
     x=bar.x
     total+=value
-    if(value>0&&Math.abs(bar.base-bar.y)>=16){
+    if(value>0&&Math.abs(bar.base-bar.y)>=14){
      ctx.fillStyle=k<2?'white':'#142943'
      ctx.fillText(format(value),x,(bar.base+bar.y)/2+4,bar.width-3)
     }
@@ -49,6 +50,26 @@ export async function renderHR(root,data,day,read,valid,ui){
  if(c.options.indexAxis==='y'){ctx.font='12px '+Chart.defaults.font.family;c.data.datasets.forEach((ds,k)=>c.getDatasetMeta(k).data.forEach((bar,i)=>{const v=ds.data[i];if(v==null)return;ctx.fillStyle='#16364b';ctx.textAlign=v<0?'right':'left';ctx.fillText(format(Math.abs(v)),bar.x+(v<0?-5:5),bar.y+4)}))}
  ctx.restore()
  }}],options:{animation:false,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8}}},scales:type==='doughnut'?{}:{y:{beginAtZero:true}},...extra}})
+  if(extra.headcounts){
+   const legend=add(el,'div')
+   legend.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;margin-top:8px'
+   instance.data.datasets.forEach((ds,k)=>{
+    const button=add(legend,'button')
+    button.type='button'
+    button.style.cssText='background:none;border:none;padding:4px 0;font-size:12px;color:#405574'
+    const dot=add(button,'span')
+    dot.style.cssText='display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;background:'+ds.backgroundColor
+    button.append(ds.label)
+    button.setAttribute('aria-pressed','true')
+    button.onclick=()=>{
+     const visible=!instance.isDatasetVisible(k)
+     instance.setDatasetVisibility(k,visible)
+     instance.update()
+     button.setAttribute('aria-pressed',String(visible))
+     button.style.textDecoration=visible?'none':'line-through'
+    }
+   })
+  }
   return {el,instance}
  }
  const ring=chart('Đi làm và nghỉ · Active '+format(data.active),'doughnut',['Working','Nghỉ'],[{data:[data.working,data.off],backgroundColor:['#008561','#d95551']}],{hrCenter:format(data.attendance,'%')})
@@ -90,7 +111,7 @@ export async function renderHR(root,data,day,read,valid,ui){
  chart('Cơ cấu nhân sự theo thời gian','bar',labels,staff.map(([label,i,backgroundColor])=>({
   label,backgroundColor,borderWidth:0,categoryPercentage:.92,barPercentage:.93,
   data:values.map(v=>v?.[i]??null),stack:'active'
- })),{headcounts:true,layout:{padding:{top:20}},interaction:{mode:'index',intersect:false},
+ })),{headcounts:true,plugins:{legend:{display:false}},layout:{padding:{top:20}},interaction:{mode:'index',intersect:false},
   scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}})
  function attendanceChart(title,groups,match){
   const result=chart(title,'line',labels,groups.map((label,i)=>({label,borderColor:colors[i%4],borderDash:[[],[7,4],[2,4]][i%3],pointRadius:3,spanGaps:false,data:history.map(h=>{

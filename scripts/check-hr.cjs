@@ -19,6 +19,7 @@ const assert=require('node:assert/strict')
  await p.waitForTimeout(500)
  assert.equal(await p.locator('.hrGrid canvas').count(),7)
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ if(process.env.HR_CAPTURE)await p.locator('.hrGrid article').nth(2).screenshot({path:'/tmp/hr-'+width+'.png'})
  const checks=await p.evaluate(()=>{
  const all=[...document.querySelectorAll('.hrGrid canvas')].map(el=>Chart.getChart(el))
  const chart=all[2],ctx=chart.ctx,original=ctx.fillText
@@ -36,7 +37,7 @@ const assert=require('node:assert/strict')
  const scroll=document.querySelector('.hrHeatScroll')
  return {counts,filtered,center:all[0].options.hrCenter,gap:all[1].options.hrCenter,axis:all[5].options.indexAxis,sticky:getComputedStyle(scroll.querySelector('th')).position,end:scroll.scrollLeft>=scroll.scrollWidth-scroll.clientWidth-2}
  })
- for(const count of ['927','384','272','194'])assert.ok(checks.counts.includes(count),count)
+ for(const count of ['927','384','272','194','77'])assert.ok(checks.counts.includes(count),count)
  assert.ok(checks.filtered.includes('733'))
  assert.ok(!checks.filtered.includes('927'))
  assert.equal(checks.center,'80 %')

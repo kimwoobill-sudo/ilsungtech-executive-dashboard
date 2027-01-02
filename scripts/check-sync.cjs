@@ -12,7 +12,7 @@ const {chromium}=require('playwright-core')
   await p.route('**/*',r=>{
    const u=new URL(r.request().url())
    if(u.origin!==new URL(url).origin)return r.abort()
-   if(u.pathname==='/app.js')return r.fulfill({body:''})
+   if(u.pathname.endsWith('/app.js'))return r.fulfill({body:''})
    return r.continue()
   })
   await p.exposeFunction('rpc',args=>{
