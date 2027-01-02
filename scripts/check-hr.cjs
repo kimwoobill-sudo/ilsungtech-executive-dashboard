@@ -16,6 +16,8 @@ const assert=require('node:assert/strict')
  await p.getByRole('heading',{name:'Heatmap tỷ lệ đi làm theo bộ phận'}).waitFor()
  assert.equal(await p.locator('.hrHeatScroll tr').first().locator('th').nth(1).textContent(),'03/12')
  assert.equal(await p.locator('.hrHeatScroll tr').first().locator('th').last().textContent(),'02/01')
+
+ if(process.env.CHECK_TASK_TV&&width===1440)await require('./check-task-tv.cjs')(p,'hr')
  await p.waitForTimeout(500)
  assert.equal(await p.locator('.hrGrid canvas').count(),7)
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)

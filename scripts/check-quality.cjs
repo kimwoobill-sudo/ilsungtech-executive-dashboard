@@ -40,6 +40,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await p.getByText(/Đã tải 31\/31 ngày/).waitFor()
   assert.equal(await p.locator('.opsLiveOutput .opGrid').count(),before)
   assert.equal(await p.locator('.qualityTrend>.zoomBtn').count(),0)
+
+  if(process.env.CHECK_TASK_TV&&width===1440)await require('./check-task-tv.cjs')(p,'quality')
   const cells=await heat.locator('tr').nth(1).locator('td').allTextContents()
   assert.ok(cells.every(v=>v==='2 %'))
   assert.equal(cells.length,31)

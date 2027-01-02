@@ -69,6 +69,21 @@ const path=require('node:path')
     assert.ok(await page.locator('.weekPair i').first().evaluate(el=>el.getBoundingClientRect().width>20))
     assert.ok(await page.locator('#results article:visible').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)))
    }
+
+   if(process.env.CHECK_TASK_TV){
+    const check=require('./check-task-tv.cjs')
+    await check(page,'production')
+    await page.evaluate(()=>go(8))
+    await page.locator('#results .action article').first().waitFor()
+    await check(page,'action')
+    await page.evaluate(()=>go(9))
+    await page.locator('#analysisResult article').first().waitFor()
+    await check(page,'analysis')
+    await page.evaluate(()=>{admin=true;go(6)})
+    await check(page,'admin')
+    await page.close()
+    break
+   }
    await shot('production')
    const tv=async title=>{
     await page.evaluate(()=>startTV())

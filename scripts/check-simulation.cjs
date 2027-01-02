@@ -16,6 +16,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  draw()
  })
  await p.getByRole('heading',{name:'Mô phỏng điểm hòa vốn nhà máy',exact:true}).waitFor()
+
+ if(process.env.CHECK_TASK_TV&&width===1440)await require('./check-task-tv.cjs')(p,'simulation')
  assert.equal(await p.locator('#bepFixed').inputValue(),'1')
  assert.equal(await p.locator('#bepFixed').getAttribute('readonly'),'')
  await p.evaluate(()=>{data[month][1]=2540802000;draw()})

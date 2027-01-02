@@ -43,6 +43,8 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.equal(await p.getByRole('heading',{name:'Loss phát sinh và xử lý giảm',exact:true}).count(),0)
  await p.getByRole('heading',{name:'Cơ cấu Pending Loss · Rear và vật liệu nhỏ',exact:true}).scrollIntoViewIfNeeded()
  await p.getByText('Đã tải 31/31 ngày',{exact:true}).waitFor()
+
+ if(process.env.CHECK_TASK_TV&&width===1440)await require('./check-task-tv.cjs')(p,'loss')
  const trend=await p.locator('.lossGrid canvas').nth(1).evaluate(el=>{
   const {labels,datasets}=Chart.getChart(el).data
   return [labels[0],labels.at(-1),datasets[0].data[0],datasets[0].data.at(-1)]

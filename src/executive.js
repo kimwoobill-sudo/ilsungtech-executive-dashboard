@@ -28,7 +28,7 @@ if(activeNav){
 stopAutoPlan();board.stop();stopAnalysis()
 document.body.classList.toggle('tower',page===0)
 drawSection()
-if(document.body.classList.contains('tvBoard'))showTV()
+if(!$('screen').hidden)showTV()
 decorate();document.querySelectorAll('.mhscroll').forEach(x=>x.scrollLeft=x.scrollWidth)
 }
 const clock=()=>new Date(Date.now()-3600000).toISOString(),nowDay=()=>clock().slice(0,10),short=d=>d.split('-').reverse().join('/'),first=d=>d.slice(0,7)+'-01',last=d=>day(first(day(first(d),31)),-1),prior=d=>{let e=day(first(d),-1);return e.slice(0,8)+(d===last(d)?e.slice(-2):String(Math.min(+e.slice(-2),+d.slice(-2))).padStart(2,'0'))},index=d=>Date.parse(d)/86400000
@@ -395,7 +395,7 @@ async function loadLedger(){
  if(ledger!==state)return
  state.loading=false
  if(page===1)draw()
- if(!$('screen').hidden&&slide===2)showTV()
+ if(!$('screen').hidden)showTV()
 }
 function accountingPeriodCosts(a,b,start,end,bases=null,audit=null){
  const accountingMonth=a.slice(0,7)
@@ -619,9 +619,8 @@ let html=table('Khoản mục|'+weeks.map(r=>r.w.slice(5)+'<br>'+short(r.start).
 const gapInfo=costGaps.length?'<details><summary>Chi phí chưa đủ dữ liệu ('+costGaps.length+')</summary><ul>'+costGaps.map(g=>'<li>'+esc(g)+'</li>').join('')+'</ul></details>':''
 if(costGaps.length)for(const i of [18,19,20,21])labels[i]+=' (tạm tính)'
 return controls+'<p class=sub>'+range(month+'-01',b)+' · '+all[0]+' / '+monthDays(month).length+' ngày làm việc'+(simMode==='actual'&&month===today.slice(0,7)?' · Chốt D−1':'')+(partial?' · Tạm tính':'')+(ledger.missing?' · '+fmt(ledger.missing)+' EA thiếu giá kế hoạch. Lợi nhuận tạm tính theo phần đã có giá.':'')+'</p>'+gapInfo+'<div class=cards>'+each([7,18,20,21],i=>'<article><b>'+labels[i]+'</b><strong>'+(all[i]==null?'—':i===21?cell(all[i],i):money(all[i]))+'</strong><small>'+([18,20].includes(i)&&Number.isFinite(data[month]?.[i===18?2:3])?'Kế hoạch '+money(data[month][i===18?2:3]):'Tháng '+month.slice(5))+'</small></article>')+'</div>'+prebuildHTML(ledger.prebuild,simMode==='forecast')+outgoingCarry(all)+(simMode==='forecast'?(ledger.legacy?'<p class=sub>'+pendingBCD+'</p>':priceWarning(ledger.rows)+forecastAudit(ledger.rows))+wageAudit(wageRows):'')+box('Biến động theo tuần',hist(weeks))+profitAnalysis(all)+breakEven(all)+'<br>'+box('<span class=row> Lợi nhuận · '+month+'<button class=primary onclick="downloadReport()">↓ Tải ảnh PNG</button></span>','<p class=sub>VND/EA · CT & SV theo tháng · TV từ 26 tháng trước đến 25 tháng này · Suất ăn từ 21 tháng trước đến 20 tháng này</p><div class=ledger>'+html+'</div>')}
-let slide=0,playing=true,rotation
+let tvObserver,tvFrame
 function showBoardTV(){
- clearTimeout(rotation)
  const screen=$('screen')
  if(!screen.querySelector('#tvTitle')){
   screen.innerHTML='<b id="tvTitle"></b><span id="tvPeriod"></span><div><button onclick="stopTV()">Thoát</button></div>'
@@ -630,43 +629,63 @@ function showBoardTV(){
  $('tvPeriod').textContent=$('tower').querySelector('.tdate').textContent
  $('tower').querySelectorAll('[data-index]').forEach(el=>el.hidden=false)
 }
-function showTV(n=0){
-if(document.body.classList.contains('tvBoard'))return showBoardTV(n)
-clearTimeout(rotation)
-const screen=$('screen')
-if(!screen.firstChild){
- screen.innerHTML='<b id="tvTitle"></b><div><button aria-label="Trang trước" onclick="showTV(-1)">‹</button> <button id="tvPlay" onclick="playing=!playing;showTV()"></button> <button aria-label="Trang sau" onclick="showTV(1)">›</button> <button onclick="stopTV()">Thoát</button></div>'
+function fitTaskTV(){
+ const main=document.querySelector('main')
+ if(!document.body.classList.contains('tvTask'))return
+ const top=$('screen').offsetHeight
+ const height=innerHeight-top-2
+ const scale=Math.min(innerWidth/Math.max(main.offsetWidth,main.scrollWidth),height/Math.max(1,main.offsetHeight,main.scrollHeight))
+ main.style.setProperty('--tv-top',top+'px')
+ main.style.setProperty('--tv-scale',String(scale))
 }
-const step=Math.max(160,innerHeight-screen.offsetHeight-48)
-const end=Math.max(0,document.documentElement.scrollHeight-innerHeight)
-const count=1+Math.ceil(end/step)
-slide=(slide+n+count)%count
-$('tvTitle').textContent='IL-SUNG TECH · '+names[page]+' · '+(slide+1)+'/'+count
-$('tvPlay').textContent=playing?'Tạm dừng':'Phát'
-scrollTo(0,Math.min(end,step*slide))
-if(playing)rotation=setTimeout(()=>showTV(1),15000)
+function showTV(){
+ if(document.body.classList.contains('tvBoard'))return showBoardTV()
+ const screen=$('screen')
+ if(!screen.firstChild){
+  screen.innerHTML='<b id="tvTitle"></b><span id="tvPeriod"></span><button onclick="stopTV()">Thoát</button>'
+  tvObserver=new ResizeObserver(()=>{
+   cancelAnimationFrame(tvFrame)
+   tvFrame=requestAnimationFrame(fitTaskTV)
+  })
+  tvObserver.observe(document.querySelector('main'))
+  tvObserver.observe(screen)
+ }
+ document.body.dataset.tvPage=page
+ $('tvTitle').textContent='IL-SUNG TECH · '+names[page]
+ $('tvPeriod').textContent=$('source').textContent
+ fitTaskTV()
 }
-let tvOrigin=0
+let tvOrigin=0,tvScroll=[]
 function startTV(){
-if(!authorized)return
+if(!authorized||!$('screen').hidden)return
 tvOrigin=scrollY
-if($('tower')){
- document.body.classList.add('tvBoard')
- scrollTo(0,0)
-}else document.body.classList.add("tvTask")
-slide=0;playing=true;$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
+const roots=[document.querySelector('main'),$('live').shadowRoot,$('autoPlan')?.querySelector('section')?.shadowRoot]
+tvScroll=roots.flatMap(root=>root?[...root.querySelectorAll('.scroll,.mhscroll,.oqcColumns,.lossPlot')]:[])
+ .map(el=>({el,x:el.scrollLeft,y:el.scrollTop,end:el.scrollWidth>el.clientWidth&&el.scrollWidth-el.clientWidth-el.scrollLeft<3}))
+document.body.classList.add($('tower')?'tvBoard':'tvTask')
+scrollTo(0,0);$('screen').hidden=false;document.body.classList.add('tv');showTV();document.documentElement.requestFullscreen?.().catch(()=>{})}
 function stopTV(){
- clearTimeout(rotation)
  if(document.body.classList.contains('tvBoard')){
   document.body.classList.remove('tvBoard')
   document.querySelectorAll('#tower [data-index]').forEach(el=>el.hidden=false)
  }
+ tvObserver?.disconnect()
+ cancelAnimationFrame(tvFrame)
+ delete document.body.dataset.tvPage
+ const main=document.querySelector('main')
+ main.style.removeProperty('--tv-scale')
+ main.style.removeProperty('--tv-top')
  document.body.classList.remove('tvTask')
- requestAnimationFrame(()=>scrollTo(0,tvOrigin))
+ const saved=tvScroll
+ tvScroll=[]
+ requestAnimationFrame(()=>{
+  if(!$('screen').hidden)return
+  for(const {el,x,y,end} of saved)if(el.isConnected)el.scrollTo(end?el.scrollWidth:x,y)
+  scrollTo(0,tvOrigin)
+ })
  $('screen').hidden=true;$('screen').replaceChildren();document.body.classList.remove('tv');if(document.fullscreenElement)document.exitFullscreen()}
-document.onfullscreenchange=()=>{if(!document.fullscreenElement)stopTV()}
 window.onresize=()=>{if(!$('screen').hidden)showTV()}
-document.onkeydown=e=>{if(!$('screen').hidden){if(e.key==='Escape')stopTV();if(e.key==='ArrowRight')showTV(1);if(e.key==='ArrowLeft')showTV(-1)}}
+document.onkeydown=e=>{if(!$('screen').hidden){if(e.key==='Escape')stopTV()}}
 setInterval(()=>$('tick').textContent=new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}),1000)
 function moneyInput(n,negative=false){
  const value=n===''?'':n.toLocaleString('en-US',{maximumFractionDigits:0})

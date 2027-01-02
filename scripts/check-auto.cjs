@@ -65,6 +65,8 @@ const path=require('node:path')
    assert.match(await panel.locator('#dailyProgress').innerText(),/Sản lượng từ 08h: —/)
    assert.match(await panel.locator('.cards').innerText(),/Loại 5.607 EA/)
    await panel.locator('#month svg').waitFor()
+   if(process.env.CHECK_TASK_TV&&width===1440)await require('./check-task-tv.cjs')(page,'auto')
+
    assert.equal(await panel.locator('.cards article').count(),4)
    assert.equal(await panel.locator('.cards strong').first().innerText(),'13.383')
    assert.equal(await panel.locator('.cards strong').last().innerText(),'13.383')
