@@ -425,10 +425,11 @@ const board=(()=>{
    }
    if(i===5){
     const q=await quality
-    // A week crossing months uses the target on its closing date.
+    // Compare all five recent weeks against the selected month, even across years.
     const oqcSeries=values=>[
      series('Lỗi OQC',values),
-     series('Mục tiêu',buckets.map(ds=>demo?goals[1]:window.oqcTarget(ds.at(-1))),orange)
+     periodIndex===2?target(buckets.length,demo?goals[1]:window.oqcTarget(when)):
+      series('Mục tiêu',buckets.map(ds=>demo?goals[1]:window.oqcTarget(ds.at(-1))),orange)
     ]
     const needed=new Set(buckets.flat()),countedDates=new Set(buckets.filter(ds=>ds.length>1).flat()),history=new Map()
     const counted=row=>finite(row?.ng??row?.defective)&&finite(row?.output??row?.inspected)

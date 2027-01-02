@@ -189,3 +189,19 @@ test('monthly chart keeps five recent ISO weeks and advances without future week
  assert.equal(later.at(-1)[0],'2027-01-11')
  assert.ok(later.flat().every(d=>d<='2027-01-15'))
 })
+
+test('OQC compares five historical weeks to the selected admin month across New Year',()=>{
+ const make=new Function('when','window','buckets',`
+  const demo=false,periodIndex=2,orange='#df7928'
+  ${source.slice(source.indexOf('  const series=(name'),source.indexOf('  async function spec(i)'))}
+  ${source.slice(source.indexOf('    const oqcSeries='),source.indexOf('    const needed=new Set(buckets.flat()'))}
+  return oqcSeries([8,7,7,4,6])
+ `)
+ const config={oqcTarget:d=>d.startsWith('2027-01')?3:4.5}
+ const weeks=['2026-12-06','2026-12-13','2026-12-20','2026-12-27','2027-01-01'].map(d=>[d])
+ for(const [date,goal] of [['2027-01-02',3],['2026-12-31',4.5]]){
+  const [actual,target]=make(date,config,weeks)
+  assert.deepEqual(actual.values,[8,7,7,4,6])
+  assert.deepEqual(target.values,Array(5).fill(goal))
+ }
+})
