@@ -9,9 +9,37 @@ export async function renderHR(root,data,day,read,valid,ui){
  Chart.defaults.color='#546c88'
  const chart=(title,type,labels,sets,extra={})=>{
   const el=panel(title,'',grid),wrap=add(el,'div');wrap.className='hrPlot'
+  if(extra.headcounts){
+   const scroll=add(el,'div')
+   scroll.className='scroll'
+   scroll.append(wrap)
+   wrap.style.minWidth=(labels.length*34+55)+'px'
+   requestAnimationFrame(()=>{scroll.scrollLeft=scroll.scrollWidth})
+  }
   const canvas=add(wrap,'canvas')
   const instance=new Chart(canvas,{type,data:{labels,datasets:sets.map((s,i)=>({backgroundColor:colors[i%4],borderColor:colors[i%4],borderWidth:type==='doughnut'?0:2,borderRadius:4,...s}))},plugins:[{id:'hrFigures',afterDraw(c){
  const ctx=c.ctx;ctx.save();ctx.textAlign='center';ctx.fillStyle='#16364b'
+ if(extra.headcounts){
+  ctx.font='bold 12px Arial'
+  c.data.labels.forEach((_,i)=>{
+   let total=0,x
+   c.data.datasets.forEach((ds,k)=>{
+    const value=ds.data[i]
+    if(!c.isDatasetVisible(k)||!Number.isFinite(value))return
+    const bar=c.getDatasetMeta(k).data[i]
+    x=bar.x
+    total+=value
+    if(value>0&&Math.abs(bar.base-bar.y)>=16){
+     ctx.fillStyle=k<2?'white':'#142943'
+     ctx.fillText(format(value),x,(bar.base+bar.y)/2+4,bar.width-3)
+    }
+   })
+   if(x!=null&&total>0){
+    ctx.fillStyle='#18364a'
+    ctx.fillText(format(total),x,c.scales.y.getPixelForValue(total)-6,c.chartArea.width/c.data.labels.length-3)
+   }
+  })
+ }
  if(type==='doughnut'&&c.chartArea){
  const {left,right,top,bottom}=c.chartArea,x=(left+right)/2,y=(top+bottom)/2
  ctx.font='bold 23px '+Chart.defaults.font.family;ctx.fillText(c.options.hrCenter||'',x,y)
@@ -49,14 +77,21 @@ export async function renderHR(root,data,day,read,valid,ui){
   const k=String(type).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'')
   return /^(ct|chinhthuc|official|permanent)$/.test(k)?0:/^(hn|sv|huongnghiep|sinhvien|student)/.test(k)?1:/^(tvnh|thoivunganhan|shortterm)/.test(k)?3:2
  }
- const names=['Chính thức','Hướng nghiệp','Thời vụ dài hạn','Thời vụ ngắn hạn']
+ const staff=[
+  ['Chính thức',0,'#327fa5'],['Thời vụ dài hạn',2,'#288773'],
+  ['Thời vụ ngắn hạn',3,'#e39a39'],['Hướng nghiệp (SV)',1,'#9c8aca']
+ ]
  const values=history.map(h=>{
   if(!h.data)return null
   const totals=[0,0,0,0]
   for(const r of h.data.structure||h.data.rows)totals[group(r.type)]+=r.active??r.working+r.off
   return totals
  })
- chart('Cơ cấu nhân sự theo thời gian','bar',labels,names.map((label,i)=>({label,data:values.map(v=>v?.[i]??null),stack:'active'})),{scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}})
+ chart('Cơ cấu nhân sự theo thời gian','bar',labels,staff.map(([label,i,backgroundColor])=>({
+  label,backgroundColor,borderWidth:0,categoryPercentage:.92,barPercentage:.93,
+  data:values.map(v=>v?.[i]??null),stack:'active'
+ })),{headcounts:true,layout:{padding:{top:20}},interaction:{mode:'index',intersect:false},
+  scales:{x:{stacked:true},y:{stacked:true,beginAtZero:true}}})
  function attendanceChart(title,groups,match){
   const result=chart(title,'line',labels,groups.map((label,i)=>({label,borderColor:colors[i%4],borderDash:[[],[7,4],[2,4]][i%3],pointRadius:3,spanGaps:false,data:history.map(h=>{
    if(!h.data)return null
