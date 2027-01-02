@@ -417,10 +417,11 @@ const board=(()=>{
     const totals=rows.map(r=>r?sum(r):null)
     const shares=rows.map((r,j)=>r?ratio(r[2],totals[j]):null)
     const scopeText=demo?'Tất cả ca':[...sources].join(' / ')
+    const warning=missing?'Thiếu '+missing+' kỳ'+(error?' · '+error:''):''
     const note=scopeText+' · Ngắn hạn '+labels.at(-1)+' '+(shares.at(-1)==null?'—':number(shares.at(-1))+'%')+
      (fallback.length?' · Chốt '+fallback.join(', '):'')+
-     (missing?' · Thiếu '+missing+' kỳ'+(error?' · '+error:''):'')
-    return {labels,stacked:true,note,totals,shares,asOf,sets:staffLabels.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),staffColors[k]))}
+     (warning?' · '+warning:'')
+    return {labels,stacked:true,note,warning,totals,shares,asOf,sets:staffLabels.map((name,k)=>series(name,rows.map(r=>r?.[k]??null),staffColors[k]))}
    }
    if(i===5){
     const q=await quality
@@ -511,7 +512,8 @@ const board=(()=>{
    if(sets.length)el.querySelector('.tnote').textContent=note
    btn.hidden=true;return
   }
-  el.querySelector('.tnote').textContent=note
+  el.querySelector('.tnote').textContent=stacked?model.warning:note
+  const weekly=labels.every(label=>/^(?:\d{4}-)?W\d{1,2}(?: · \d{2}\/\d{2})?$/.test(label))
   const datasets=pie?[{data:values,backgroundColor:values.length===5?['#337fa5','#83b9aa',red,'#a1aaba',teal]:[blue,green,'#a1aaba',teal],borderWidth:0}]:sets.map(({name,values,color},i)=>({
    label:name,data:values,backgroundColor:color||palette[i],borderColor:color||palette[i],
    borderRadius:3,borderWidth:type==='line'?2:0,maxBarThickness:52,pointRadius:3
@@ -524,7 +526,11 @@ const board=(()=>{
     type,data:{labels,datasets},options:{
      animation:false,maintainAspectRatio:false,cutout:pie?'70%':undefined,
      layout:{padding:{top:water||stacked||single?24:6}},
-     scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water,...(water?{callback:function(v){
+     scales:pie?{}:{x:{stacked,grid:{display:false},ticks:{maxRotation:0,autoSkip:!water&&!weekly,...(weekly?{callback:function(v){
+      const [week,start]=this.getLabelForValue(v).split(' · ')
+      const code=this.width/labels.length<70?week.replace(/^\d{4}-/,''):week
+      return start?[code,start]:code
+     }}:water?{callback:function(v){
       const label=this.getLabelForValue(v)
       return this.width/labels.length<50?({'Vendor Support':'Vendor','Unplan Samsung':'Unplan','Điều chỉnh':'Đ.chỉnh','Dùng tồn dương':['Tồn','dương']}[label]||label.split(' ')):label.split(' ')
      }}:{}),font:{size:water?10:12}}},y:{stacked,beginAtZero:type==='bar'||!!model.oqc,ticks,grid:{color:'#edf1f4'},display:!water}},
