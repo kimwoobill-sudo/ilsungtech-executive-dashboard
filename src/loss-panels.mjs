@@ -1,3 +1,4 @@
+import {trendDays} from './trend-days.mjs'
 const kindOf=r=>{const k=String(r.kind).toLowerCase().replace(/[^a-z]/g,'');return k==='rear'?'rear':['vl','material','materials','small','smallmaterial'].includes(k)?'vl':null}
 export const modelName=code=>{
   const name=code.models?.trim()
@@ -63,12 +64,12 @@ export async function renderLoss(root,data,day,read,valid,ui){
  let level=0
  const ranges=steps.map(([,v])=>[level,level+=v])
  chart('Biến động Pending Loss','bar',[...steps.map(([l])=>l),'Cuối kỳ'],[{label:'Pending Loss',data:[...ranges,[0,t.current]],backgroundColor:[...ranges.map(([a,b],i)=>i===0?'#347ea4':b>a?'#d95551':'#19846e'),'#347ea4']}],{water:true,layout:{padding:{top:24}},plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,font:{size:11}}},y:{beginAtZero:true,display:false}}})
- const dates=[...new Set([...(data.series||[]).map(r=>r.date),...(data.lineDaily||[]).map(r=>r.date),day])].sort()
+ const dates=trendDays(day)
  const history=dates.map(date=>({date,snapshot:date===day?data:null}))
  const series=new Map((data.series||[]).map(r=>[r.date,r]))
  const labels=history.map(r=>r.date.slice(8)+'/'+r.date.slice(5,7))
  const issued=history.map(h=>h.snapshot?.dailyIssued??series.get(h.date)?.issued??null)
- chart('Loss phát sinh theo ngày','line',labels,[{label:'Loss phát sinh (USD)',data:issued}])
+ const issuedChart=chart('Loss phát sinh theo ngày','line',labels,[{label:'Loss phát sinh (USD)',data:issued}])
  function pareto(title,rows){
   const sorted=rows.filter(r=>Number.isFinite(r.value)&&r.value>0).sort((a,b)=>b.value-a.value)
   const top=sorted.slice(0,7),other=sorted.slice(7).reduce((n,r)=>n+r.value,0)
@@ -87,7 +88,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  }
  const models=aggregate(data.codes,'issued')
  pareto('Pareto Loss phát sinh theo model',[...models].map(([label,value])=>({label,value})))
- chart('Xu hướng Pending Loss lũy kế theo ngày','line',labels,[{label:'Pending Loss',data:history.map(h=>h.snapshot?.totals.current??series.get(h.date)?.current??null)}],{verticalLabels:true,layout:{padding:{top:50}}})
+ const pendingChart=chart('Xu hướng Pending Loss lũy kế theo ngày','line',labels,[{label:'Pending Loss',data:history.map(h=>h.snapshot?.totals.current??series.get(h.date)?.current??null)}],{verticalLabels:true,layout:{padding:{top:50}}})
  const structures=()=>history.map(h=>{
   const original=series.get(h.date)
   if(Number.isFinite(original?.rear)&&Number.isFinite(original?.vl)&&Math.abs(original.rear+original.vl-original.current)<.05)return {rear:original.rear,vl:original.vl}
@@ -103,7 +104,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const heatWrap=add(heat,'div');heatWrap.className='scroll lossHeat'
  function dailyLines(i){
   const h=history[i]
-  const rows=(data.lineDaily??h.snapshot?.lineDaily)?.filter(r=>r.date===h.date)
+  const rows=(h.snapshot?.lineDaily??data.lineDaily)?.filter(r=>r.date===h.date)
   if(!rows?.length)return null
   const values=new Map()
   for(const r of rows)if(typeof r.line==='string'&&Number.isFinite(r.amount))values.set(r.line,(values.get(r.line)||0)+r.amount)
@@ -176,6 +177,14 @@ export async function renderLoss(root,data,day,read,valid,ui){
    h.snapshot=(await read(h.date,false,{report:'pending'}).catch(()=>null))?.pending??null
    if(h.snapshot)successes++;else failures++
    if(!valid())return
+   if(h.snapshot){
+    const row=h.snapshot.series?.find(r=>r.date===h.date)??series.get(h.date)
+    if(row)series.set(h.date,row)
+    issuedChart.instance.data.datasets[0].data[i]=h.snapshot.dailyIssued??row?.issued??null
+    pendingChart.instance.data.datasets[0].data[i]=h.snapshot.totals.current
+    issuedChart.instance.update('none')
+    pendingChart.instance.update('none')
+   }
    drawHeat()
    const mix=structures()
    area.instance.data.datasets[0].data=mix.map(r=>r?.rear??null)
@@ -198,7 +207,7 @@ export async function renderLoss(root,data,day,read,valid,ui){
  const observer=new IntersectionObserver(entries=>{
   if(entries.some(e=>e.isIntersecting)){observer.disconnect();startHistory()}
  },{rootMargin:'100px'})
- observer.observe(area.el);observer.observe(heat)
+ observer.observe(issuedChart.el);observer.observe(pendingChart.el);observer.observe(area.el);observer.observe(heat)
 
 
 }

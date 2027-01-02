@@ -1,3 +1,4 @@
+import {trendDays} from './trend-days.mjs'
 // Dates are business dates, independent of the browser's time zone.
 export function planWindow(day,back){
  const d=new Date(day),month=d.getUTCMonth()+(back?-1:1)
@@ -106,7 +107,7 @@ export function renderPanels(report,data,day,ui){
    const points=[]
    history.forEach((r,i)=>{const x=30+i*(w-60)/Math.max(1,history.length-1),v=r[key]
     if(v!=null){draw('text',{x,y:y(v)-10,'font-size':11,fill:color},format(v,'%'));points.push(x+','+y(v));draw('circle',{cx:x,cy:y(v),r:4,fill:v>data.goal?'#d95551':color})}
-    if(key===[...enabled][0])draw('text',{x,y:254,'font-size':10},r.date.slice(8))
+    if(key===[...enabled][0])draw('text',{x,y:254,'font-size':10},r.date.slice(8)+'/'+r.date.slice(5,7))
    })
    draw('polyline',{points:points.join(' '),stroke:color,fill:'none','stroke-width':2})
   }
@@ -123,16 +124,15 @@ export function renderPanels(report,data,day,ui){
    if(rows.length)bars(body,rows.map(r=>[r.date,r.scrap]),'%')
    else missing(body,'lịch sử Scrap')
   })
-  const heat=block('Heatmap tỷ lệ lỗi OQC theo model và ngày','Tháng '+day.slice(5,7)+'/'+day.slice(0,4)+' · Lỗi / sản lượng (%) · — khi chưa có sản lượng hoặc chưa tải được')
+  const days=trendDays(day)
+  const heat=block('Heatmap tỷ lệ lỗi OQC theo model và ngày',days[0].split('-').reverse().join('/')+' – '+day.split('-').reverse().join('/')+' · Lỗi / sản lượng (%) · — khi chưa có sản lượng hoặc chưa tải được')
   heat.className+=' qualityModelHeat'
   const heatWrap=add(heat,'div');heatWrap.className='scroll oqcModelHeat'
   let firstHeat=true
   function paintHeat(){
    const left=heatWrap.scrollLeft,top=heatWrap.scrollTop
    heatWrap.replaceChildren()
-   const start=day.slice(0,8)+'01',end=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).getUTCDate()
-   const days=Array.from({length:end},(_,i)=>day.slice(0,8)+String(i+1).padStart(2,'0'))
-   const snapshots=new Map((data.modelHistory||[]).filter(r=>r.date>=start&&r.date.slice(0,7)===day.slice(0,7)).map(r=>[r.date,r.models]))
+   const snapshots=new Map((data.modelHistory||[]).filter(r=>days.includes(r.date)).map(r=>[r.date,r.models]))
    const names=[...new Set([...snapshots.values()].flatMap(rows=>rows.map(r=>r.label)))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}))
    const t=add(heatWrap,'table'),head=add(t,'tr');add(head,'th','Model')
    days.forEach(d=>{const th=add(head,'th',d.slice(8)+'/'+d.slice(5,7));th.dataset.date=d})
@@ -144,7 +144,7 @@ export function renderPanels(report,data,day,ui){
      if(value!=null){td.style.background=value>data.goal?'#f0b9b4':value>data.goal*.75?'#f4dfaa':'#c5e4db';td.title=name+' · '+date+' · '+format(row.ng)+' / '+format(row.output)}
     }
    }
-   if(!names.length)add(heatWrap,'p',native&&!data.historyComplete?'Đang tải dữ liệu model trong tháng…':'Chưa có dữ liệu OQC theo model/ngày trong tháng.')
+   if(!names.length)add(heatWrap,'p',native&&!data.historyComplete?'Đang tải dữ liệu model theo ngày…':'Chưa có dữ liệu OQC theo model/ngày trong kỳ.')
    const follow=firstHeat;if(names.length)firstHeat=false
    requestAnimationFrame(()=>{const target=head.querySelector('[data-date="'+day+'"]');heatWrap.scrollLeft=follow&&target?Math.max(0,target.getBoundingClientRect().right-heatWrap.getBoundingClientRect().left+heatWrap.scrollLeft-heatWrap.clientWidth+8):left;heatWrap.scrollTop=top})
   }

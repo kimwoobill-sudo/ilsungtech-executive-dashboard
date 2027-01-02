@@ -1,3 +1,4 @@
+import {trendDays,movementWindow} from './trend-days.mjs'
 export async function renderHR(root,data,day,read,valid,ui){
  const {add,panel,format}=ui
  if(!window.Chart)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='./chart.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})
@@ -28,8 +29,7 @@ export async function renderHR(root,data,day,read,valid,ui){
  const plan=chart('Working và tiêu chuẩn · '+format(data.target),'doughnut',['Working trong tiêu chuẩn','Thiếu'],[{data:data.target==null?[]:[Math.min(data.working,data.target),Math.max(0,gap)],backgroundColor:['#164eaa','#df7928']}],{hrCenter:data.target==null?'—':(gap>=0?'Thiếu ':'Vượt ')+format(Math.abs(gap))})
  const loading=panel('Đang tải lịch sử nhân sự','',grid)
  let history=[]
- const dates=[]
- for(let d=day;d.slice(0,7)===day.slice(0,7);d=new Date(Date.parse(d)-86400000).toISOString().slice(0,10))dates.push(d)
+ const days=trendDays(day),dates=[...days].reverse()
  let cursor=0
  async function worker(){
   while(cursor<dates.length){
@@ -43,7 +43,7 @@ export async function renderHR(root,data,day,read,valid,ui){
  if(!valid())return
  history.sort((a,b)=>a.date.localeCompare(b.date))
  loading.remove()
- history=history.filter(h=>!h.data||h.data.working>0||h.data.active>0)
+ const events=movementWindow(days,history.map(h=>h.data?.movement))
  const labels=history.map(r=>r.date.slice(8)+'/'+r.date.slice(5,7))
  const group=type=>{
   const k=String(type).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'')
@@ -101,15 +101,14 @@ export async function renderHR(root,data,day,read,valid,ui){
  for(const [value,label] of [['day','Ngày'],['week','Tuần'],['month','Tháng']])add(period,'option',label).value=value
  period.value='week'
  period.onchange=()=>{
-  const buckets=new Map(),source=data.movement
-  if(!source){movement.instance.data.labels=[];movement.instance.update();return}
-  for(let d=source.start;d<=source.end;d=new Date(Date.parse(d)+86400000).toISOString().slice(0,10)){
+  const buckets=new Map(),source={start:days[0],end:day}
+  for(const {date:d,joined,left} of events){
    let key=d
    if(period.value==='month')key=d.slice(0,7)
    if(period.value==='week'){const dt=new Date(d);dt.setUTCDate(dt.getUTCDate()-(dt.getUTCDay()+6)%7);key=dt.toISOString().slice(0,10)}
    const row=buckets.get(key)||{joined:0,left:0}
-   const event=source.events.find(r=>r.date===d)
-   row.joined+=event?.joined||0;row.left+=event?.left||0;buckets.set(key,row)
+   if(joined==null||row.joined==null)buckets.set(key,{joined:null,left:null})
+   else buckets.set(key,{joined:row.joined+joined,left:row.left+left})
   }
   movement.instance.data.labels=[...buckets.keys()].map(key=>{
    if(period.value!=='week')return key
@@ -118,12 +117,12 @@ export async function renderHR(root,data,day,read,valid,ui){
    return from.slice(8)+'/'+from.slice(5,7)+'–'+to.slice(8)+'/'+to.slice(5,7)
   })
   movement.instance.data.datasets[0].data=[...buckets.values()].map(r=>r.joined)
-  movement.instance.data.datasets[1].data=[...buckets.values()].map(r=>-r.left)
+  movement.instance.data.datasets[1].data=[...buckets.values()].map(r=>r.left==null?null:-r.left)
   movement.el.querySelector('.hrPlot').style.height=Math.max(230,buckets.size*42)+'px'
   movement.instance.update()
  }
  period.onchange()
- add(movement.el,'p',data.movement?'Mỗi thanh là tổng của kỳ đã chọn, không phải riêng ngày đầu tuần. Vào mới theo ngày gia nhập · Nghỉ theo Relieving Date, trạng thái Left. Kỳ đầu/cuối chỉ gồm ngày trong phạm vi '+data.movement.start+' → '+data.movement.end:'Chưa đọc được dữ liệu Employee. Kiểm tra quyền đọc và cấu hình nguồn.')
+ add(movement.el,'p',events.some(r=>r.joined!=null)?'Mỗi thanh là tổng của kỳ đã chọn, không phải riêng ngày đầu tuần. Vào mới theo ngày gia nhập · Nghỉ theo Relieving Date, trạng thái Left. Kỳ đầu/cuối chỉ gồm ngày trong phạm vi '+days[0]+' → '+day+'. Kỳ thiếu dữ liệu để trống.':'Chưa đọc được dữ liệu Employee. Kiểm tra quyền đọc và cấu hình nguồn.')
  const staffing=data.staffing?.filter(r=>r.date===day)||[]
  chart('Tiêu chuẩn và thực tế theo phòng ban','bar',staffing.map(r=>r.department),[{label:'Tiêu chuẩn',data:staffing.map(r=>r.target)},{label:'Working',data:staffing.map(r=>r.working)}])
  if(!staffing.length)add(grid,'p','Chưa có định biên theo phòng ban ngày '+day+'.')

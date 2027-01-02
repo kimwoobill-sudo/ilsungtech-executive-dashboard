@@ -1,3 +1,4 @@
+import {trendDays} from './trend-days.mjs'
 import {previousPlannedDay} from './comparison.mjs'
 import {renderLoss} from './loss-panels.mjs'
 import {renderHR} from './hr-panels.mjs'
@@ -148,19 +149,24 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
     }
     if(data.rate!==(data.output?100*data.ng/data.output:null))throw Error('Invalid OQC rate')
     data={...data,goal:window.oqcTarget?.(day)||3}
-    const snapshots=new Map([[day,data]]),history=new Map((data.daily||[]).filter(r=>r.date>=day.slice(0,8)+'01'&&r.date<=day).map(r=>[r.date,{...r,total:r.rate,A:null,C:null}]))
+    const days=trendDays(day),start=days[0]
+    const snapshots=new Map([[day,data]]),history=new Map((data.daily||[]).filter(r=>r.date>=start&&r.date<=day).map(r=>[r.date,{...r,total:r.rate,A:null,C:null}]))
     const addSnapshot=q=>{
-     for(const row of q.daily||[])if(row.date>=day.slice(0,8)+'01'&&row.date<=day&&!snapshots.has(row.date))history.set(row.date,{...row,total:row.rate,A:null,C:null})
+     for(const row of q.daily||[])if(row.date>=start&&row.date<=day&&!snapshots.has(row.date))history.set(row.date,{...row,total:row.rate,A:null,C:null})
      if(q.date<=day)history.set(q.date,{date:q.date,total:q.rate,scrap:q.scrap,A:q.teams?.find(r=>r.label==='A')?.rate??null,C:q.teams?.find(r=>r.label==='C')?.rate??null})
     }
     addSnapshot(data)
-    const updated=()=>({...data,shiftHistory:[...history.values()].sort((a,b)=>a.date.localeCompare(b.date)),daily:[...history.values()].map(r=>({...r,rate:r.total})).sort((a,b)=>a.date.localeCompare(b.date)),modelHistory:[...snapshots.values()].map(q=>({date:q.date,models:q.models||[]}))})
+    const updated=()=>{
+     const shiftHistory=days.map(date=>history.get(date)??{date,total:null,A:null,C:null,scrap:null})
+     return {...data,shiftHistory,daily:shiftHistory.map(r=>({...r,rate:r.total})),
+      modelHistory:[...snapshots.values()].map(q=>({date:q.date,models:q.models||[]}))}
+    }
     data=updated()
-    status.textContent='Tất cả ca · Đang bổ sung lịch sử tháng…'
+    status.textContent='Tất cả ca · Đang bổ sung lịch sử theo ngày…'
     qualityHistory=async view=>{
      const valid=()=>id===revision&&root.isConnected
-     const start=day.slice(0,8)+'01',monthEnd=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7),0)).toISOString().slice(0,10),end=[monthEnd,currentDay()||day].sort()[0],queue=[];let d=end,cursor=0,failures=0
-     while(d>=start){if(d!==day)queue.push(d);d=new Date(Date.parse(d)-86400000).toISOString().slice(0,10)}
+     const queue=days.slice(0,-1).reverse()
+     let cursor=0,failures=0
      const requests=new Map([[day,Promise.resolve(data)]])
      function get(date){
       if(!requests.has(date))requests.set(date,read(date,false,{report}).then(r=>r?.date===date&&r.quality?.date===date?r.quality:null).catch(()=>null))
@@ -280,7 +286,7 @@ export function mountOperationsLive(root, report, read, initialDate, options={})
    }
    if(report!=='manpower'&&report!=='pending'){
     const view=renderPanels(report,data,day,{add,panel,bars,table,format,output})
-    if(qualityHistory)qualityHistory(view).catch(()=>{if(id===revision&&root.isConnected)status.textContent='Đã có dữ liệu ngày chọn; chưa tải đủ lịch sử tháng.'})
+    if(qualityHistory)qualityHistory(view).catch(()=>{if(id===revision&&root.isConnected)status.textContent='Đã có dữ liệu ngày chọn; chưa tải đủ lịch sử theo ngày.'})
    }
    const detail=output.querySelector?.('.opsDetails')
    if(detail)output.append(detail)

@@ -11,13 +11,13 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  window.pendingCalls=[]
  const read=async(date,force,filter)=>{
  if(filter?.report==='pending')window.pendingCalls.push({date,force})
- if(filter?.report==='pending'&&date.slice(0,7)!==new Date(Date.now()-3600000).toISOString().slice(0,7))await new Promise(resolve=>setTimeout(resolve,5000))
- return filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100.25,issued:50,saving:30,offset:0,adjust:0,current:120.25},dailyIssued:50,
+ if(filter?.report==='pending'&&date==='2026-12-02')await new Promise(resolve=>setTimeout(resolve,5000))
+ return filter?.report==='revenue'?{date,revenue:{daily:[{date,amount:26200000}]}}:({date,pending:{date,start:date.slice(0,8)+'01',currency:'USD',totals:{opening:100.25,issued:50,saving:30,offset:0,adjust:0,current:120.25},dailyIssued:date.startsWith('2026')?42:50,
  lineDaily:[{date,line:'Line 4A',amount:12.5}],positiveCodes:[{code:'POS-R',kind:'rear',models:'S958',qty:2626,value:25},{code:'POS-V',kind:'vl',models:'S741',qty:876,value:500},{code:'POS-V2',kind:'vl',models:'S958',qty:10000,value:10}],
  codes:Array.from({length:10},(_,i)=>({code:'C'+i,name:'',kind:'rear',models:i===0?'S958, S958 Block 3':'M'+i,opening:10,issued:5,saving:3,adjust:0,remaining:12,qty:2,unit:'EA'})),
  series:Array.from({length:3},(_,i)=>({date:new Date(Date.parse(date)-(2-i)*86400000).toISOString().slice(0,10),issued:50,current:120})),trend:[]}})}
  window.openDashboard('loss-test',read,{rows:[],operationsReports:['pending']},()=>{},()=>65,()=>null,false)
- window.pendingCalls=[];window.fixtureStarted=performance.now();window.go(4)
+ window.pendingCalls=[];window.fixtureStarted=performance.now();operationsDay="2027-01-02";window.go(4)
  })
  await p.getByRole('heading',{name:'Top 7 mã còn dương',exact:true}).waitFor()
  assert.ok(await p.evaluate(()=>performance.now()-window.fixtureStarted<4000))
@@ -42,7 +42,13 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.equal(rear.quantity,20)
  assert.equal(await p.getByRole('heading',{name:'Loss phát sinh và xử lý giảm',exact:true}).count(),0)
  await p.getByRole('heading',{name:'Cơ cấu Pending Loss · Rear và vật liệu nhỏ',exact:true}).scrollIntoViewIfNeeded()
- await p.getByText('Đã tải 3/3 ngày',{exact:true}).waitFor()
+ await p.getByText('Đã tải 31/31 ngày',{exact:true}).waitFor()
+ const trend=await p.locator('.lossGrid canvas').nth(1).evaluate(el=>{
+  const {labels,datasets}=Chart.getChart(el).data
+  return [labels[0],labels.at(-1),datasets[0].data[0],datasets[0].data.at(-1)]
+ })
+ assert.deepEqual(trend,['03/12','02/01',42,50])
+ assert.equal(await p.locator('.lossHeat tr').first().locator('th').count(),32)
  const top=p.locator('article').filter({has:p.getByRole('heading',{name:'Top 7 mã Pending Loss cao nhất',exact:true})})
  await top.locator('select').selectOption('vl')
  assert.equal(await top.locator('table').count(),0)
