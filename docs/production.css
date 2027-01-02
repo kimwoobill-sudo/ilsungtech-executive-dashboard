@@ -110,3 +110,13 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 :host-context(.tvTask) #results .cards{grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}
 :host-context(.tvTask) #results .cards strong{font-size:24px}
 :host-context(.tvTask) #links{display:none}
+
+/* Dashboard theme variables cross the production shadow boundary. */
+:host-context([data-theme=B]) :is(article,#results>.tools,.tools,.action section){
+ background:#c6d7ee;border-color:#a8bfd8
+}
+:host-context([data-theme]) #results .cards article{
+ background:var(--kpi-bg);color:var(--kpi-text);box-shadow:inset 3px 0 #45d1bd
+}
+:host-context([data-theme]) #results .cards article :is(strong,b,small){color:inherit}
+:host-context([data-theme=B]) article:fullscreen{filter:invert(1) hue-rotate(180deg)}

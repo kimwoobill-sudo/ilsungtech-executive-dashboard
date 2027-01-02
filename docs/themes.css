@@ -1,0 +1,50 @@
+html[data-theme] body {background:var(--surface)}
+[data-theme=A]{--surface:#edf2f7;--bar:#fff;--title:#112c48;--accent:#1763ca}
+[data-theme=B]{--surface:#081322;--bar:#112239;--title:#f1f7ff;--accent:#45e0cc;color-scheme:light}
+[data-theme=C]{--surface:#102a46;--bar:#102a46;--title:#fff;--accent:#49dec3}
+[data-theme] body aside{background:#091c33}
+[data-theme] #nav .on{background:var(--accent);color:var(--bar)}
+[data-theme] body main header,[data-theme] body #screen{
+ background:var(--bar);color:var(--title);border-color:#8195a333
+}
+[data-theme] body main header button,[data-theme] body #screen button,
+[data-theme] select.themePicker{
+ background:#234563;color:white;border:0;border-radius:7px;padding:7px 10px;font:600 13px Arial
+}
+[data-theme] select.themePicker{background:var(--accent);color:var(--bar);min-width:0}
+[data-theme] #screen select{max-width:24vw}
+[data-theme] .cards article:after{display:none}
+[data-theme] .cards article:nth-child(n),[data-theme] .tkpis>div{
+ background:#193c5c;border-radius:12px;box-shadow:inset 3px 0 #45d1bd
+}
+[data-theme] .cards article:first-child,[data-theme] .tkpis>div:first-child{box-shadow:inset 3px 0 #579dff}
+[data-theme=C] #app,[data-theme=C] #live{background:#edf2f7;border-radius:12px}
+[data-theme=C] #app:not(:empty),[data-theme=C] #live:not(:empty){padding:10px}
+[data-theme=C] body.tower #app{background:transparent;padding:0}
+[data-theme=C] #tower :is(.tdate,.tnote),[data-theme=C] #tower>.tbar{color:#cbdaed}
+[data-theme=C] .tbar button,[data-theme=C] .tbar select{color:#112c48;background:white}
+[data-theme=C] .tbar button[aria-pressed=true]{background:#49dec3;color:#102a46}
+:is([data-theme=A],[data-theme=B]) :is(.tkpis>div,.cards article:nth-child(n)){
+ background:white;color:#112c48
+}
+:is([data-theme=A],[data-theme=B]) :is(.tkpis>div,.cards article) strong:not([style*="color"]){color:#112c48}
+:is([data-theme=A],[data-theme=B]) .cards article small{color:#476078}
+/* Apply the same lightness reversal to canvas, SVG and isolated shadow panels.
+   Keep images and the fixed navigation in their original palette. */
+[data-theme=B] :is(#app,#live,dialog){filter:invert(1) hue-rotate(180deg)}
+[data-theme=B] :is(#app,#live,dialog) img{filter:invert(1) hue-rotate(180deg)}
+[data-theme=B] :is(#app,#live,dialog){color:#12283f}
+[data-theme=B] :is(#app,#live) :is(article,.tkpis>div,#twarn,.box,.panel,.card,.cards article:nth-child(n)),
+[data-theme=B] dialog{background:#c6d7ee;border-color:#a8bfd8}
+[data-theme=B] :is(#app,#live) :is(small,.sub,.tnote,.tdate,label){color:#32485e}
+[data-theme=B] #tower .tgrid article{background:#c6d7ee;border-color:#a8bfd8}
+[data-theme=B] #tower .tkpis>div{background:#c6d7ee}
+[data-theme=B] #tower :is(.tgrid,.tkpis){color:#102035}
+@media print{[data-theme] :is(#app,#live,dialog){filter:none}.themePicker{display:none}}
+[data-theme=A]{--kpi-bg:white;--kpi-text:#112c48}
+[data-theme=B]{--kpi-bg:#c6d7ee;--kpi-text:#112c48}
+[data-theme=C]{--kpi-bg:#193c5c;--kpi-text:white}
+[data-theme=B] .focused #app{filter:none}
+[data-theme=B] .focused #app article.enlarged{filter:invert(1) hue-rotate(180deg)}
+[data-theme=C] #tower .tbar details>div{color:#112c48}
+[data-theme=C] #tower .tgrid .tnote{color:#476078}
