@@ -18,8 +18,6 @@ html[data-theme] body {background:var(--surface)}
  background:#193c5c;border-radius:12px;box-shadow:inset 3px 0 #45d1bd
 }
 [data-theme] .cards article:first-child,[data-theme] .tkpis>div:first-child{box-shadow:inset 3px 0 #579dff}
-[data-theme=C] #app,[data-theme=C] #live{background:#edf2f7;border-radius:12px}
-[data-theme=C] #app:not(:empty),[data-theme=C] #live:not(:empty){padding:10px}
 [data-theme=C] body.tower #app{background:transparent;padding:0}
 [data-theme=C] #tower :is(.tdate,.tnote),[data-theme=C] #tower>.tbar{color:#cbdaed}
 [data-theme=C] .tbar button,[data-theme=C] .tbar select{color:#112c48;background:white}
@@ -48,3 +46,22 @@ html[data-theme] body {background:var(--surface)}
 [data-theme=B] .focused #app article.enlarged{filter:invert(1) hue-rotate(180deg)}
 [data-theme=C] #tower .tbar details>div{color:#112c48}
 [data-theme=C] #tower .tgrid .tnote{color:#476078}
+
+/* Keep the page surface visible between independent task panels. */
+[data-theme] body:not(.tower) #app article:not(.enlarged){
+ border-radius:12px;box-shadow:0 2px 6px #071b3514,0 0 0 1px #8198b433
+}
+[data-theme] body:not(.tower) #app .cards article:first-child{box-shadow:inset 3px 0 #579dff}
+[data-theme] body:not(.tower) #app .cards article:not(:first-child){box-shadow:inset 3px 0 #45d1bd}
+[data-theme=C] body:not(.tower) #app>.row:first-child,
+[data-theme=C] #app>:is(.sub,#msg,#stmsg),
+[data-theme=C] #analytics>[role=status],
+[data-theme=C] .operationsLive:not([data-state=error]) .opsLiveStatus{color:#dae8fa}
+[data-theme=C] body:not(.tower) #app>:is(.row:not(:first-child),section,details),
+[data-theme=C] #analytics>form,
+[data-theme=C] #analysisResult>p{
+ background:white;border-radius:12px;padding:12px 16px;margin-bottom:14px;min-width:0
+}
+[data-theme=C] #app>.row:first-child button:not(.primary){color:#12365a}
+[data-theme=C] #app #tabs button:not(.primary){color:#12365a}
+[data-theme=C] #app>article+:is(article,details){margin-top:14px}

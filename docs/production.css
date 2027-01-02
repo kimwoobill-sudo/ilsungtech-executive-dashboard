@@ -120,3 +120,8 @@ article{background:white;border:1px solid #dfe8f4;border-radius:16px;padding:19p
 }
 :host-context([data-theme]) #results .cards article :is(strong,b,small){color:inherit}
 :host-context([data-theme=B]) article:fullscreen{filter:invert(1) hue-rotate(180deg)}
+:host-context([data-theme=C]) :is(#results,.panels,.action){background:transparent}
+:host-context([data-theme=C]) #results>article,:host-context([data-theme=C]) .panels>article,
+:host-context([data-theme=C]) .action>article{
+ border-radius:12px;border:1px solid #dce4ef;background:white;color:#112c48
+}

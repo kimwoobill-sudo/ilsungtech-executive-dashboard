@@ -1,8 +1,12 @@
 const assert=require('node:assert/strict')
 module.exports=async function checkTaskTV(page,name){
  const initial=page.viewportSize()
+ await page.locator("header .themePicker").selectOption("C")
+ for(const id of ["app","live"]) assert.equal(await page.locator("#"+id).evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
+ if(process.env.TV_CAPTURE)await page.screenshot({path:"/tmp/z-"+name+".png"})
  for(const [width,height] of [[1366,768],[1920,1080]]){
   await page.locator('header .primary').click()
+  await page.locator("#screen .themePicker").selectOption(width===1366?"B":"C")
   await page.setViewportSize({width,height})
   await page.waitForTimeout(450)
   const state=await page.evaluate(()=>{
