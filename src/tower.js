@@ -238,9 +238,9 @@ const board=(()=>{
   const financial=finance()
   if(periodIndex===2&&!demo){
    const target=root.querySelector('#tprebuild')
-   target.innerHTML=prebuildHTML(null)
-   readPrebuild(a,b,valid).then(result=>{if(valid())target.innerHTML=prebuildHTML(result)})
-    .catch(()=>{if(valid())target.innerHTML=prebuildHTML({error:true})})
+   target.innerHTML=prebuildHTML(null,false,true)
+   readPrebuild(a,b,valid).then(result=>{if(valid())target.innerHTML=prebuildHTML(result,false,true)})
+    .catch(()=>{if(valid())target.innerHTML=prebuildHTML({error:true},false,true)})
   }
 
   const monthlyPoints=multiMonth

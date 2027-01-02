@@ -204,3 +204,18 @@ body.tvTask main{
 .tvTask[data-tv-page="6"] form[data-key] label{display:grid;grid-template-columns:1fr 40%;align-items:center;margin:3px 0}
 .tvTask[data-tv-page="6"] #app :is(input,select,button){padding:5px 8px;margin:2px;min-height:0}
 .tvTask[data-tv-page="6"] #app>br{display:none}
+
+#tprebuild:not(:empty){margin-bottom:10px}
+#tprebuild article{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:9px 16px;margin:0}
+#tprebuild article strong{font-size:20px;line-height:1.25;margin:0}
+#tprebuild article span{font-size:13px;color:#45617d}
+#tprebuild article details{border:0;min-height:0;margin:0 0 0 auto;padding:0}
+#tprebuild article summary{margin:0;padding:0;border:0;min-height:0;cursor:pointer;color:#18549c;font-size:13px}
+#tprebuild details[open]{flex-basis:100%}
+#tprebuild details p{font-size:13px;margin:6px 0 0}
+.tvBoard #tprebuild:not(:empty){margin:0}
+.tvBoard #tprebuild details{display:none}
+@media(max-width:600px){
+ #tprebuild article{gap:4px 12px;padding:8px 12px}
+ #tprebuild article span{order:1}
+}

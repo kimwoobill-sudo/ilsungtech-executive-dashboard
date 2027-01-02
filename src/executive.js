@@ -341,7 +341,16 @@ async function readPrebuild(a,b,valid){
  const r=response?.revenue
  return {...prebuildValues(sum(plans.rows.map(x=>x.amount)),r?.amount,(plans.missing||0)+(r?.missing||0)),a,b:through}
 }
-function prebuildHTML(state,forecast=false){
+function prebuildHTML(state,forecast=false,compact=false){
+ if(compact){
+  const label='<b>Prebuild đến D−1</b>'
+  const status=!state?'Đang đối chiếu…':state.error?'Thiếu dữ liệu đối chiếu':state.empty?'Chưa có ngày chốt':''
+  if(status)return '<article>'+label+'<span>'+status+'</span></article>'
+  return '<article>'+label+'<strong>'+money(state.extra)+'</strong>'+
+   (state.missing?'<b>Tạm tính · Thiếu giá</b>':'')+
+   '<span>Kế hoạch '+money(state.plan)+'</span><span>GMES '+money(state.actual)+'</span>'+
+   '<details><summary>Chi tiết</summary><p>'+range(state.a,state.b)+' · Phần vượt kế hoạch trước chuyển kỳ và tiền phế. Chưa xác nhận đủ điều kiện xuất, chưa cộng vào doanh thu và lợi nhuận.</p></details></article>'
+ }
  const note='Phần vượt kế hoạch là tiềm năng prebuild, chưa xác nhận đủ điều kiện xuất. Chưa cộng vào doanh thu và lợi nhuận chính.'+
  (forecast?' Có thể đã nằm trong kế hoạch các ngày còn lại. Cần đối chiếu PO để xác định phần xuất thêm ngoài Forecast.':'')
  if(!state)return '<article><b>Prebuild · Vượt kế hoạch đến D−1</b><p>Đang đối chiếu doanh thu…</p></article>'
