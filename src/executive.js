@@ -350,7 +350,7 @@ function prebuildHTML(state,forecast=false){
  return '<article><b>Prebuild · Vượt kế hoạch đến D−1'+(state.missing?' · Tạm tính':'')+'</b><strong>'+money(state.extra)+'</strong><p>'+range(state.a,state.b)+' · Kế hoạch '+money(state.plan)+' · Thực tế GMES '+money(state.actual)+'</p><p>'+note+' So sánh trước chuyển kỳ và tiền phế.'+(state.missing?' Còn EA thiếu giá nên chênh lệch chưa đầy đủ.':'')+'</p></article>'
 }
 async function planRevenueRows(a,b,valid){
- const fc=await fetchForecast(a,b,valid)
+ const fc=await fetchForecast(a,b,valid,false)
  if(!valid())return
  const rows=forecastRows(projectDays(a,b,fc.weeks,fc.outputs,fc.actual),fc)
  if(rows.some(r=>!Number.isFinite(r.qty)||!Number.isFinite(r.amount)))throw Error('Chi tiết kế hoạch chưa hợp lệ.')
@@ -551,7 +551,7 @@ window.updateBreakEven=()=>{
  plot.innerHTML='<svg viewBox="0 0 740 285" style="width:100%"><path d="M45 '+y(0)+' L685 '+y(max)+'" fill="none" stroke="#19846e" stroke-width="3"/><path d="M45 '+y(f)+' L685 '+y(f+v*max)+'" fill="none" stroke="#d95551" stroke-width="3"/><path d="M'+x(bep)+' 235 V'+y(bep)+'" stroke="#18364b" stroke-dasharray="5 4"/><circle cx="'+x(bep)+'" cy="'+y(bep)+'" r="5"/><text x="'+x(bep)+'" y="'+(y(bep)-12)+'" text-anchor="middle">BEP '+dec(bep)+' tỷ</text><text x="45" y="255">0</text><text x="650" y="255">'+dec(max)+'</text><text x="280" y="278">Doanh thu (tỷ VND/tháng)</text><text x="50" y="22" fill="#19846e">Doanh thu</text><text x="180" y="22" fill="#d95551">Tổng chi phí</text></svg><strong>Doanh thu hòa vốn '+dec(bep)+' tỷ VND/tháng</strong>'
 }
 const pendingBCD='Đang dùng Sales Forecast và giá bình quân GMES. Chờ cập nhật API BCD.'
-const forecastRule='Forecast tháng dùng sản lượng và doanh thu kế hoạch toàn tháng theo Plan Date. Ngày không có Production Plan tính 0, không cộng BCD hoặc thay bằng doanh thu đã sản xuất. Doanh thu điều chỉnh = doanh thu kế hoạch + chuyển từ tháng trước − tiền phế. Lũy kế tháng dùng cùng nguồn kế hoạch đến D−1. Chi phí giữ quy tắc hiện tại.'
+const forecastRule='Ngày đã chốt dùng Production Plan theo Plan Date. Ngày tương lai dùng kế hoạch đã nhập, phần chưa có kế hoạch dùng BCD của tuần đó; tuần chưa có BCD tham chiếu tuần có dữ liệu gần nhất. Trừ Production Plan cả tuần khỏi BCD để tránh cộng trùng. Lũy kế kế hoạch và Prebuild đến D−1 chỉ dùng Production Plan. Chi phí giữ nguyên.'
 function wageAudit(rows){
  const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN',{maximumFractionDigits:2}):'—'
  const groups=new Map()
@@ -1475,7 +1475,7 @@ function planActuals(rawWeeks,a,through,today){
  }
  return actual
 }
-async function fetchForecast(a,b,valid){
+async function fetchForecast(a,b,valid,includeBCD=true){
  const initial=(await api(a,true,{report:'forecast'})).forecast
  if(!valid())return
  if(!initial?.bcd)throw Error('Thiếu dữ liệu Production Plan.')
@@ -1490,8 +1490,12 @@ async function fetchForecast(a,b,valid){
  const rawWeeks=await Promise.all(probes.map(getWeek))
  if(!valid())return
  const reference=planPrices(rawWeeks.flatMap(w=>w.orders))
- // Only uploaded Production Plans contribute to the monthly plan forecast.
- const weeks=rawWeeks.map(raw=>dashboardWeek({...raw,bcd:[],source:raw.days[0]},reference))
+ const weeks=rawWeeks.map(raw=>{
+  const plan=dashboardWeek({...raw,bcd:[],source:raw.days[0]},reference)
+  if(!includeBCD)return plan
+  const forecast=dashboardWeek(raw,reference)
+  return {...forecast,days:forecast.days.map((r,i)=>r.day<today?plan.days[i]:r)}
+ })
  const booked={rows:[],missing:0}
  const actual=new Map()
  const outputs=Object.fromEntries([...actual].map(([d,r])=>[d,r.qty]))

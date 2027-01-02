@@ -1,25 +1,27 @@
 const key=s=>String(s??'').trim().toUpperCase()
 export function nearestBCD(report,start){
- let latest
- for(const {source,week_start} of report.weeks??[]){
-  if(source!=='confirm'||!/^20\d\d-\d\d-\d\d$/.test(week_start))continue
-  if(week_start<=start&&(!latest||week_start>latest))latest=week_start
- }
- return latest
+ return (report.weeks??[])
+  .filter(r=>['confirm','forecast'].includes(r.source)&&/^20\d\d-\d\d-\d\d$/.test(r.week_start))
+  .map(r=>r.week_start)
+  .sort((a,b)=>Math.abs(Date.parse(a)-Date.parse(start))-Math.abs(Date.parse(b)-Date.parse(start))||a.localeCompare(b))[0]
 }
 export function factoryWeek(start,report,plans){
  const source=report?.selected
  const days=Array.from({length:7},(_,i)=>new Date(Date.parse(start)+86400000*i).toISOString().slice(0,10))
  const bcd=[]
+ let cumulativeQty=0,roundedQty=0
  for(const r of report?.detail.rows??[]){
   if(key(r.vendor)!=='IL SUNG TECH')continue
-  if(!Number.isSafeInteger(r.qty)||r.qty<0)throw Error('Invalid BCD quantity')
+  if(!Number.isFinite(r.qty)||r.qty<0)throw Error('Invalid BCD quantity')
   if(!r.qty)continue
   const weights=days.map((_,i)=>{
    const d=new Date(Date.parse(source)+86400000*i).toISOString().slice(0,10)
    return Math.max(0,r.days?.[d]?.[0]??0)
   })
-  bcd.push({model:key(r.model),qty:r.qty,st:r.st_unit,weights})
+  cumulativeQty+=r.qty
+  const qty=Math.round(cumulativeQty)-roundedQty
+  roundedQty+=qty
+  bcd.push({model:key(r.model),qty,st:r.st_unit,weights})
  }
  const actuals=days.map(day=>({day,qty:0,amount:0,missing:0}))
  const orders=[]

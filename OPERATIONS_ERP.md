@@ -84,3 +84,11 @@ Trình chiếu Tổng quan dùng một màn hình cố định gồm KPI, Prebui
 Khi chọn Tháng, biểu đồ dùng 5 tuần ISO liên tiếp gần nhất kết thúc ở D−1 của kỳ chọn, thay vì các tuần tương lai trong tháng. Tuần hiện tại chỉ lấy các ngày đã chốt. Khi qua tuần mới, bỏ tuần cũ nhất. Nhãn có năm ISO và ngày đầu tuần để phân biệt W53/W01. KPI và Prebuild vẫn tính trong tháng đang chọn.
 
 Tài chính từng tuần đọc kế hoạch riêng, chia truy vấn khi qua ranh giới tháng. Chi phí tuần giữ công thức hiện tại. Các biểu đồ sản xuất, ST, nhân lực và OQC dùng cùng các mốc tuần. Nếu ERP thiếu dữ liệu, giữ giá trị thiếu, không tự gán 0. Cửa sổ lịch hiện tại cố định 5 tuần, chưa tìm lùi xa hơn để thay thế một tuần hoàn toàn thiếu dữ liệu ERP.
+
+## BCD tương lai trong Forecast — quy tắc hiện hành
+
+Forecast giữ Production Plan của ngày đã chốt. Từ hôm nay đến cuối tháng, ngày có Production Plan dùng kế hoạch đã nhập, phần chưa lên kế hoạch dùng BCD. Tuần có BCD (Confirm hoặc Forecast) dùng đúng tuần đó; tuần chưa có lấy tuần dữ liệu gần nhất, nếu khoảng cách bằng nhau chọn tuần trước. Trừ Production Plan toàn tuần khỏi BCD để tránh cộng trùng. BCD có EA thập phân được làm tròn lũy kế theo model, giữ tổng tuần bằng tổng EA làm tròn.
+
+Lũy kế kế hoạch, Tổng quan tháng và Prebuild vẫn đọc Production Plan đến D−1, không bổ sung BCD vào số đã chốt. Chi phí giữ nguyên.
+
+Triển khai thay đổi cần cả frontend docs/executive.js và Supabase production Edge Function do bộ chọn tuần BCD và bộ đọc EA nằm ở server. Token deploy dùng SUPABASE_ACCESS_TOKEN trong Secrets của môi trường Codex, không lưu trong repo hoặc Secrets của Edge Function.

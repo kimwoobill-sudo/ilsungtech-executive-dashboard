@@ -114,10 +114,10 @@ function input(orders=[],qty=207249,st_unit=4,selected=start){
 const order=(planned_qty,custom_gmes_price,plan_date=start)=>({model,planned_qty,custom_gmes_price,plan_date,produced_qty:0})
 const work=d=>new Date(d).getUTCDay()!==0
 const projectWeek=raw=>allocate(raw,work,()=>null,()=>3400).days
-test('uploaded BCD only, previous confirmed week wins, target dates keep GMES',()=>{
+test('target week BCD wins, including forecast uploads, target dates keep GMES',()=>{
  const weeks=['2026-12-28','2026-12-14',start].map(week_start=>({week_start,source:week_start===start?'forecast':'confirm'}))
  const selected=nearestBCD({weeks},start)
- assert.equal(selected,'2026-12-14')
+ assert.equal(selected,start)
  const rows=projectWeek(input([],100,4,selected))
  assert.equal(rows[0].day,start)
  assert.equal(rows[0].qty,100)
@@ -208,13 +208,13 @@ test('W53 Confirm overrides W52 and December receives only Dec 28–31 from the 
  assert.equal(rows.reduce((n,r)=>n+r.qty,0),210)
 })
 
-test('January 2027 uses the last confirmed BCD through each target week across year boundaries',()=>{
+test('January uses each uploaded week and nearest available fallback across years',()=>{
  const [w53,w1,w2,w3,w4]=['2026-12-28','2027-01-04','2027-01-11','2027-01-18','2027-01-25']
  const weeks=[w1,w53].map(week_start=>({week_start,source:'confirm'}))
  weeks.push({week_start:w2,source:'forecast'})
  const sources=()=>[w53,w1,w2,w3,w4].map(d=>nearestBCD({weeks},d))
- assert.deepEqual(sources(),[w53,w1,w1,w1,w1])
- assert.equal(nearestBCD({weeks},'2026-12-21'),undefined)
+ assert.deepEqual(sources(),[w53,w1,w2,w2,w2])
+ assert.equal(nearestBCD({weeks},'2026-12-21'),w53)
  weeks[2].source='confirm'
  assert.deepEqual(sources(),[w53,w1,w2,w2,w2])
  weeks.push({week_start:w4,source:'confirm'})
@@ -282,7 +282,7 @@ test('monthly forecast uses all daily plans and applies carry and scrap once',as
   return {forecast:raw}
  }
  const fetch=make(api,()=>days,(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),'2026-12-31',()=>new Map(),r=>{assert.deepEqual(r.bcd,[]);return r},project,blend)
- const fc=await fetch('2026-12-01','2026-12-31',()=>true)
+ const fc=await fetch('2026-12-01','2026-12-31',()=>true,false)
  const rows=blend(project(),fc)
  const total=rows.reduce((s,r)=>s+r.amount,0)
  assert.equal(total,14936911077)
@@ -327,4 +327,27 @@ test('overview monthly finance shares planned revenue and discards stale replies
  assert.equal(r.amount+154773000-60000000,14425213037)
  assert.equal(r.daily[0].amount,r.amount)
  assert.equal(await read('2026-12-01','2026-12-30',3),null)
+})
+
+
+test('fractional BCD EA are rounded cumulatively without rejecting forecast uploads',()=>{
+ const selected='2027-01-11'
+ const rows=[217007.7,10.4,20.4].map((qty,i)=>({vendor,model:model+i,qty,st_unit:4,days:{}}))
+ const raw=factoryWeek(selected,{selected,detail:{rows}},{rows:[]})
+ assert.equal(raw.bcd.reduce((n,r)=>n+r.qty,0),Math.round(217007.7+10.4+20.4))
+ assert.ok(raw.bcd.every(r=>Number.isSafeInteger(r.qty)))
+})
+test('future BCD is retained while closed days and plan-only reads stay isolated',async()=>{
+ const days=['2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07']
+ const raw={days,bcd:[{qty:100}],orders:[]}
+ const make=new Function('api','dates','day','today','planPrices','dashboardWeek','projectDays','forecastRows',
+ src.slice(src.indexOf('function planActuals('),src.indexOf('async function loadForecast('))+';return fetchForecast')
+ const fetch=make(async()=>({forecast:raw}),()=>days,(d,n)=>new Date(Date.parse(d)+n*86400000).toISOString().slice(0,10),'2027-01-02',()=>null,
+ r=>({days:r.days.map(day=>({day,qty:r.bcd.length?100:10,amount:r.bcd.length?1000:100}))}),
+ ()=>[],()=>[])
+ const fc=await fetch(days[0],days.at(-1),()=>true)
+ assert.equal(fc.weeks[0].days[0].qty,10)
+ assert.equal(fc.weeks[0].days[1].qty,100)
+ const plan=await fetch(days[0],days.at(-1),()=>true,false)
+ assert.ok(plan.weeks[0].days.every(r=>r.qty===10))
 })
